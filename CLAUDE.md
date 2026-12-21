@@ -1,6 +1,6 @@
 # pith
 
-Middle-out block compressor in C++17, inspired by Silicon Valley. Public repo `nulljosh/pith`, MIT.
+Middle-out block compressor in C++17, inspired by Silicon Valley. Public repo `nulljosh/pith`, Apache 2.0.
 
 ## Layout
 - `src/sais.hpp`: suffix array (SA-IS).

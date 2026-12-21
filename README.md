@@ -1,3 +1,5 @@
+[![tests](https://img.shields.io/github/actions/workflow/status/nulljosh/pith/test.yml?label=tests)](https://github.com/nulljosh/pith/actions) ![license](https://img.shields.io/badge/license-Apache%202.0-blue) ![ratio](https://img.shields.io/badge/Canterbury%20corpus-4.62x-orange)
+
 # pith
 
 Middle-out compression was a joke on a TV show. Nobody could run it.
