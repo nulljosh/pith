@@ -1,0 +1,20 @@
+CXX ?= c++
+CXXFLAGS ?= -O2 -std=c++17 -Wall -Wextra
+
+all: pith
+
+pith: src/main.cpp src/*.hpp
+	$(CXX) $(CXXFLAGS) -o $@ src/main.cpp -lz
+
+build/test: tests/test.cpp src/*.hpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -o $@ tests/test.cpp
+
+test: pith build/test
+	./build/test
+	sh tests/cli.sh
+
+clean:
+	rm -rf pith build
+
+.PHONY: all test clean
