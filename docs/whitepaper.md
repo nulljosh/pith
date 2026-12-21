@@ -4,7 +4,7 @@
 
 ## Summary
 
-In the TV show Silicon Valley, a startup wins on a made-up algorithm called middle-out. The algorithm does not exist. The idea behind the name does: write a file starting from its middle and work outward, so that every byte you write is boxed in by bytes already written on both sides of it.
+Compressors read a file left to right, so each byte is predicted only from what came before it. Middle-out compression writes a file starting from its middle and works outward, so that every byte is boxed in by bytes already written on both sides of it.
 
 Pith is a lossless compressor built on that idea. It sorts a block so similar bytes sit together, writes the middle byte, then the quarter points, then the eighths, and predicts each byte from its nearest written neighbours to the left and to the right.
 
@@ -124,7 +124,7 @@ Against xz it wins every text file by 10 to 13 percent and wins the total. It lo
 
 ### What the middle costs
 
-This is the part a paper about middle-out should be honest about.
+This is the part to be honest about.
 
 The last pass is where the idea works. On `alice29.txt` the bytes written in the last pass, with a known neighbour on each side, cost about 2.0 bits each. The same model reading left to right spends about 2.2 bits on those same bytes. That is a 9 percent saving on half the file.
 
@@ -142,27 +142,17 @@ Version 1 turned the sorted block into one list of positions per byte value and 
 
 On a 2017 iMac (Core i5-7500, one thread) pith packs and unpacks at roughly 2 MB a second. gzip and bzip2 are several times quicker, and xz unpacks far faster. Pith does the same work in both directions because the decoder has to run the whole model.
 
-### Weissman score
-
-The show also made up a score, and unlike the algorithm it has a real formula, written for the show by Tsachy Weissman and Vinith Misra at Stanford:
-
-```
-W = (r / r_ref) * (log T_ref / log T)
-```
-
-where `r` is the compression ratio, `T` is the time taken, and the reference here is gzip level 6. A score over 1 beats the reference. `pith bench` prints it for every file. Pith scores from 0.59 on the smallest file to 2.32 on `kennedy.xls`. The score depends on the unit of time, so treat it as the joke it was meant to be. Pith uses microseconds.
-
 ## 5. Limits
 
 Pith is a study of one idea, not a replacement for zstd or xz.
 
-It holds a whole file in memory and uses up to about 100 MB while packing a full block.
+It holds a whole file in memory and uses a little over 100 MB while packing a full block.
 
 It is single threaded. Blocks are independent, so they could be packed in parallel.
 
 It is slow, and as slow to unpack as to pack.
 
-It is not state of the art. Context mixing compressors such as PAQ and cmix pack `alice29.txt` to about 31,000 bytes at a tiny fraction of the speed.
+It is not state of the art. Context mixing compressors such as PAQ and cmix pack text a good deal smaller, at a tiny fraction of the speed.
 
 ## 6. What comes next
 

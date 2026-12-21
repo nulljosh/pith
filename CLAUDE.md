@@ -1,6 +1,6 @@
 # pith
 
-Middle-out block compressor in C++17, inspired by Silicon Valley. Public repo `nulljosh/pith`, Apache 2.0.
+Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 
 ## Layout
 - `src/sais.hpp`: suffix array (SA-IS).
@@ -17,4 +17,4 @@ Middle-out block compressor in C++17, inspired by Silicon Valley. Public repo `n
 - The format is version 2. Any change to the bit stream bumps `kVersion`.
 - Numbers in the README and whitepaper are measured on the Canterbury corpus (11 files, 2,810,784 bytes). Re-run `./pith bench` on it and update both when the codec changes.
 - The decoder must refuse damaged input, never crash. Keep the damage test passing.
-- Never use the show's names or logo. The name is pith.
+- No TV show references anywhere: not in the repo, the site or the GitHub description.

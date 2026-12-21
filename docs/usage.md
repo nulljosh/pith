@@ -14,7 +14,7 @@ It needs a C++17 compiler. zlib is linked only so `pith bench` has gzip to compa
 ```sh
 pith c <in> <out>            # compress
 pith d <in> <out>            # decompress
-pith bench <files>           # size, speed and Weissman score against gzip -6
+pith bench <files>           # size and speed against gzip -6
 ```
 
 Use `-` for stdin or stdout, so pith works in a pipe:

@@ -1,6 +1,5 @@
 // pith: a middle-out block compressor.
 #include <chrono>
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -37,16 +36,9 @@ static double now() {
     return duration<double>(steady_clock::now().time_since_epoch()).count();
 }
 
-// Weissman score: ratio against a reference, scaled by the log of time taken.
-// Times are in microseconds so the logs stay well above zero.
-static double weissman(double r, double t, double r_ref, double t_ref) {
-    double lt = std::log(std::max(t * 1e6, 2.0)), lr = std::log(std::max(t_ref * 1e6, 2.0));
-    return (r / r_ref) * (lr / lt);
-}
-
 static int bench(int argc, char** argv, size_t block) {
-    printf("%-16s %10s %10s %7s %7s %8s %8s %9s\n", "file", "bytes", "pith", "ratio", "gzip",
-           "pack s", "unpack s", "weissman");
+    printf("%-16s %10s %10s %7s %7s %8s %8s %8s\n", "file", "bytes", "pith", "ratio", "gzip",
+           "pack s", "unpack s", "gzip s");
     for (int i = 0; i < argc; i++) {
         Bytes in = read_all(argv[i]);
         if (in.empty()) continue;
@@ -66,9 +58,8 @@ static int bench(int argc, char** argv, size_t block) {
         double t4 = now();
         double r = double(in.size()) / packed.size(), rz = double(in.size()) / zlen;
         const char* name = strrchr(argv[i], '/');
-        printf("%-16s %10zu %10zu %7.3f %7.3f %8.3f %8.3f %9.3f\n", name ? name + 1 : argv[i],
-               in.size(), packed.size(), r, rz, t1 - t0, t2 - t1,
-               weissman(r, t1 - t0, rz, t4 - t3));
+        printf("%-16s %10zu %10zu %7.3f %7.3f %8.3f %8.3f %8.3f\n", name ? name + 1 : argv[i],
+               in.size(), packed.size(), r, rz, t1 - t0, t2 - t1, t4 - t3);
     }
     return 0;
 }
