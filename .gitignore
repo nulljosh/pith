@@ -1,2 +1,4 @@
 pith
 build/
+node_modules/
+.wrangler/

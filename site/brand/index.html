@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pith brand kit</title>
+<meta name="description" content="Pith's mark, colour, type, space and components, in one page.">
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="../tokens.css?v=1">
+<link rel="stylesheet" href="../landing.css?v=1">
+<style>
+.kit { max-width: 1020px; margin: 0 auto; padding: 120px 20px 24px; }
+.kit h1 { font-size: clamp(44px, 7vw, 92px); line-height: 1; letter-spacing: -.035em; }
+.kit > p { color: var(--sub); max-width: 54ch; margin-top: 16px; }
+.kit h2 { font-size: 32px; line-height: 40px; letter-spacing: -.02em; margin: 72px 0 24px; }
+.marks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.marks div { display: grid; place-items: center; aspect-ratio: 1; border-radius: 14px; border: 1px solid var(--border); background: var(--card); }
+.marks img { width: 56%; } .marks .n { background: var(--night); color: #fff; border-color: transparent; } .marks .o { background: var(--peel); color: #fff; border-color: transparent; }
+.marks i { width: 56%; aspect-ratio: 1; background: currentColor; -webkit-mask: url(../mark.svg) center / contain no-repeat; mask: url(../mark.svg) center / contain no-repeat; }
+.sw { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.sw div { border-radius: 14px; border: 1px solid var(--border); overflow: hidden; font: 13px/20px var(--mono); }
+.sw i { display: block; height: 88px; background: var(--c); } .sw b { display: block; padding: 10px 12px 0; font: 600 13px/20px var(--font); } .sw span { display: block; padding: 0 12px 10px; color: var(--sub); }
+.type p { margin: 0 0 12px; } .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.b { display: inline-flex; align-items: center; height: 48px; padding: 0 24px; border-radius: 999px; font-weight: 600; text-decoration: none; background: var(--accent); color: var(--on-accent); }
+.b.g { background: none; color: var(--text); border: 1px solid var(--border); }
+@media (max-width: 760px) { .marks { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sw { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<nav class="localnav" aria-label="Pith"><div class="pill"><a class="brand" href="../"><i style="-webkit-mask-image:url(../mark.svg);mask-image:url(../mark.svg)"></i><span>Pith</span></a><a class="link" href="../">Home</a><a class="get" href="https://github.com/nulljosh/pith/tree/main/brand">Files</a></div></nav>
+<main class="kit">
+  <h1>Brand kit</h1>
+  <p>An orange cut in half. The white middle is the pith, and the segments run out from it.</p>
+
+  <h2>The mark</h2>
+  <div class="marks">
+    <div><img src="../icon.svg" alt="Pith icon"></div>
+    <div><i aria-label="Mark in ink"></i></div>
+    <div class="n"><i aria-label="Mark on navy"></i></div>
+    <div class="o"><i aria-label="Mark on orange"></i></div>
+  </div>
+
+  <h2>Colour</h2>
+  <div class="sw">
+    <div style="--c:#ff7a00"><i></i><b>Peel</b><span>#ff7a00</span></div>
+    <div style="--c:#ffb347"><i></i><b>Pulp</b><span>#ffb347</span></div>
+    <div style="--c:#a84300"><i></i><b>Accent</b><span>#a84300</span></div>
+    <div style="--c:#0c1f47"><i></i><b>Navy</b><span>#0c1f47</span></div>
+    <div style="--c:#1b4fd8"><i></i><b>Sky</b><span>#1b4fd8</span></div>
+    <div style="--c:#3fbf5f"><i></i><b>Leaf</b><span>#3fbf5f</span></div>
+    <div style="--c:#ffffff"><i></i><b>Paper</b><span>#ffffff</span></div>
+    <div style="--c:#f3f4f6"><i></i><b>Card</b><span>#f3f4f6</span></div>
+    <div style="--c:#e3e5e9"><i></i><b>Line</b><span>#e3e5e9</span></div>
+    <div style="--c:#565b66"><i></i><b>Second text</b><span>#565b66</span></div>
+    <div style="--c:#16181d"><i></i><b>Text</b><span>#16181d</span></div>
+    <div style="--c:#0f1012"><i></i><b>Night paper</b><span>#0f1012</span></div>
+  </div>
+
+  <h2>Type</h2>
+  <div class="type">
+    <p style="font:700 64px/1 var(--display);letter-spacing:-.035em">Start in the middle.</p>
+    <p style="font:600 40px/48px var(--display);letter-spacing:-.022em">Smaller than gzip, bzip2 and xz.</p>
+    <p style="font:600 22px/28px var(--display)">Guess from both sides.</p>
+    <p>Body is 17 on 24 in the system sans. Plain English, short sentences, real numbers.</p>
+    <p style="font:13px/20px var(--mono)">./pith c book.txt book.pith</p>
+  </div>
+
+  <h2>Components</h2>
+  <div class="row"><a class="b" href="#">Get it</a><a class="b g" href="#">Read the paper</a></div>
+  <div class="grid" style="margin-top:24px">
+    <div class="tile"><h3>Tile</h3><p>Card grey, 14 px corners, 24 px padding.</p></div>
+    <div class="tile big"><h3>Wide tile</h3><p>Tinted blue, spans two columns.</p></div>
+  </div>
+  <div class="bars" style="margin:24px 0 0;max-width:none">
+    <div class="us" style="--w:65"><b>pith</b><i></i><span>476,733</span></div>
+    <div style="--w:100"><b>gzip</b><i></i><span>731,193</span></div>
+  </div>
+
+  <h2>Rules</h2>
+  <p>Space on the 8 point grid. Controls are 48 point capsules. White and cool greys, navy, and orange as the one colour Pith owns. No beige, no purple. <a href="https://github.com/nulljosh/pith/blob/main/brand/BRAND.md">The full kit</a></p>
+</main>
+<footer><p class="fine">Pith &middot; &copy; 2026 Joshua Trommel &middot; Apache 2.0</p></footer>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pith. Compression that starts in the middle.</title>
+<meta name="description" content="A lossless compressor that writes the middle byte first and guesses every byte from both sides. Smaller than gzip, bzip2 and xz on the Canterbury corpus.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Pith. Compression that starts in the middle.">
+<meta property="og:description" content="Smaller than gzip, bzip2 and xz on the Canterbury corpus.">
+<meta property="og:url" content="https://pith.jaybulb.com/">
+<link rel="canonical" href="https://pith.jaybulb.com/">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="tokens.css?v=1">
+<link rel="stylesheet" href="landing.css?v=1">
+<link rel="stylesheet" href="hero.css?v=1">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="localnav" aria-label="Pith">
+  <div class="pill">
+    <a class="brand" href="#main" aria-label="Pith, top of the page"><i></i><span>Pith</span></a>
+    <a class="link" href="#results">Results</a><a class="link" href="#how">How it works</a><a class="link" href="#specs">Specs</a><a class="link" href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md">Paper</a>
+    <a class="get" href="#install">Get it</a>
+  </div>
+</nav>
+
+<main id="main">
+<header class="hero">
+  <div class="card">
+    <div class="glass" aria-hidden="true"><i class="l hot" style="--x:0;--y:3;--d:0">&frac12;</i><i class="l" style="--x:1;--y:3;--d:2">&frac14;</i><i class="l" style="--x:0;--y:4;--d:4">&frac34;</i><i class="l" style="--x:1;--y:5;--d:1">0</i><i class="l" style="--x:0;--y:5;--d:3">1</i><i class="l" style="--x:2;--y:4;--d:0">&larr;</i><i class="r" style="--x:0;--y:2;--d:0">&#8539;</i><i class="r" style="--x:0;--y:3;--d:2">1</i><i class="r hot" style="--x:1;--y:3;--d:4">mid</i><i class="r" style="--x:0;--y:5;--d:1">0</i><i class="r" style="--x:1;--y:4;--d:3">&#8540;</i><i class="r" style="--x:2;--y:4;--d:0">&rarr;</i></div>
+    <div class="copy">
+      <h1>Compression that starts <em>in the middle.</em></h1>
+      <p class="lead">Pith writes the middle byte first, then works outward. Every byte is guessed from both sides.</p>
+      <p class="cta"><a class="btn solid" href="#install">Get it</a><a class="btn ghost" href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md">Read the paper</a></p>
+      <p class="ran" aria-hidden="true"><b>pith c alice29.txt</b><span>152,089 bytes in, 43,022 out</span></p>
+    </div>
+    <div class="print"><svg viewBox="0 0 1200 440" role="img" aria-label="Half an orange slice rising like a sun, its segments running out from the middle"><defs><radialGradient id="pulp" gradientUnits="userSpaceOnUse" cx="600" cy="520" r="380"><stop offset="0" stop-color="#ffe07a"/><stop offset="1" stop-color="#ff9a1f"/></radialGradient><radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="600" cy="520" r="640"><stop offset=".55" stop-color="#ff7a00" stop-opacity=".45"/><stop offset="1" stop-color="#ff7a00" stop-opacity="0"/></radialGradient></defs>
+<rect width="1200" height="440" fill="url(#glow)"/>
+<circle cx="600" cy="520" r="440" fill="#ff7a00"/><circle cx="600" cy="520" r="402" fill="#ffffff"/>
+<g fill="url(#pulp)" stroke="url(#pulp)" stroke-width="14" stroke-linejoin="round"><path d="M542.0 517.8L228.3 505.7A372 372 0 0 1 251.1 390.9L545.6 499.9A58 58 0 0 0 542.0 517.8Z"/><path d="M547.3 495.8L262.0 364.6A372 372 0 0 1 327.1 267.2L557.4 480.6A58 58 0 0 0 547.3 495.8Z"/><path d="M560.6 477.4L347.2 247.1A372 372 0 0 1 444.6 182.0L575.8 467.3A58 58 0 0 0 560.6 477.4Z"/><path d="M579.9 465.6L470.9 171.1A372 372 0 0 1 585.7 148.3L597.8 462.0A58 58 0 0 0 579.9 465.6Z"/><path d="M602.2 462.0L614.3 148.3A372 372 0 0 1 729.1 171.1L620.1 465.6A58 58 0 0 0 602.2 462.0Z"/><path d="M624.2 467.3L755.4 182.0A372 372 0 0 1 852.8 247.1L639.4 477.4A58 58 0 0 0 624.2 467.3Z"/><path d="M642.6 480.6L872.9 267.2A372 372 0 0 1 938.0 364.6L652.7 495.8A58 58 0 0 0 642.6 480.6Z"/><path d="M654.4 499.9L948.9 390.9A372 372 0 0 1 971.7 505.7L658.0 517.8A58 58 0 0 0 654.4 499.9Z"/><path d="M658.0 522.2L971.7 534.3A372 372 0 0 1 948.9 649.1L654.4 540.1A58 58 0 0 0 658.0 522.2Z"/><path d="M652.7 544.2L938.0 675.4A372 372 0 0 1 872.9 772.8L642.6 559.4A58 58 0 0 0 652.7 544.2Z"/><path d="M639.4 562.6L852.8 792.9A372 372 0 0 1 755.4 858.0L624.2 572.7A58 58 0 0 0 639.4 562.6Z"/><path d="M620.1 574.4L729.1 868.9A372 372 0 0 1 614.3 891.7L602.2 578.0A58 58 0 0 0 620.1 574.4Z"/><path d="M597.8 578.0L585.7 891.7A372 372 0 0 1 470.9 868.9L579.9 574.4A58 58 0 0 0 597.8 578.0Z"/><path d="M575.8 572.7L444.6 858.0A372 372 0 0 1 347.2 792.9L560.6 562.6A58 58 0 0 0 575.8 572.7Z"/><path d="M557.4 559.4L327.1 772.8A372 372 0 0 1 262.0 675.4L547.3 544.2A58 58 0 0 0 557.4 559.4Z"/><path d="M545.6 540.1L251.1 649.1A372 372 0 0 1 228.3 534.3L542.0 522.2A58 58 0 0 0 545.6 540.1Z"/></g></svg></div>
+  </div>
+</header>
+
+<section class="sec" id="results">
+  <h2>Smaller than gzip, bzip2 and xz.</h2>
+  <p class="sub">The Canterbury corpus, 11 files, 2,810,784 bytes. Shorter is better.</p>
+  <div class="bars">
+    <div class="us" style="--w:65.2"><b>pith</b><i></i><span>476,733</span></div>
+    <div style="--w:67.3"><b>xz</b><i></i><span>492,364</span></div>
+    <div style="--w:74.2"><b>bzip2</b><i></i><span>542,710</span></div>
+    <div style="--w:100"><b>gzip</b><i></i><span>731,193</span></div>
+  </div>
+  <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md#4-results">Every file, in the paper</a></p>
+</section>
+
+<section class="say own" aria-label="Numbers">
+  <h2>Every number is a real file.</h2>
+  <p>Each one was packed, unpacked and compared with the original before it went in the table.</p>
+  <dl class="facts">
+    <div><dt>times smaller, whole corpus</dt><dd>5.9<small>x</small></dd></div>
+    <div><dt>files smaller than gzip</dt><dd>11<small>of 11</small></dd></div>
+    <div><dt>things it depends on</dt><dd>0</dd></div>
+  </dl>
+</section>
+
+<section class="sec" id="how">
+  <h2>How it works.</h2>
+  <p class="sub">Sort, walk from the middle, guess from both sides, write.</p>
+  <div class="grid">
+    <div class="tile full"><h3>The middle first.</h3><p>Pith writes the middle byte, then the quarter points, then the eighths. Each pass halves the gap. By the last pass every byte has a known neighbour on each side.</p>
+<pre class="passes">pass 1   .  .  .  .  .  .  .  <b>X</b>  .  .  .  .  .  .  .
+pass 2   .  .  .  <b>X</b>  .  .  .  o  .  .  .  <b>X</b>  .  .  .
+pass 3   .  <b>X</b>  .  o  .  <b>X</b>  .  o  .  <b>X</b>  .  o  .  <b>X</b>  .
+pass 4   <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b></pre></div>
+    <div class="tile"><h3>Sort.</h3><p>A block is rearranged so bytes that are followed by similar text sit together. Nothing is lost.</p></div>
+    <div class="tile big"><h3>Guess from both sides.</h3><p>If the byte before a gap is <code>e</code> and the byte after it is <code>e</code>, the gap is almost surely <code>e</code>. Pith asks of each nearby value: is it this? A right guess costs about a hundredth of a bit.</p></div>
+    <div class="tile big"><h3>It learns as it goes.</h3><p>Eleven small tables each give an estimate. A mixer blends them and trusts the ones that were right on this file. There is nothing to train and nothing to ship.</p></div>
+    <div class="tile"><h3>Spell it out.</h3><p>When no neighbour matches, the byte is written a bit at a time, still using both neighbours.</p></div>
+    <div class="tile full"><h3>Honest about the cost.</h3><p>The last pass is about 9 percent cheaper than reading left to right. The first passes are blind guesses and give some of that back. The paper has the numbers both ways.</p></div>
+  </div>
+  <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md">The whole algorithm, in the paper</a></p>
+</section>
+
+<section class="sec" id="install">
+  <h2>Build it in one line.</h2>
+  <p class="sub">macOS and Linux. It needs a C++ compiler, and nothing else.</p>
+  <div class="install"><button type="button" id="copy">Copy</button>
+<pre>git clone https://github.com/nulljosh/pith &amp;&amp; cd pith &amp;&amp; make
+./pith c book.txt book.pith</pre></div>
+  <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/usage.md">How to use it</a></p>
+</section>
+
+<section class="specs" id="specs">
+  <h2>Tech specs</h2>
+  <p class="sub">Small on purpose.</p>
+  <div class="list">
+    <details class="spec" open><summary>Results</summary><dl>
+      <div><dt>English text</dt><dd>10 to 13 percent smaller than xz, level with bzip2 or better.</dd></div>
+      <div><dt>Spreadsheet</dt><dd><code>kennedy.xls</code>: 68,846 bytes. bzip2 needs 130,280, xz needs 49,124.</dd></div>
+      <div><dt>Speed</dt><dd>About 2 MB a second, the same both ways. It is slow.</dd></div>
+    </dl></details>
+    <details class="spec"><summary>How it is built</summary><dl>
+      <div><dt>Sort</dt><dd>Burrows-Wheeler transform, built with SA-IS in linear time.</dd></div>
+      <div><dt>Model</dt><dd>Two-sided context mixing, all integer, so files unpack the same on any machine.</dd></div>
+      <div><dt>Coder</dt><dd>Binary arithmetic coding with 16-bit probabilities.</dd></div>
+      <div><dt>Size</dt><dd>About 700 lines of C++17, header only.</dd></div>
+    </dl></details>
+    <details class="spec"><summary>Safety</summary><dl>
+      <div><dt>Checksum</dt><dd>Every file ends in a CRC-32 of the original.</dd></div>
+      <div><dt>Damage</dt><dd>The tests break a file 400 ways and each one is refused.</dd></div>
+    </dl></details>
+    <details class="spec"><summary>Questions</summary><dl class="qa">
+      <div><dt>What is Pith?</dt><dd>A lossless compressor that writes a file from the middle outward.</dd></div>
+      <div><dt>Is it faster than gzip?</dt><dd>No. It is smaller and much slower.</dd></div>
+      <div><dt>Should I use it for backups?</dt><dd>Not yet. It is a study of one idea.</dd></div>
+    </dl></details>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="story"><img src="icon.svg" alt="" width="96" height="96" loading="lazy">
+    <div><h2>Start in the middle.<br>Work your way out.</h2>
+    <p>The pith is the white part at the centre of an orange. Pith the compressor starts there too. It is free, open source, and small enough to read.</p></div>
+  </div>
+  <nav class="dir" aria-label="Footer">
+    <div><h3>Pith</h3><ul><li><a href="#install">Get it</a></li><li><a href="#results">Results</a></li></ul></div>
+    <div><h3>Learn</h3><ul><li><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md">The paper</a></li><li><a href="https://github.com/nulljosh/pith/blob/main/docs/usage.md">Usage</a></li></ul></div>
+    <div><h3>Source</h3><ul><li><a href="https://github.com/nulljosh/pith">GitHub</a></li><li><a href="https://github.com/nulljosh/pith/tree/main/examples">Examples</a></li></ul></div>
+    <div><h3>Project</h3><ul><li><a href="brand/">Brand kit</a></li><li><a href="mailto:info@jaybulb.com?subject=Pith">Feedback</a></li></ul></div>
+  </nav>
+  <p class="fine">Pith &middot; &copy; 2026 Joshua Trommel &middot; Apache 2.0</p>
+</footer>
+<script>
+document.getElementById('copy').onclick = function () {
+  var b = this;
+  navigator.clipboard.writeText('git clone https://github.com/nulljosh/pith && cd pith && make').then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Press Cmd C'; })
+    .then(function () { setTimeout(function () { b.textContent = 'Copy'; }, 1600); });
+};
+</script>
+</body>
+</html>

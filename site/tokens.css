@@ -1,0 +1,22 @@
+/* Pith tokens. White and cool greys, navy for the hero and terminals, orange as the one colour pith owns. */
+:root {
+  color-scheme: light dark;
+  --accent: #a84300;          /* links, buttons and focus: the peel taken dark enough to read on white */
+  --on-accent: #ffffff;
+  --bg: #ffffff;
+  --card: #f3f4f6;
+  --tint: #e6edf8;
+  --text: #16181d;
+  --sub: #565b66;
+  --border: #e3e5e9;
+  --night: #0c1f47;           /* hero sky, terminals */
+  --pulp: #ffb347;            /* orange that reads on navy */
+  --peel: #ff7a00;
+  --leaf: #3fbf5f;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --accent: #ff9a3d; --on-accent: #1f1004; --bg: #0f1012; --card: #191b1f; --tint: #16233f; --text: #f1f2f4; --sub: #a3a8b3; --border: #2a2d33; }
+}

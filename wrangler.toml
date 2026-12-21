@@ -1,0 +1,12 @@
+name = "pith"
+compatibility_date = "2025-01-01"
+
+[assets]
+directory = "./site"
+
+[[routes]]
+pattern = "pith.jaybulb.com"
+custom_domain = true
+
+[observability]
+enabled = true
