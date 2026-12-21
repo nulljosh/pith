@@ -1,0 +1,56 @@
+# Using pith
+
+## Build
+
+```sh
+make          # builds ./pith
+make test     # self-checks, prints PASS or FAIL for each
+```
+
+It needs a C++17 compiler. zlib is linked only so `pith bench` has gzip to compare against.
+
+## Command line
+
+```sh
+pith c <in> <out>            # compress
+pith d <in> <out>            # decompress
+pith bench <files>           # size, speed and Weissman score against gzip -6
+```
+
+Use `-` for stdin or stdout, so pith works in a pipe:
+
+```sh
+tar cf - photos | pith c - photos.tar.pith
+pith d photos.tar.pith - | tar xf -
+```
+
+Options for `c` and `bench`:
+
+| Option | What it does |
+|---|---|
+| `-b <MiB>` | Block size, 1 to 64. Default 4. Bigger blocks pack better and use more memory. |
+| `-r` | Code rare bytes first. A little better on plain text, worse on most other files. |
+
+Pith exits with 0 on success, 1 on a bad or damaged file, 2 on bad arguments.
+
+## As a library
+
+The codec is header only. Include `src/codec.hpp` and call two functions:
+
+```cpp
+#include "src/codec.hpp"
+
+std::vector<uint8_t> packed = pith::compress(data, size);
+std::vector<uint8_t> back   = pith::decompress(packed.data(), packed.size());
+```
+
+`decompress` throws `std::runtime_error` if the input is not a pith file, is cut short, or fails its checksum. See [examples/roundtrip.cpp](../examples/roundtrip.cpp).
+
+## Examples
+
+- [examples/roundtrip.cpp](../examples/roundtrip.cpp): compress and restore a buffer in memory.
+- [examples/logs.sh](../examples/logs.sh): pack a whole folder through `tar`.
+
+## How it works
+
+Read [the whitepaper](whitepaper.md). It covers the algorithm, the file format and the measured results.

@@ -1,6 +1,8 @@
-[![tests](https://img.shields.io/github/actions/workflow/status/nulljosh/pith/test.yml?label=tests)](https://github.com/nulljosh/pith/actions) ![license](https://img.shields.io/badge/license-Apache%202.0-blue) ![ratio](https://img.shields.io/badge/Canterbury%20corpus-4.62x-orange)
+<img src="icon.svg" width="80" alt="Pith logo">
 
 # pith
+
+[![tests](https://img.shields.io/github/actions/workflow/status/nulljosh/pith/test.yml?label=tests)](https://github.com/nulljosh/pith/actions) ![license](https://img.shields.io/badge/license-Apache%202.0-blue) ![ratio](https://img.shields.io/badge/Canterbury%20corpus-4.62x-orange)
 
 Middle-out compression was a joke on a TV show. Nobody could run it.
 
@@ -15,6 +17,8 @@ That's it. That's the whole product.
 gzip reads left to right and only knows what came before. Pith is like guessing where the pages of a book fall once you know the middle page: every answer narrows the next question from both ends.
 
 Today it beats gzip and sits a few percent behind bzip2. Next is an adaptive code for the middle values, which is the likeliest way past bzip2. There is no business here, only the paper: [docs/whitepaper.md](docs/whitepaper.md).
+
+Docs: [how to use it](docs/usage.md), [the whitepaper](docs/whitepaper.md), [examples](examples).
 
 ```sh
 make                       # builds ./pith (C++17, needs zlib for bench only)
