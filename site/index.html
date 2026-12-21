@@ -112,7 +112,7 @@ pass 4   <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</
     <details class="spec" open><summary>Results</summary><dl>
       <div><dt>English text</dt><dd>12 to 14 percent smaller than xz, and smaller than bzip2 on every file.</dd></div>
       <div><dt>Spreadsheet</dt><dd><code>kennedy.xls</code>: 63,078 bytes. bzip2 needs 130,280, xz needs 49,124.</dd></div>
-      <div><dt>Speed</dt><dd>Packs about 3 MB a second and unpacks a little faster. gzip is far quicker.</dd></div>
+      <div><dt>Speed</dt><dd>Packs about 3 MB a second on one core, and files over 4 MiB use every core. gzip is far quicker.</dd></div>
     </dl></details>
     <details class="spec"><summary>How it is built</summary><dl>
       <div><dt>Sort</dt><dd>Burrows-Wheeler transform, built with SA-IS in linear time.</dd></div>

@@ -13,7 +13,7 @@ Middle-out compression. Pith writes the middle byte of a file first, then the qu
 | bzip2 -9 | 542,710 | 5.18 |
 | gzip -6 | 731,193 | 3.84 |
 
-Lossless, and checked: every file carries a checksum of the original. It packs about 3 MB a second and unpacks a little faster, so gzip is still far quicker.
+Lossless, and checked: every file carries a checksum of the original. It packs about 3 MB a second on one core and uses every core on files over 4 MiB. gzip is still far quicker.
 
 ```sh
 make

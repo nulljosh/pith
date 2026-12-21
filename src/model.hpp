@@ -15,9 +15,9 @@ namespace pith {
 
 // squash turns a score (log odds, 256 per unit) into a 16-bit probability.
 // kSquash holds the curve every quarter unit from -12 to +12.
-static const int kSquash[97] = {0, 1, 1, 1, 1, 1, 2, 2, 3, 4, 5, 6, 8, 10, 13, 17, 22, 28, 36, 47, 60, 77, 98, 126, 162, 208, 267, 342, 439, 562, 720, 922, 1179, 1506, 1921, 2446, 3108, 3938, 4971, 6249, 7812, 9702, 11955, 14595, 17625, 21025, 24743, 28693, 32768, 36843, 40793, 44511, 47911, 50941, 53581, 55834, 57724, 59287, 60565, 61598, 62428, 63090, 63615, 64030, 64357, 64614, 64816, 64974, 65097, 65194, 65269, 65328, 65374, 65410, 65438, 65459, 65476, 65489, 65500, 65508, 65514, 65519, 65523, 65526, 65528, 65530, 65531, 65532, 65533, 65534, 65534, 65535, 65535, 65535, 65535, 65535, 65535};
+static constexpr int kSquash[97] = {0, 1, 1, 1, 1, 1, 2, 2, 3, 4, 5, 6, 8, 10, 13, 17, 22, 28, 36, 47, 60, 77, 98, 126, 162, 208, 267, 342, 439, 562, 720, 922, 1179, 1506, 1921, 2446, 3108, 3938, 4971, 6249, 7812, 9702, 11955, 14595, 17625, 21025, 24743, 28693, 32768, 36843, 40793, 44511, 47911, 50941, 53581, 55834, 57724, 59287, 60565, 61598, 62428, 63090, 63615, 64030, 64357, 64614, 64816, 64974, 65097, 65194, 65269, 65328, 65374, 65410, 65438, 65459, 65476, 65489, 65500, 65508, 65514, 65519, 65523, 65526, 65528, 65530, 65531, 65532, 65533, 65534, 65534, 65535, 65535, 65535, 65535, 65535, 65535};
 
-inline int squash(int x) {
+constexpr int squash(int x) {
     if (x > 3071) x = 3071;
     if (x < -3071) x = -3071;
     x += 3072;
@@ -26,11 +26,12 @@ inline int squash(int x) {
     return p < 32 ? 32 : p > 65503 ? 65503 : p;
 }
 
-// stretch is the inverse of squash, looked up by the top 12 bits.
+// stretch is the inverse of squash, looked up by the top 12 bits. The table is
+// built by the compiler, so it is ready before any code runs.
 struct StretchTable {
     int16_t t[4096];
     int rate[32];
-    StretchTable() {
+    constexpr StretchTable() : t(), rate() {
         int next = 0;
         for (int x = -3071; x <= 3071; x++) {
             int v = squash(x) >> 4;
@@ -41,7 +42,7 @@ struct StretchTable {
         for (int i = 0; i < 32; i++) rate[i] = 131072 / (2 * i + 3);
     }
 };
-static const StretchTable kTables;
+static constexpr StretchTable kTables;
 inline int stretch(int p) { return kTables.t[p >> 4]; }
 
 // One adaptive yes/no estimate. It moves fast while it is new and settles

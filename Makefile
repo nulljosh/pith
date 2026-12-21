@@ -1,5 +1,5 @@
 CXX ?= c++
-CXXFLAGS ?= -O2 -std=c++17 -Wall -Wextra
+CXXFLAGS ?= -O2 -std=c++17 -Wall -Wextra -pthread
 
 all: pith
 

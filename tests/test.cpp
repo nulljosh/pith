@@ -77,8 +77,50 @@ int main() {
         check(ok, "round trip: " + c.first);
     }
 
+    std::vector<uint8_t> one = pith::compress(text.data(), text.size(), 9000, 1);
+    bool same = one.size() > 0;
+    for (int threads : {2, 3, 8}) {
+        same = same && pith::compress(text.data(), text.size(), 9000, threads) == one;
+        same = same && pith::decompress(one.data(), one.size(), threads) == text;
+    }
+    check(same, "any number of threads gives the same bytes");
+
+    std::vector<uint8_t> flat(size_t(4) << 20, 'x'), tiny = pith::compress(flat.data(), flat.size());
+    check(tiny.size() < 600 && pith::decompress(tiny.data(), tiny.size()) == flat, "four megabytes of one letter");
+
     std::vector<uint8_t> packed = pith::compress(text.data(), text.size());
     check(packed.size() * 4 < text.size(), "repeated text shrinks at least four times");
+
+    auto refused = [](const std::vector<uint8_t>& f) {
+        try {
+            pith::decompress(f.data(), f.size());
+        } catch (const std::runtime_error&) {
+            return true;
+        }
+        return false;
+    };
+    std::vector<uint8_t> longer = packed;
+    longer.push_back(0);
+    check(refused(longer), "extra bytes after the end are refused");
+
+    // 500 blocks that each claim to be 64 MiB but hold 6 bytes.
+    std::vector<uint8_t> bomb = {'P', 'I', 'T', 'H', pith::kVersion};
+    for (int i = 0; i < 500; i++) {
+        bomb.push_back(1);
+        pith::put_u32(bomb, uint32_t(pith::kMaxBlock));
+        pith::put_u32(bomb, 6);
+        bomb.insert(bomb.end(), 6, 0);
+    }
+    bomb.push_back(0);
+    pith::put_u32(bomb, 0);
+    check(refused(bomb), "a tiny file claiming gigabytes is refused");
+
+    // One padding byte inside a block, with its length changed to match.
+    std::vector<uint8_t> padded = packed;
+    padded.insert(padded.end() - 5, 0);
+    uint32_t len = uint32_t(packed.size() - 5 - 9 - 5 + 1);
+    for (int i = 0; i < 4; i++) padded[10 + i] = uint8_t(len >> (8 * i));
+    check(refused(padded), "padding inside a block is refused");
 
     // A damaged file must be refused or caught by the checksum, never crash.
     int silent = 0;

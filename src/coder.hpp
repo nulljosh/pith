@@ -2,6 +2,7 @@
 // costs about log2(1/p) bits, where p is how likely the model said it was.
 #pragma once
 #include <cstdint>
+#include <stdexcept>
 #include <vector>
 
 namespace pith {
@@ -74,9 +75,14 @@ struct Decoder {
         }
         return bit;
     }
+    // The coder writes exactly the bytes it will read, so a good block ends here.
+    bool done() const { return p == end; }
 
    private:
-    uint8_t next() { return p < end ? *p++ : 0; }
+    uint8_t next() {
+        if (p >= end) throw std::runtime_error("corrupt block");
+        return *p++;
+    }
 };
 
 }  // namespace pith

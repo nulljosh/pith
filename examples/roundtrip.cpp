@@ -1,5 +1,5 @@
 // Use pith as a library: the codec is header only.
-//   c++ -O2 -std=c++17 -o roundtrip examples/roundtrip.cpp && ./roundtrip
+//   c++ -O2 -std=c++17 -pthread -o roundtrip examples/roundtrip.cpp && ./roundtrip
 #include <cstdio>
 #include <string>
 

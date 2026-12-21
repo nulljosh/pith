@@ -24,17 +24,20 @@ tar cf - photos | pith c - photos.tar.pith
 pith d photos.tar.pith - | tar xf -
 ```
 
-Option for `c` and `bench`:
+Options:
 
 | Option | What it does |
 |---|---|
-| `-b <MiB>` | Block size, 1 to 64. Default 4. Bigger blocks pack better and use more memory. |
+| `-b <MiB>` | Block size, 1 to 64. Default 4. Bigger blocks pack better and use more memory. For `c` and `bench`. |
+| `-t <n>` | Threads, 1 to 256. Default one per core. The output is the same whatever you pick. |
+
+The output is written beside the target and moved into place at the end, so a failed run leaves the old file alone.
 
 Pith exits with 0 on success, 1 on a bad or damaged file, 2 on bad arguments.
 
 ## As a library
 
-The codec is header only. Include `src/codec.hpp` and call two functions:
+The codec is header only. Compile with `-pthread`. Include `src/codec.hpp` and call two functions. Both take a thread count as an optional last argument.
 
 ```cpp
 #include "src/codec.hpp"

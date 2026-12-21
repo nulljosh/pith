@@ -13,8 +13,8 @@ Every line ends with the Claude model that should do it. Filter with `grep -F '[
 
 ## Now
 
-- [ ] Speed: 3.2 MB a second packing, 3.7 unpacking on one core. Skip the mixer in long runs, then one thread per block. Target 5 `[fable]`
-- [ ] `/code-review` on `src/`, fix what it finds `[opus]`
+- [ ] Speed on one core: 3.2 MB a second packing, 3.7 unpacking. Target 5. A shortcut for long runs was tried and gained only 5 percent `[fable]`
+- [x] `/code-review` on `src/`: 7 found, 7 fixed `[opus]`
 - [x] Benchmarks: `examples/bench.sh`, a script that fetches the corpus, runs pith, gzip, bzip2 and xz, and writes the table the paper uses `[sonnet]`
 - [ ] Landing: per-file chart, og.png, version in the footer `[sonnet]`
 
@@ -30,7 +30,7 @@ Every line ends with the Claude model that should do it. Filter with `grep -F '[
 - [x] 3. Rule out wrong guesses: smaller on every file and 40 percent faster. 6.04, ahead of bzip2 on all 11 files
 - [ ] 3.1. First tagged release with binaries, 5 MB a second `[fable]`
 - [ ] 4. Terminal UI: pick files, watch the passes fill in, see the ratio live `[opus]`
-- [ ] 5. Threads: one block per core, same bytes out whatever the core count `[opus]`
+- [x] 5. Threads: one block per core, same bytes out whatever the core count `[opus]`
 - [ ] 6. Streaming: pipes and files bigger than memory `[opus]`
 - [ ] 7. Cheaper early passes, so middle-out stops costing 4 percent against left to right `[fable]`
 - [ ] 8. Mac app: drop a file, watch it shrink. Universal, from GitHub releases `[opus]`

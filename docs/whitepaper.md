@@ -97,7 +97,7 @@ payload sort index (varint)
 
 A block that will not shrink is stored as is (type 2), so the worst case is 5 bytes of overhead per block plus 10 for the file. Blocks share nothing, so each one can be unpacked alone.
 
-The decoder checks every length it reads and checks the CRC at the end. The test suite damages a file 400 different ways and confirms each one is refused.
+The decoder reads every block header before it does any work. It refuses a length that cannot be real, a block that does not end exactly where it should, extra bytes after the end, and data that fails the CRC. The test suite damages a file 400 different ways and confirms each one is refused.
 
 ## 4. Results
 
@@ -145,7 +145,7 @@ Version 1 turned the sorted block into one list of positions per byte value and 
 
 ### Speed
 
-On a 2017 iMac (Core i5-7500, one thread) pith packs about 3.2 MB a second and unpacks about 3.7. gzip and bzip2 are several times quicker, and xz unpacks far faster. Pith does nearly the same work in both directions because the decoder has to run the whole model.
+On a 2017 iMac (Core i5-7500, one thread) pith packs about 3.2 MB a second and unpacks about 3.7. Files over 4 MiB hold more than one block and use every core: on that machine's four cores a 24 MB file packs at about 6 MB a second and unpacks at about 8. gzip and bzip2 are several times quicker, and xz unpacks far faster. Pith does nearly the same work in both directions because the decoder has to run the whole model.
 
 ## 5. Limits
 
@@ -153,7 +153,7 @@ Pith is a study of one idea, not a replacement for zstd or xz.
 
 It holds a whole file in memory and uses a little over 100 MB while packing a full block.
 
-It is single threaded. Blocks are independent, so they could be packed in parallel.
+Threads work on whole blocks, so a file under 4 MiB still uses one core.
 
 It is slow, and as slow to unpack as to pack.
 
@@ -164,7 +164,7 @@ It is not state of the art. Context mixing compressors such as PAQ and cmix pack
 1. Make the early passes cheaper, so middle-out stops costing 4 percent against left to right.
 2. A second mixer layer and a final correction stage, the usual next steps for this kind of model.
 3. Models for fixed-width records, which is where xz wins.
-4. Pack blocks on several threads, and stream the input.
+4. Stream the input, so a file can be bigger than memory.
 
 ## References
 
