@@ -17,5 +17,5 @@ mkdir "$work/folder"
 : > "$work/empty.txt"
 printf 'PITH\003\001nonsense' > "$work/broken.pith"
 head -c 200000 /dev/urandom > "$work/noise.bin"
-head -c 40000000 /dev/urandom > "$work/big.bin"
+head -c 40000000 /dev/urandom > "$work/photos.bin"
 ./build/qa/qa "$work" build/qa

@@ -15,6 +15,8 @@ Middle-out compression. Pith writes the middle byte of a file first, then the qu
 
 Lossless, and checked: every file carries a checksum of the original. It packs about 3 MB a second on one core and uses every core on files over 4 MiB. gzip is still far quicker.
 
+**[Download](https://github.com/nulljosh/pith/releases/latest)** the Mac app or a Linux build, or make it yourself:
+
 ```sh
 make
 ./pith                        # browse, pack and unpack on screen

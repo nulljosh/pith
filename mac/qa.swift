@@ -66,17 +66,23 @@ func check(_ ok: Bool, _ what: String) {
 
         q.clearFinished()
         check(q.items.isEmpty, "Clear empties the list")
+        for name in try! FileManager.default.contentsOfDirectory(atPath: work.path) where name.hasSuffix(".pith") {
+            try! FileManager.default.removeItem(at: file(name))
+        }
+        q.add([file("alice29.txt"), file("kennedy.xls")])
+        _ = spin(20, until: idle)
         let listing = try! FileManager.default.contentsOfDirectory(atPath: work.path).sorted()
-        q.add([file("big.bin"), file("alice29.txt")])
-        check(spin(20) { (q.running?.part ?? 0) > 0.3 }, "progress moves")
+        q.add([file("photos.bin")])
+        check(spin(20) { (q.running?.part ?? 0) > 0.45 }, "progress moves")
         picture("running")
+        q.add([file("alice29.txt")])
         check(q.items.contains { $0.state == .waiting }, "the next file waits its turn")
         q.cancel(q.items.first { $0.state == .waiting }!.id)
         if let r = q.running { q.cancel(r.id) }
         check(spin(10, until: idle) && q.items[0].state == .failed, "Stop stops: \(q.items[0].message)")
         check(try! FileManager.default.contentsOfDirectory(atPath: work.path).sorted() == listing, "and leaves nothing behind")
         picture("small", NSSize(width: 400, height: 440))
-        q.add([file("big.bin")])
+        q.add([file("photos.bin")])
         _ = spin(0.3) { false }
         q.shutDown()
         check(try! FileManager.default.contentsOfDirectory(atPath: work.path).sorted() == listing, "quitting mid-job leaves nothing behind")

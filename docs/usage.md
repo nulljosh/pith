@@ -1,5 +1,13 @@
 # Using pith
 
+## Download
+
+The [latest release](https://github.com/nulljosh/pith/releases/latest) has the Mac app (macOS 13 or later, Apple silicon and Intel) and a Linux program for x86-64 and arm64 that needs nothing installed.
+
+## Mac app
+
+Drop a file on the window to pack it, or a `.pith` file to unpack it. Double-clicking a `.pith` file does the same. The result lands beside the original, which is always kept. Build it yourself with `mac/build.sh`.
+
 ## Build
 
 ```sh

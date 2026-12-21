@@ -20,19 +20,20 @@ inline bool packed_name(const std::string& name) {
     return name.size() > 5 && name.compare(name.size() - 5, 5, ".pith") == 0;
 }
 
-// Where the result goes: never on top of a file that is already there.
+// Where the result goes: never on top of a file that is already there. A
+// second copy is "book 2.txt.pith", so it unpacks to "book 2.txt".
 inline std::filesystem::path free_name(const std::filesystem::path& in, bool unpack) {
-    std::filesystem::path want = in;
-    if (unpack) want.replace_extension();
-    else want += ".pith";
+    namespace fs = std::filesystem;
+    fs::path plain = in;
+    if (unpack) plain.replace_extension();
+    fs::path want;
     std::error_code ec;
-    std::filesystem::path stem = want.stem(), ext = want.extension(), dir = want.parent_path();
-    if (!unpack) stem = in.filename(), ext = ".pith";
-    for (int i = 2; std::filesystem::exists(std::filesystem::symlink_status(want, ec)); i++) {
-        std::filesystem::path name = stem;
-        name += " " + std::to_string(i);
-        name += ext;
-        want = dir / name;
+    for (int i = 1; i == 1 || fs::exists(fs::symlink_status(want, ec)); i++) {
+        fs::path name = plain.stem();
+        if (i > 1) name += " " + std::to_string(i);
+        name += plain.extension();
+        if (!unpack) name += ".pith";
+        want = plain.parent_path() / name;
     }
     return want;
 }

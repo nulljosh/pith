@@ -13,7 +13,7 @@
 <link rel="canonical" href="https://pith.jaybulb.com/">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="tokens.css?v=1">
-<link rel="stylesheet" href="landing.css?v=5">
+<link rel="stylesheet" href="landing.css?v=6">
 <link rel="stylesheet" href="hero.css?v=4">
 </head>
 <body>
@@ -97,7 +97,15 @@ pass 4   <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</
 </section>
 
 <section class="sec" id="install">
-  <h2>Build it in two lines.</h2>
+  <h2>Drop a file. Get a smaller one.</h2>
+  <p class="sub">The Mac app fills the slice from the middle while it works, and always keeps the original.</p>
+  <p class="cta gets"><a class="btn solid" href="https://github.com/nulljosh/pith/releases/latest/download/Pith-mac.zip">Download for Mac</a><a class="btn quiet" href="https://github.com/nulljosh/pith/releases/latest">Get it for Linux</a></p>
+  <p class="fine2">Free. macOS 13 or later, Apple silicon and Intel.</p>
+  <figure class="window"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><picture><source srcset="app-dark.png" media="(prefers-color-scheme: dark)"><img src="app-light.png" width="440" height="560" loading="lazy" alt="The Pith app packing a file. Above it, a book went from 152,089 to 42,476 bytes and a spreadsheet from 1,029,744 to 63,078."></picture></figure>
+</section>
+
+<section class="sec" id="build">
+  <h2>Or build it in two lines.</h2>
   <p class="sub">macOS and Linux. It needs a C++ compiler, and nothing else.</p>
   <div class="install"><button type="button" id="copy">Copy</button>
 <pre>git clone https://github.com/nulljosh/pith

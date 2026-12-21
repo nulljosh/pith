@@ -101,8 +101,12 @@ def main():
                 s.press(DOWN)
             return False
 
+        check(pick(" book.txt "), "the arrow keys reach every file", s)
+        s.press(ENTER)
+        check(s.until("Saved book 2.txt.pith"), "a second copy keeps its extension", s)
+
         before = sorted(os.listdir(root))
-        check(pick("broken.pith"), "the arrow keys reach every file", s)
+        pick("broken.pith")
         s.press(ENTER)
         check(s.until("corrupt block") or "truncated" in "\n".join(s.frame()), "a damaged file is refused with a reason", s)
         pick("zbig.bin")
