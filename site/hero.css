@@ -34,5 +34,10 @@
   .btn { min-width: 240px; }
   .print { overflow: hidden; margin-top: -56px; } .print img { width: 170%; margin-left: -36%; max-width: none; }
 }
-.print { margin-top: 24px; }
+.print { margin-top: 8px; }
+.print svg { display: block; width: 100%; height: clamp(260px, 38vw, 520px); }
+@media (prefers-reduced-transparency: reduce) { .btn.ghost, .ran, .glass i { -webkit-backdrop-filter: none; backdrop-filter: none; background: #1c2f5c; } }
 .fine { padding-bottom: 48px; }
+.hero .walk { max-width: 900px; margin: 32px auto 0; border-color: rgba(255, 255, 255, .28); box-shadow: 0 24px 60px -24px rgba(3, 8, 24, .8); color: var(--text); }
+.hero .walk #term { height: 240px; }
+@media (max-width: 1500px) { .glass { display: none; } }

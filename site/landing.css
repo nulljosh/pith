@@ -169,5 +169,15 @@ footer { padding: 72px 0 0; overflow: hidden; color: var(--sub); font-size: 13px
 .bars span { color: var(--sub); font-variant-numeric: tabular-nums; text-align: right; }
 .bars .us span { color: var(--text); font-weight: 600; }
 .passes { color: var(--sub); } .passes b { color: var(--accent); }
-.print svg { display: block; width: 100%; height: auto; }
+@media (prefers-reduced-transparency: reduce) { .pill { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--bg); } }
 @media (max-width: 640px) { .bars div { grid-template-columns: 52px 1fr 76px; gap: 8px; } }
+
+/* the walk: 63 cells, three rows of 21, filled in pith's order */
+.walk .panes { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+#cells { display: grid; grid-template-columns: repeat(21, minmax(0, 1fr)); gap: 4px; align-content: center; padding: 24px 20px; }
+#cells i { display: grid; place-items: center; aspect-ratio: 1; border-radius: 5px; background: var(--bg); border: 1px solid var(--border); font: 600 13px/1 var(--mono); font-style: normal; color: var(--text); transition: background .2s ease, color .2s ease; }
+#cells i.now { background: var(--peel); border-color: var(--peel); color: #fff; }
+#cells i.done { background: var(--tint); border-color: transparent; }
+.walk #term { height: 300px; white-space: pre-wrap; }
+#passname { font: 500 13px/20px var(--font); color: var(--sub); padding: 6px 12px; }
+@media (max-width: 760px) { .walk .panes { grid-template-columns: minmax(0, 1fr); } #cells { padding: 16px 12px; gap: 2px; } #cells i { font-size: 10px; border-radius: 3px; } .walk #term { height: 250px; } .walk .mode { display: flex; } }
