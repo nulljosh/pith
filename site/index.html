@@ -13,8 +13,8 @@
 <link rel="canonical" href="https://pith.jaybulb.com/">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="tokens.css?v=1">
-<link rel="stylesheet" href="landing.css?v=4">
-<link rel="stylesheet" href="hero.css?v=3">
+<link rel="stylesheet" href="landing.css?v=5">
+<link rel="stylesheet" href="hero.css?v=4">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -46,10 +46,11 @@
 <radialGradient id="halo" gradientUnits="userSpaceOnUse" cx="600" cy="430" r="470"><stop offset=".62" stop-color="#ffb347" stop-opacity=".5"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient></defs>
 <rect width="1200" height="460" fill="url(#sky)"/>
 <rect width="1200" height="460" fill="url(#halo)"/>
-<g fill="#ffffff" opacity=".16"><rect x="60" y="206" width="300" height="18" rx="9.0"/><rect x="150" y="236" width="210" height="14" rx="7.0"/><rect x="880" y="186" width="270" height="18" rx="9.0"/><rect x="840" y="216" width="200" height="14" rx="7.0"/><rect x="-40" y="300" width="230" height="16" rx="8.0"/><rect x="1010" y="290" width="240" height="16" rx="8.0"/></g>
-<circle cx="600" cy="430" r="312" fill="#ff7a00"/><circle cx="600" cy="430" r="286" fill="#ffffff"/>
+<g id="p-mist" fill="#ffffff" opacity=".16"><rect x="60" y="206" width="300" height="18" rx="9.0"/><rect x="150" y="236" width="210" height="14" rx="7.0"/><rect x="880" y="186" width="270" height="18" rx="9.0"/><rect x="840" y="216" width="200" height="14" rx="7.0"/><rect x="-40" y="300" width="230" height="16" rx="8.0"/><rect x="1010" y="290" width="240" height="16" rx="8.0"/></g>
+<g id="p-fruit"><g class="float"><circle cx="600" cy="430" r="312" fill="#ff7a00"/><circle cx="600" cy="430" r="286" fill="#ffffff"/>
 <g fill="url(#pulp)" stroke="url(#pulp)" stroke-width="10" stroke-linejoin="round"><path d="M554.0 428.1L338.2 419.0A262 262 0 0 1 354.0 340.0L556.8 414.2A46 46 0 0 0 554.0 428.1Z"/><path d="M558.3 410.6L362.4 319.7A262 262 0 0 1 407.1 252.7L566.1 398.9A46 46 0 0 0 558.3 410.6Z"/><path d="M568.9 396.1L422.7 237.1A262 262 0 0 1 489.7 192.4L580.6 388.3A46 46 0 0 0 568.9 396.1Z"/><path d="M584.2 386.8L510.0 184.0A262 262 0 0 1 589.0 168.2L598.1 384.0A46 46 0 0 0 584.2 386.8Z"/><path d="M601.9 384.0L611.0 168.2A262 262 0 0 1 690.0 184.0L615.8 386.8A46 46 0 0 0 601.9 384.0Z"/><path d="M619.4 388.3L710.3 192.4A262 262 0 0 1 777.3 237.1L631.1 396.1A46 46 0 0 0 619.4 388.3Z"/><path d="M633.9 398.9L792.9 252.7A262 262 0 0 1 837.6 319.7L641.7 410.6A46 46 0 0 0 633.9 398.9Z"/><path d="M643.2 414.2L846.0 340.0A262 262 0 0 1 861.8 419.0L646.0 428.1A46 46 0 0 0 643.2 414.2Z"/><path d="M646.0 431.9L861.8 441.0A262 262 0 0 1 846.0 520.0L643.2 445.8A46 46 0 0 0 646.0 431.9Z"/><path d="M641.7 449.4L837.6 540.3A262 262 0 0 1 792.9 607.3L633.9 461.1A46 46 0 0 0 641.7 449.4Z"/><path d="M631.1 463.9L777.3 622.9A262 262 0 0 1 710.3 667.6L619.4 471.7A46 46 0 0 0 631.1 463.9Z"/><path d="M615.8 473.2L690.0 676.0A262 262 0 0 1 611.0 691.8L601.9 476.0A46 46 0 0 0 615.8 473.2Z"/><path d="M598.1 476.0L589.0 691.8A262 262 0 0 1 510.0 676.0L584.2 473.2A46 46 0 0 0 598.1 476.0Z"/><path d="M580.6 471.7L489.7 667.6A262 262 0 0 1 422.7 622.9L568.9 463.9A46 46 0 0 0 580.6 471.7Z"/><path d="M566.1 461.1L407.1 607.3A262 262 0 0 1 362.4 540.3L558.3 449.4A46 46 0 0 0 566.1 461.1Z"/><path d="M556.8 445.8L354.0 520.0A262 262 0 0 1 338.2 441.0L554.0 431.9A46 46 0 0 0 556.8 445.8Z"/></g>
-<path fill="#12306b" d="M0 372C90 330 170 318 250 346C330 300 430 296 520 352C610 322 700 318 780 350C870 300 980 296 1060 340C1110 322 1160 320 1200 334V460H0Z"/>
+</g></g>
+<path id="p-hill" fill="#12306b" d="M0 372C90 330 170 318 250 346C330 300 430 296 520 352C610 322 700 318 780 350C870 300 980 296 1060 340C1110 322 1160 320 1200 334V460H0Z"/>
 <path fill="#0a1a3d" d="M0 418C120 384 230 380 340 408C450 376 560 376 660 410C770 380 890 378 1000 406C1070 390 1140 388 1200 400V460H0Z"/>
 </svg></div>
   </div>
@@ -144,7 +145,10 @@ pass 4   <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</
     <div><h3>Project</h3><ul><li><a href="brand/">Brand kit</a></li><li><a href="mailto:info@jaybulb.com?subject=Pith">Feedback</a></li></ul></div>
   </nav>
   <p class="fine">Pith &middot; &copy; 2026 Joshua Trommel &middot; Apache 2.0</p>
+  <div class="word-band" aria-hidden="true"><canvas class="word-canvas"></canvas></div>
 </footer>
+<script src="motion.js?v=1" defer></script>
+<script src="footer-band.js?v=1" defer></script>
 <script>
 document.getElementById('copy').onclick = function () {
   var b = this;

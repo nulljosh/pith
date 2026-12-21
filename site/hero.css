@@ -41,3 +41,7 @@
 .hero .walk { max-width: 900px; margin: 32px auto 0; border-color: rgba(255, 255, 255, .28); box-shadow: 0 24px 60px -24px rgba(3, 8, 24, .8); color: var(--text); }
 .hero .walk #term { height: 240px; }
 @media (max-width: 1500px) { .glass { display: none; } }
+.float { transform-box: view-box; transform-origin: 600px 430px; animation: bob 7s ease-in-out infinite alternate; }
+@keyframes bob { from { transform: translateY(10px) rotate(-2.5deg); } to { transform: translateY(-12px) rotate(2.5deg); } }
+#p-mist, #p-fruit, #p-hill { will-change: transform; }
+.fine { padding-bottom: 0; }

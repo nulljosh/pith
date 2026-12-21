@@ -181,3 +181,16 @@ footer { padding: 72px 0 0; overflow: hidden; color: var(--sub); font-size: 13px
 .walk #term { height: 300px; white-space: pre-wrap; }
 #passname { font: 500 13px/20px var(--font); color: var(--sub); padding: 6px 12px; }
 @media (max-width: 760px) { .walk .panes { grid-template-columns: minmax(0, 1fr); } #cells { padding: 16px 12px; gap: 2px; } #cells i { font-size: 10px; border-radius: 3px; } .walk #term { height: 250px; } .walk .mode { display: flex; } }
+
+/* motion: sections rise in as they arrive, the bars grow, the footer mark is drawn live (footer-band.js) */
+.js .rv { opacity: 0; transform: translateY(28px); transition: opacity .7s ease, transform .7s cubic-bezier(.2, .7, .2, 1); }
+.js .rv.in { opacity: 1; transform: none; }
+.js .bars i { transform: scaleX(0); transform-origin: left; transition: transform 1s cubic-bezier(.2, .7, .2, 1); }
+.js .bars div:nth-child(2) i { transition-delay: .1s; } .js .bars div:nth-child(3) i { transition-delay: .2s; } .js .bars div:nth-child(4) i { transition-delay: .3s; }
+.js .in .bars i { transform: none; }
+.js .grid .tile { opacity: 0; transform: translateY(20px) scale(.98); transition: opacity .6s ease, transform .6s cubic-bezier(.2, .7, .2, 1); transition-delay: calc(var(--i, 0) * 70ms); }
+.js .in .grid .tile { opacity: 1; transform: none; }
+.tile { transition: transform .2s ease, box-shadow .2s ease; }
+.js .in .grid .tile:hover { transform: translateY(-4px); box-shadow: 0 16px 32px -20px rgba(10, 20, 50, .45); transition-delay: 0s; }
+.word-band { height: clamp(160px, 20vw, 260px); }
+.word-canvas { image-rendering: pixelated; }
