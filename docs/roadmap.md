@@ -1,6 +1,6 @@
 # Roadmap
 
-Pith is at 2. Each number below is one idea finished, not a date. The direction: the smallest files a block-sorting compressor can make, at a speed people will wait for, on every machine Joshua uses. Always lossless: what goes in comes back byte for byte.
+Pith is at 3. Each number below is one idea finished, not a date. The direction: the smallest files a block-sorting compressor can make, at a speed people will wait for, on every machine Joshua uses. Always lossless: what goes in comes back byte for byte.
 
 ## Who does what
 
@@ -13,10 +13,9 @@ Every line ends with the Claude model that should do it. Filter with `grep -F '[
 
 ## Now
 
-- [ ] Speed: scan far neighbours only when the near ones miss, and skip the mixer in long runs. Target 5 MB a second `[fable]`
+- [ ] Speed: 3.2 MB a second packing, 3.7 unpacking on one core. Skip the mixer in long runs, then one thread per block. Target 5 `[fable]`
 - [ ] `/code-review` on `src/`, fix what it finds `[opus]`
-- [ ] Benchmarks: a script that fetches the corpus, runs pith, gzip, bzip2 and xz, and writes the table the paper uses `[sonnet]`
-- [ ] Tests are slow (15 s) because every tiny block builds full tables. Size tables to the block `[sonnet]`
+- [x] Benchmarks: `examples/bench.sh`, a script that fetches the corpus, runs pith, gzip, bzip2 and xz, and writes the table the paper uses `[sonnet]`
 - [ ] Landing: per-file chart, og.png, version in the footer `[sonnet]`
 
 ## Needs Joshua
@@ -28,7 +27,8 @@ Every line ends with the Claude model that should do it. Filter with `grep -F '[
 
 - [x] 1. Middle-out lists: sort, one position list per byte, each written middle first. 4.62 on Canterbury
 - [x] 2. Two-sided model: every byte guessed from written neighbours on both sides. 5.90, ahead of xz
-- [ ] 3. Fast: 5 MB a second, memory sized to the block, first tagged release with binaries `[fable]`
+- [x] 3. Rule out wrong guesses: smaller on every file and 40 percent faster. 6.04, ahead of bzip2 on all 11 files
+- [ ] 3.1. First tagged release with binaries, 5 MB a second `[fable]`
 - [ ] 4. Terminal UI: pick files, watch the passes fill in, see the ratio live `[opus]`
 - [ ] 5. Threads: one block per core, same bytes out whatever the core count `[opus]`
 - [ ] 6. Streaming: pipes and files bigger than memory `[opus]`

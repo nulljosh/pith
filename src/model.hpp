@@ -5,6 +5,8 @@
 // unpacks the same on any other.
 #pragma once
 #include <cstdint>
+#include <cstdlib>
+#include <new>
 #include <vector>
 
 namespace pith {
@@ -43,46 +45,71 @@ static const StretchTable kTables;
 inline int stretch(int p) { return kTables.t[p >> 4]; }
 
 // One adaptive yes/no estimate. It moves fast while it is new and settles
-// as it sees more.
+// as it sees more. All zero bytes mean even odds and never seen, so a table
+// of these needs no setting up.
 struct Prob {
-    uint16_t p = 32768;
-    uint8_t n = 0;
+    uint16_t q;  // the probability of a 1, with the top bit flipped
+    uint16_t n;  // how many times it has been updated, up to 22
+    int p() const { return q ^ 0x8000; }
     void update(int bit) {
-        int target = bit ? 65535 : 0;
-        int v = p + (((target - int(p)) * kTables.rate[n]) >> 16);
-        p = uint16_t(v < 32 ? 32 : v > 65503 ? 65503 : v);
-        if (n < 30) n++;
+        int old = p(), target = bit ? 65535 : 0;
+        int v = old + (((target - old) * kTables.rate[n]) >> 16);
+        q = uint16_t((v < 32 ? 32 : v > 65503 ? 65503 : v) ^ 0x8000);
+        if (n < 22) n++;
     }
 };
 
-// Blends several estimates into one, and learns which to trust.
-struct Mixer {
-    enum { kMax = 8 };
-    int width;
-    std::vector<int32_t> weights;
-    Prob* src[kMax];
-    int x[kMax];
-    int count = 0, pr = 32768;
-    int32_t* w = nullptr;
-    Mixer(int width_, int sets) : width(width_), weights(size_t(width_) * sets, 20000) {}
-    void add(Prob* p) {
-        src[count] = p;
-        x[count++] = stretch(p->p);
+// A zeroed array straight from the system. Pages that are never touched
+// cost nothing, which matters for the big hashed tables on small files.
+template <class T>
+struct Table {
+    void* raw = nullptr;
+    T* at = nullptr;
+    Table() {}
+    Table(const Table&) = delete;
+    Table& operator=(const Table&) = delete;
+    ~Table() { free(raw); }
+    void resize(size_t count) {
+        free(raw);
+        raw = calloc(count * sizeof(T) + 64, 1);
+        if (!raw) throw std::bad_alloc();
+        at = reinterpret_cast<T*>((reinterpret_cast<uintptr_t>(raw) + 63) & ~uintptr_t(63));
     }
-    int mix(int set) {
-        w = &weights[size_t(set) * width];
+    T& operator[](size_t i) { return at[i]; }
+};
+
+// Sixteen estimates that share one cache line: the 15 nodes of a 4-bit tree.
+struct Bucket {
+    Prob p[16];
+};
+
+// Blends N estimates into one, and learns which to trust. A smaller kRate
+// learns faster.
+template <int N, int kRate>
+struct Mixer {
+    std::vector<int32_t> weights;
+    Prob* src[N];
+    int x[N];
+    int pr = 32768;
+    int32_t* w = nullptr;
+    explicit Mixer(int sets) : weights(size_t(N) * sets, 16000) {}
+    void set(int i, Prob* p) {
+        src[i] = p;
+        x[i] = stretch(p->p());
+    }
+    int mix(int which) {
+        w = &weights[size_t(which) * N];
         int64_t dot = 0;
-        for (int i = 0; i < count; i++) dot += int64_t(w[i]) * x[i];
+        for (int i = 0; i < N; i++) dot += int64_t(w[i]) * x[i];
         pr = squash(int(dot >> 16));
         return pr;
     }
     void learn(int bit) {
         int err = (bit << 16) - pr;
-        for (int i = 0; i < count; i++) {
-            w[i] += (x[i] * err) >> 17;
+        for (int i = 0; i < N; i++) {
+            w[i] += (x[i] * err) >> kRate;
             src[i]->update(bit);
         }
-        count = 0;
     }
 };
 
@@ -92,6 +119,9 @@ struct Mixer {
 // to the left on this stride is already written; on the right only the
 // coarser grid is, which is every other step.
 const int kSlots = 24;
+const int kClose = 8;     // slots looked at first
+const int kFar = kSlots - kClose;
+const int kGuesses = 5;   // values offered before the byte is spelled out
 const int kNear = 5;      // slots that form the shape of the neighbourhood
 const int kShapes = 720;  // 2 * 3 * 4 * 5 * 6
 const int kLevels = 10;
@@ -100,94 +130,159 @@ static const int kSlot[kSlots] = {-1, +1, -2, +3, -3, -4, +5, -5, -6, +7, -7, -8
 
 struct Model {
     int hash_bits;
-    uint32_t hash_mask;
     // guesses: is the byte the same as this neighbour?
-    std::vector<Prob> g_shape, g_mask, g_value, g_pair, g_count;
+    Table<Prob> g_shape, g_mask, g_value, g_pair, g_count, g_side;
     // literals: the byte itself, one bit at a time
-    std::vector<Prob> l_plain, l_left, l_right, l_pair, l_left2, l_right2;
-    Mixer guess_mix, literal_mix;
+    Table<Bucket> l_plain, l_left, l_right, l_pair, l_left2, l_right2;
+    Table<Prob> l_ruled;
+    Mixer<6, 17> guess_mix;
+    Mixer<7, 16> literal_mix;
+    int ruled[kGuesses], nruled = 0;  // values already guessed wrong for this byte
 
-    explicit Model(size_t n) : guess_mix(5, 4), literal_mix(6, 8) {
-        hash_bits = 16;
-        while (hash_bits < 22 && (size_t(1) << hash_bits) < n * 2) hash_bits++;
-        hash_mask = (uint32_t(1) << hash_bits) - 1;
-        g_shape.resize(size_t(kLevels) * kShapes * 5);
-        g_mask.resize(size_t(kLevels) * 256 * 4);
-        g_value.resize(256 * 24 * 3);
+    explicit Model(size_t n) : guess_mix(kGuesses), literal_mix(16) {
+        hash_bits = 12;  // buckets per hashed table, as a power of two
+        while (hash_bits < 18 && (size_t(16) << hash_bits) < n * 2) hash_bits++;
+        g_shape.resize(size_t(kLevels) * kShapes * kGuesses);
+        g_mask.resize(size_t(kLevels) * 256 * kGuesses);
+        g_value.resize(256 * 24 * kGuesses);
         g_pair.resize(65536 * 4);
-        g_count.resize(size_t(kLevels) * 32 * 8);
-        l_plain.resize(256);
-        l_left.resize(257 * 256);
-        l_right.resize(257 * 256);
+        g_count.resize(size_t(kLevels) * 9 * 17 * kGuesses);
+        g_side.resize(65536 * 4);
+        l_ruled.resize(8 * 128);
+        l_plain.resize(17);
+        l_left.resize(257 * 17);
+        l_right.resize(257 * 17);
         l_pair.resize(size_t(1) << hash_bits);
         l_left2.resize(size_t(1) << hash_bits);
         l_right2.resize(size_t(1) << hash_bits);
     }
 
-    Prob* hashed(std::vector<Prob>& t, uint32_t h, int node) {
-        return &t[((h >> (40 - hash_bits)) << 8 | uint32_t(node)) & hash_mask];
+    // The bucket for a context and, for the low half of a byte, the high half.
+    Prob* hashed(Table<Bucket>& t, uint32_t h, int half) {
+        h = (h + uint32_t(half) * 0x9E3779B1u) * 0x85EBCA6Bu;
+        return t[h >> (32 - hash_bits)].p;
     }
 
-    // Write or read one byte. slot[i] is a neighbour's value, or -1 if it
-    // falls outside the block. When reading, sym is ignored.
+    // Hashes of the neighbours' values. 256 stands for outside the block.
+    static uint32_t hash_pair(int left, int right) { return (uint32_t(left) * 257 + right) * 2654435761u; }
+    static uint32_t hash_left2(int left, int left2) { return (uint32_t(left) * 257 + left2) * 2246822519u + 12345; }
+    static uint32_t hash_right2(int right, int right2) { return (uint32_t(right) * 257 + right2) * 668265263u + 7; }
+
+    // What is known about a byte before it is written.
+    struct Around {
+        int level;
+        size_t shape5, shape3;  // which of the 5 and 3 nearest are equal
+        size_t pair;            // the values left and right
+        int left, right;        // the same two values, 0 if outside the block
+    };
+
+    // Guess number j: is the byte `value`? mask says which of the 8 nearest
+    // hold it, near and far how many of the 8 nearest and 16 further ones do.
     template <class Coder>
-    int symbol(Coder& c, int sym, const int* slot, int level) {
-        int cand[kSlots], first[kSlots], seen[kSlots], ncand = 0;
-        size_t shape5 = 0, shape3 = 0;
-        for (int i = 0; i < kSlots; i++) {
-            int v = slot[i], label = -1;
-            if (v >= 0) {
-                for (int j = 0; j < ncand; j++)
-                    if (cand[j] == v) {
-                        label = j;
-                        break;
-                    }
-                if (label < 0) {
-                    label = ncand;
-                    first[ncand] = i;
-                    seen[ncand] = 0;
-                    cand[ncand++] = v;
-                }
-                seen[label]++;
+    bool guess(Coder& c, int sym, int value, int j, const Around& a, int mask, int near, int far) {
+        guess_mix.set(0, &g_shape[(size_t(a.level) * kShapes + a.shape5) * kGuesses + j]);
+        guess_mix.set(1, &g_mask[(size_t(a.level) * 256 + mask) * kGuesses + j]);
+        guess_mix.set(2, &g_value[(size_t(value) * 24 + a.shape3) * kGuesses + j]);
+        guess_mix.set(3, &g_pair[a.pair + (j > 0)]);
+        guess_mix.set(4, &g_count[((size_t(a.level) * 9 + near) * 17 + far) * kGuesses + j]);
+        guess_mix.set(5, &g_side[(size_t(value) * 256 + (j == 0 ? a.right : a.left)) * 4 + (j < 3 ? j : 3)]);
+        int hit = c.code(sym == value, guess_mix.mix(j));
+        guess_mix.learn(hit);
+        ruled[nruled++] = value;
+        return hit;
+    }
+
+    // Write or read one byte. slot(i) gives a neighbour's value, or -1 if it
+    // falls outside the block. When reading, sym is ignored.
+    template <class Coder, class Slot>
+    int symbol(Coder& c, int sym, Slot slot, int level) {
+        // Step 1: guess. Offer nearby values in turn, nearest first, at most
+        // kGuesses of them.
+        int v[kClose], first[kClose];
+        Around a = {level, 0, 0, 0, 0, 0};
+        bool same = true;  // all 8 nearest are equal
+        for (int i = 0; i < kClose; i++) {
+            v[i] = slot(i);
+            int f = i;  // the earliest slot holding the same value
+            for (int j = i - 1; j >= 0; j--) f = v[j] == v[i] ? j : f;
+            first[i] = v[i] < 0 ? -1 : f;
+            same = same && first[i] == 0;
+            if (i < kNear) a.shape5 = a.shape5 * (i + 2) + (v[i] < 0 ? i + 1 : f);
+            if (i < 3) a.shape3 = a.shape3 * (i + 2) + (v[i] < 0 ? i + 1 : f);
+        }
+        a.left = v[0] < 0 ? 0 : v[0];
+        a.right = v[1] < 0 ? 0 : v[1];
+        a.pair = ((size_t(a.left) * 256 + a.right) * 2 + (v[0] < 0 || v[1] < 0)) * 2;
+        nruled = 0;
+
+        // In a run the 8 nearest settle it. Otherwise count the other 16 too.
+        int16_t far[kFar];
+        auto look_far = [&] { for (int i = 0; i < kFar; i++) far[i] = int16_t(slot(kClose + i)); };
+        auto count_far = [&](int value) {
+            int16_t want = int16_t(value), seen = 0;
+            for (int i = 0; i < kFar; i++) seen = int16_t(seen + (far[i] == want));
+            return int(seen);
+        };
+        if (!same) look_far();
+        for (int i = 0; i < kClose && nruled < kGuesses; i++) {
+            if (first[i] != i) continue;
+            int mask = 0, near = 0;
+            for (int j = i; j < kClose; j++) {
+                mask |= (first[j] == i) << j;
+                near += first[j] == i;
             }
-            if (i < kNear) shape5 = shape5 * (i + 2) + (v < 0 ? i + 1 : label);
-            if (i < 3) shape3 = shape3 * (i + 2) + (v < 0 ? i + 1 : label);
+            if (guess(c, sym, v[i], nruled, a, mask, near, same ? 0 : count_far(v[i]))) return v[i];
         }
-        int left = slot[0] < 0 ? 256 : slot[0], right = slot[1] < 0 ? 256 : slot[1];
-        int left2 = slot[2] < 0 ? 256 : slot[2], right2 = slot[3] < 0 ? 256 : slot[3];
-
-        // Step 1: guess. Offer each nearby value in turn, nearest first.
-        for (int j = 0; j < ncand; j++) {
-            int v = cand[j], mask = 0;
-            for (int i = 0; i < 8; i++) mask |= (slot[i] == v) << i;
-            guess_mix.add(&g_shape[(size_t(level) * kShapes + shape5) * 5 + (j < 4 ? j : 4)]);
-            guess_mix.add(&g_mask[(size_t(level) * 256 + mask) * 4 + (j < 3 ? j : 3)]);
-            guess_mix.add(&g_value[(size_t(v) * 24 + shape3) * 3 + (j < 2 ? j : 2)]);
-            guess_mix.add(&g_pair[((size_t(left & 255) * 256 + (right & 255)) * 2 + (j < 1 ? j : 1)) * 2 +
-                                  (left == 256 || right == 256)]);
-            guess_mix.add(&g_count[(size_t(level) * 32 + (seen[j] < 31 ? seen[j] : 31)) * 8 + (j < 7 ? j : 7)]);
-            int hit = c.code(sym == v, guess_mix.mix(j < 3 ? j : 3));
-            guess_mix.learn(hit);
-            if (hit) return v;
+        if (same) look_far();
+        for (int i = 0; i < kFar && nruled < kGuesses; i++) {
+            int w = far[i];
+            bool fresh = w >= 0;
+            for (int j = 0; j < nruled; j++) fresh = fresh && ruled[j] != w;
+            if (fresh && guess(c, sym, w, nruled, a, 0, 0, count_far(w))) return w;
         }
-        (void)first;
 
-        // Step 2: no neighbour matched. Spell the byte out, top bit first,
-        // with the neighbours' values as context.
+        // Step 2: every guess was wrong. Spell the byte out, top bit first,
+        // with the neighbours' values as context. 256 stands for a neighbour
+        // outside the block.
+        int left = v[0] < 0 ? 256 : v[0], right = v[1] < 0 ? 256 : v[1];
+        int left2 = v[2] < 0 ? 256 : v[2], right2 = v[3] < 0 ? 256 : v[3];
         uint32_t h_pair = (uint32_t(left) * 257 + right) * 2654435761u;
         uint32_t h_left2 = (uint32_t(left) * 257 + left2) * 2246822519u + 12345;
         uint32_t h_right2 = (uint32_t(right) * 257 + right2) * 668265263u + 7;
-        int node = 1;
-        for (int i = 7; i >= 0; i--) {
-            literal_mix.add(&l_plain[node]);
-            literal_mix.add(&l_left[left * 256 + node]);
-            literal_mix.add(&l_right[right * 256 + node]);
-            literal_mix.add(hashed(l_pair, h_pair, node));
-            literal_mix.add(hashed(l_left2, h_left2, node));
-            literal_mix.add(hashed(l_right2, h_right2, node));
-            int bit = c.code((sym >> i) & 1, literal_mix.mix(i));
-            literal_mix.learn(bit);
-            node = node * 2 + bit;
+        int node = 1;  // a 1, then the bits so far
+        for (int half = 0; half < 2; half++) {
+            int which = half ? node - 15 : 0;  // 0 for the high four bits, then one tree per high half
+            Prob* t[6] = {l_plain[which].p,
+                          l_left[left * 17 + which].p,
+                          l_right[right * 17 + which].p,
+                          hashed(l_pair, h_pair, which),
+                          hashed(l_left2, h_left2, which),
+                          hashed(l_right2, h_right2, which)};
+            int leaf = 1;
+            for (int i = 3; i >= 0; i--) {
+                int shift = half ? i : i + 4;
+                // Which way do the values already ruled out lie from here?
+                int path = 0;
+                bool out[2] = {false, false};
+                for (int k = 0; k < nruled; k++) {
+                    int o = ruled[k] | 256;
+                    if ((o >> (shift + 1)) != node) continue;
+                    int b = (o >> shift) & 1;
+                    out[b] = true;
+                    if (path < 27) path = path * 3 + 1 + b;
+                }
+                int bit;
+                if (shift == 0 && (out[0] || out[1])) {
+                    bit = out[0];  // one of the last two is ruled out, so it is the other
+                } else {
+                    for (int k = 0; k < 6; k++) literal_mix.set(k, &t[k][leaf]);
+                    literal_mix.set(6, &l_ruled[size_t(shift) * 128 + path]);
+                    bit = c.code((sym >> shift) & 1, literal_mix.mix((path ? 8 : 0) + shift));
+                    literal_mix.learn(bit);
+                }
+                leaf = leaf * 2 + bit;
+                node = node * 2 + bit;
+            }
         }
         return node - 256;
     }
@@ -207,11 +302,11 @@ struct Model {
             int64_t q = s;
             if (off > s) q = s + ((off - s + 2 * s - 1) / (2 * s)) * 2 * s;
             for (; q < end; q += 2 * s) {
-                int slot[kSlots];
-                for (int i = 0; i < kSlots; i++) {
+                bool inside = q - 16 * s >= off && q + 15 * s < end;
+                auto slot = [&](int i) -> int {
                     int64_t r = q + kSlot[i] * s;
-                    slot[i] = (r >= off && r < end) ? b[r - off] : -1;
-                }
+                    return (inside || (r >= off && r < end)) ? b[r - off] : -1;
+                };
                 b[q - off] = uint8_t(symbol(c, b[q - off], slot, level));
             }
         }

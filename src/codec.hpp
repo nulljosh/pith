@@ -18,7 +18,7 @@
 
 namespace pith {
 
-const uint8_t kVersion = 2;
+const uint8_t kVersion = 3;
 const size_t kMaxBlock = size_t(64) << 20;
 const size_t kDefaultBlock = size_t(4) << 20;
 

@@ -1,6 +1,6 @@
 # Pith: middle-out compression that actually runs
 
-*December 2026, format version 2*
+*December 2026, format version 3*
 
 ## Summary
 
@@ -8,7 +8,7 @@ Compressors read a file left to right, so each byte is predicted only from what 
 
 Pith is a lossless compressor built on that idea. It sorts a block so similar bytes sit together, writes the middle byte, then the quarter points, then the eighths, and predicts each byte from its nearest written neighbours to the left and to the right.
 
-On the Canterbury corpus it packs 2,810,784 bytes into 476,733, a ratio of 5.90. On the same files gzip gets 3.84, bzip2 gets 5.18 and xz gets 5.71.
+On the Canterbury corpus it packs 2,810,784 bytes into 465,197, a ratio of 6.04. On the same files gzip gets 3.84, bzip2 gets 5.18 and xz gets 5.71.
 
 ## 1. Why the middle
 
@@ -54,21 +54,24 @@ Pith looks at the 24 nearest of them, 16 on the left and 8 on the right.
 
 Each byte is written in up to two steps.
 
-**Guess.** Pith lists the distinct values among the 24 neighbours, nearest first, and asks of each one in turn: is the byte this? Each question is a single yes or no. In a run of equal bytes the first answer is yes and that is the whole cost, often a hundredth of a bit.
+**Guess.** Pith takes up to five distinct values from the neighbours, nearest first, and asks of each one in turn: is the byte this? It starts with the 8 nearest, and moves on to the other 16 when those 8 hold fewer than five values. Each question is a single yes or no. In a run of equal bytes the first answer is yes and that is the whole cost, often a hundredth of a bit.
 
-How likely is a yes? Pith keeps five small tables of adaptive estimates and looks one up in each:
+How likely is a yes? Pith keeps six small tables of adaptive estimates and looks one up in each:
 
 | Table | What it is indexed by |
 |---|---|
-| shape | which of the 5 nearest neighbours equal each other, and the pass |
+| shape | which of the 5 nearest neighbours equal each other, the pass, and which guess this is |
 | mask | which of the 8 nearest neighbours equal this guess, and the pass |
 | value | the guessed byte itself, with the shape of the 3 nearest |
 | pair | the actual values of the left and right neighbour |
-| count | how many of the 24 neighbours equal this guess, and the pass |
+| count | how many of the 8 nearest and how many of the 16 further neighbours equal this guess, and the pass |
+| side | the guessed byte with the actual value of one neighbour |
 
 The shape table is where two-sidedness lives. "Left and right agree" and "left and right differ" are different shapes, and pith learns how much each one can be trusted at each stride.
 
-**Spell it out.** If no neighbour matches, pith writes the byte one bit at a time, top bit first. Each bit is predicted from six tables indexed by the bits so far plus: nothing, the left neighbour, the right neighbour, both, the two on the left, and the two on the right.
+**Spell it out.** If all five guesses miss, pith writes the byte one bit at a time, top bit first. Each bit is predicted from six tables indexed by the bits so far plus: nothing, the left neighbour, the right neighbour, both, the two on the left, and the two on the right.
+
+By now up to five values are known to be wrong, and pith uses that. A seventh table records which way the ruled-out values lie from the current bit. If the last bit could only lead to a ruled-out value, it is not written at all. This one step takes about 1.6 percent off the corpus.
 
 **Blend.** In both steps the estimates are combined by a small mixer. It adds them up in the log-odds domain with one weight each, and after every answer it nudges the weights toward the tables that were right. Tables that help on this file end up trusted and the rest fade.
 
@@ -81,7 +84,7 @@ The decoder runs the same walk with the same model. At each position it knows th
 ## 3. File format
 
 ```
-file    "PITH"  version (1 byte, currently 2)
+file    "PITH"  version (1 byte, currently 3)
         block*
         0x00    CRC-32 of the original data (4 bytes, little endian)
 
@@ -102,29 +105,31 @@ Canterbury corpus, sizes in bytes. gzip at level 6, bzip2 at level 9, xz at leve
 
 | File | Size | pith | gzip | bzip2 | xz |
 |---|---:|---:|---:|---:|---:|
-| alice29.txt | 152,089 | 43,022 | 54,428 | 43,202 | 48,500 |
-| asyoulik.txt | 125,179 | 39,930 | 48,922 | 39,569 | 44,544 |
-| cp.html | 24,603 | 7,650 | 7,981 | 7,624 | 7,652 |
-| fields.c | 11,150 | 3,035 | 3,143 | 3,039 | 3,036 |
-| grammar.lsp | 3,721 | 1,244 | 1,246 | 1,283 | 1,300 |
-| kennedy.xls | 1,029,744 | 68,846 | 204,016 | 130,280 | 49,124 |
-| lcet10.txt | 426,754 | 106,518 | 144,927 | 107,706 | 119,508 |
-| plrabn12.txt | 481,861 | 144,895 | 195,286 | 145,577 | 165,420 |
-| ptt5 | 513,216 | 47,515 | 56,482 | 49,759 | 42,000 |
-| sum | 38,240 | 12,334 | 13,006 | 12,909 | 9,460 |
-| xargs.1 | 4,227 | 1,744 | 1,756 | 1,762 | 1,820 |
-| **Total** | 2,810,784 | 476,733 | 731,193 | 542,710 | 492,364 |
-| **Ratio** | | 5.90 | 3.84 | 5.18 | 5.71 |
+| alice29.txt | 152,089 | 42,476 | 54,428 | 43,202 | 48,500 |
+| asyoulik.txt | 125,179 | 39,361 | 48,922 | 39,569 | 44,544 |
+| cp.html | 24,603 | 7,491 | 7,981 | 7,624 | 7,652 |
+| fields.c | 11,150 | 2,998 | 3,143 | 3,039 | 3,036 |
+| grammar.lsp | 3,721 | 1,225 | 1,246 | 1,283 | 1,300 |
+| kennedy.xls | 1,029,744 | 63,078 | 204,016 | 130,280 | 49,124 |
+| lcet10.txt | 426,754 | 105,103 | 144,927 | 107,706 | 119,508 |
+| plrabn12.txt | 481,861 | 142,903 | 195,286 | 145,577 | 165,420 |
+| ptt5 | 513,216 | 46,786 | 56,482 | 49,759 | 42,000 |
+| sum | 38,240 | 12,061 | 13,006 | 12,909 | 9,460 |
+| xargs.1 | 4,227 | 1,715 | 1,756 | 1,762 | 1,820 |
+| **Total** | 2,810,784 | 465,197 | 731,193 | 542,710 | 492,364 |
+| **Ratio** | | 6.04 | 3.84 | 5.18 | 5.71 |
 
 What the table says:
 
-Pith is smaller than gzip on all 11 files and smaller than bzip2 on 9 of them. The two it loses, `asyoulik.txt` and `cp.html`, it loses by under 1 percent.
+Pith is smaller than gzip on all 11 files and smaller than bzip2 on all 11.
 
-Against xz it wins every text file by 10 to 13 percent and wins the total. It loses three binary files: `kennedy.xls`, `ptt5` and `sum`. xz finds long repeated records at fixed distances, and a sort does not line those up as well.
+Against xz it wins every `.txt` file by 12 to 14 percent and wins the total. It loses three binary files: `kennedy.xls`, `ptt5` and `sum`. xz finds long repeated records at fixed distances, and a sort does not line those up as well.
+
+The model was tuned on these files, so here is a set it was not tuned on. On 14 files of the Calgary corpus, 3,141,622 bytes, pith gets about 804,000 bytes, bzip2 -9 gets 828,347 and xz -6 gets 845,952.
 
 ### What the middle costs
 
-This is the part to be honest about.
+This is the part to be honest about. The figures in this part were measured with the version 2 model.
 
 The last pass is where the idea works. On `alice29.txt` the bytes written in the last pass, with a known neighbour on each side, cost about 2.0 bits each. The same model reading left to right spends about 2.2 bits on those same bytes. That is a 9 percent saving on half the file.
 
@@ -136,11 +141,11 @@ So the win over bzip2 and xz comes from the two-sided model, and the middle-out 
 
 ### The first version
 
-Version 1 turned the sorted block into one list of positions per byte value and wrote each list middle element first with binary interpolative coding (Moffat and Stuiver, 2000). It had no probability model at all and reached 608,721 bytes, a ratio of 4.62. Version 2 keeps the middle-out order and adds the model.
+Version 1 turned the sorted block into one list of positions per byte value and wrote each list middle element first with binary interpolative coding (Moffat and Stuiver, 2000). It had no probability model at all and reached 608,721 bytes, a ratio of 4.62. Version 2 kept the middle-out order and added the model, for 476,733 bytes at about 2.4 MB a second. Version 3 makes at most five guesses instead of up to 24, stops spending bits on values it has ruled out, and lays its tables out to suit the processor's cache. It is smaller on all 11 files and about 40 percent faster.
 
 ### Speed
 
-On a 2017 iMac (Core i5-7500, one thread) pith packs and unpacks at roughly 2 MB a second. gzip and bzip2 are several times quicker, and xz unpacks far faster. Pith does the same work in both directions because the decoder has to run the whole model.
+On a 2017 iMac (Core i5-7500, one thread) pith packs about 3.2 MB a second and unpacks about 3.7. gzip and bzip2 are several times quicker, and xz unpacks far faster. Pith does nearly the same work in both directions because the decoder has to run the whole model.
 
 ## 5. Limits
 

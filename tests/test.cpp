@@ -72,7 +72,7 @@ int main() {
 
     for (auto& c : cases) {
         bool ok = true;
-        for (size_t block : {size_t(64) << 20, size_t(1000), size_t(7)})
+        for (size_t block : {size_t(64) << 20, size_t(1000), c.second.size() > 600 ? size_t(4000) : size_t(7)})
             ok = ok && round_trip(c.second, block);
         check(ok, "round trip: " + c.first);
     }

@@ -60,7 +60,7 @@
   <h2>Smaller than gzip, bzip2 and xz.</h2>
   <p class="sub">The Canterbury corpus, 11 files, 2,810,784 bytes. Shorter is better.</p>
   <div class="bars">
-    <div class="us" style="--w:65.2"><b>pith</b><i></i><span>476,733</span></div>
+    <div class="us" style="--w:63.6"><b>pith</b><i></i><span>465,197</span></div>
     <div style="--w:67.3"><b>xz</b><i></i><span>492,364</span></div>
     <div style="--w:74.2"><b>bzip2</b><i></i><span>542,710</span></div>
     <div style="--w:100"><b>gzip</b><i></i><span>731,193</span></div>
@@ -72,8 +72,8 @@
   <h2>Every number is a real file.</h2>
   <p>Each one was packed, unpacked and compared with the original before it went in the table.</p>
   <dl class="facts">
-    <div><dt>times smaller, whole corpus</dt><dd>5.9<small>x</small></dd></div>
-    <div><dt>files smaller than gzip</dt><dd>11<small>of 11</small></dd></div>
+    <div><dt>times smaller, whole corpus</dt><dd>6.0<small>x</small></dd></div>
+    <div><dt>files smaller than gzip and bzip2</dt><dd>11<small>of 11</small></dd></div>
     <div><dt>things it depends on</dt><dd>0</dd></div>
   </dl>
 </section>
@@ -89,8 +89,8 @@ pass 3   .  <b>X</b>  .  o  .  <b>X</b>  .  o  .  <b>X</b>  .  o  .  <b>X</b>  .
 pass 4   <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b></pre></div>
     <div class="tile"><h3>Sort.</h3><p>A block is rearranged so bytes that are followed by similar text sit together. Nothing is lost.</p></div>
     <div class="tile big"><h3>Guess from both sides.</h3><p>If the byte before a gap is <code>e</code> and the byte after it is <code>e</code>, the gap is almost surely <code>e</code>. Pith asks of each nearby value: is it this? A right guess costs about a hundredth of a bit.</p></div>
-    <div class="tile big"><h3>It learns as it goes.</h3><p>Eleven small tables each give an estimate. A mixer blends them and trusts the ones that were right on this file. There is nothing to train and nothing to ship.</p></div>
-    <div class="tile"><h3>Spell it out.</h3><p>When no neighbour matches, the byte is written a bit at a time, still using both neighbours.</p></div>
+    <div class="tile big"><h3>It learns as it goes.</h3><p>Thirteen small tables each give an estimate. A mixer blends them and trusts the ones that were right on this file. There is nothing to train and nothing to ship.</p></div>
+    <div class="tile"><h3>Spell it out.</h3><p>When five guesses miss, the byte is written a bit at a time, skipping the values already ruled out.</p></div>
     <div class="tile full"><h3>Honest about the cost.</h3><p>The last pass is about 9 percent cheaper than reading left to right. The first passes are blind guesses and give some of that back. The paper has the numbers both ways.</p></div>
   </div>
   <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md">The whole algorithm, in the paper</a></p>
@@ -110,9 +110,9 @@ pass 4   <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</b>  o  <b>X</
   <p class="sub">Small on purpose.</p>
   <div class="list">
     <details class="spec" open><summary>Results</summary><dl>
-      <div><dt>English text</dt><dd>10 to 13 percent smaller than xz, level with bzip2 or better.</dd></div>
-      <div><dt>Spreadsheet</dt><dd><code>kennedy.xls</code>: 68,846 bytes. bzip2 needs 130,280, xz needs 49,124.</dd></div>
-      <div><dt>Speed</dt><dd>About 2 MB a second, the same both ways. It is slow.</dd></div>
+      <div><dt>English text</dt><dd>12 to 14 percent smaller than xz, and smaller than bzip2 on every file.</dd></div>
+      <div><dt>Spreadsheet</dt><dd><code>kennedy.xls</code>: 63,078 bytes. bzip2 needs 130,280, xz needs 49,124.</dd></div>
+      <div><dt>Speed</dt><dd>Packs about 3 MB a second and unpacks a little faster. gzip is far quicker.</dd></div>
     </dl></details>
     <details class="spec"><summary>How it is built</summary><dl>
       <div><dt>Sort</dt><dd>Burrows-Wheeler transform, built with SA-IS in linear time.</dd></div>
@@ -180,7 +180,7 @@ document.getElementById('copy').onclick = function () {
     });
     later(function () {
       for (var i = 0; i < N; i++) el[i].className = 'done';
-      term.textContent += '\n63 bytes, every one written between two known ones\n\n$ pith c alice29.txt\n152,089 bytes in, 43,022 out\n$ ';
+      term.textContent += '\n63 bytes, every one written between two known ones\n\n$ pith c alice29.txt\n152,089 bytes in, 42,476 out\n$ ';
       term.className = 'cursor';
     }, t);
     if (!still) later(run, t + 6000);

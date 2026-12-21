@@ -8,13 +8,14 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `src/model.hpp`: the middle-out walk and the two-sided model (guess, then literal, blended by a mixer). Integer only.
 - `src/coder.hpp`: binary arithmetic coder.
 - `src/codec.hpp`: block codec, container format, CRC-32.
+- `examples/bench.sh`: fetches the corpus, compares gzip, bzip2, xz and pith.
 - `examples/`, `docs/usage.md`, `icon.svg`, `brand/`.
 - `src/main.cpp`: the `pith` command (`c`, `d`, `bench`). Only `bench` uses zlib.
 - `tests/test.cpp`, `tests/cli.sh`: run with `make test`, print PASS or FAIL.
 - `docs/whitepaper.md`: the design and the measured results.
 
 ## Rules
-- The format is version 2. Any change to the bit stream bumps `kVersion`.
+- The format is version 3. Any change to the bit stream bumps `kVersion`.
 - Numbers in the README and whitepaper are measured on the Canterbury corpus (11 files, 2,810,784 bytes). Re-run `./pith bench` on it and update both when the codec changes.
 - The decoder must refuse damaged input, never crash. Keep the damage test passing.
 - No TV show references anywhere: not in the repo, the site or the GitHub description.
