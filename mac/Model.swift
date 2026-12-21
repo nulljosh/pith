@@ -1,0 +1,103 @@
+import SwiftUI
+
+/// One dropped file, from waiting to done.
+struct Item: Identifiable {
+    enum State { case waiting, running, done, failed }
+    let id = UUID()
+    let url: URL
+    var state = State.waiting
+    var part = 0.0
+    var message = ""
+    var saved: URL?
+    var from: UInt64 = 0
+    var to: UInt64 = 0
+
+    var unpacks: Bool { pith_is_packed(url.lastPathComponent) != 0 }
+    var ratio: Double { Double(max(from, to)) / Double(max(1, min(from, to))) }
+    /// True when the result is the smaller file, or an unpacked one.
+    var smaller: Bool { to < from }
+}
+
+/// The queue. One file runs at a time, because each one uses every core.
+@MainActor final class Queue: ObservableObject {
+    static let shared = Queue()
+    @Published private(set) var items: [Item] = []
+    private var job: OpaquePointer?
+    private var current: UUID?
+    private var timer: Timer?
+
+    var running: Item? { items.first { $0.id == current } }
+    var hasFinished: Bool { items.contains { $0.state == .done || $0.state == .failed } }
+
+    func add(_ urls: [URL]) {
+        for url in urls {
+            var item = Item(url: url)
+            var folder: ObjCBool = false
+            if !FileManager.default.fileExists(atPath: url.path, isDirectory: &folder) {
+                item.state = .failed
+                item.message = "This file is not there any more."
+            } else if folder.boolValue {
+                item.state = .failed
+                item.message = "Pith packs single files. Compress the folder in Finder first."
+            }
+            items.insert(item, at: 0)
+        }
+        next()
+    }
+
+    func cancel(_ id: UUID) {
+        if id == current, let job { pith_stop(job) } else { items.removeAll { $0.id == id } }
+    }
+
+    func clearFinished() { items.removeAll { $0.state == .done || $0.state == .failed } }
+
+    private func next() {
+        guard job == nil, let i = items.lastIndex(where: { $0.state == .waiting }) else { return }
+        items[i].state = .running
+        current = items[i].id
+        job = pith_start(items[i].url.path)
+        let t = Timer(timeInterval: 1.0 / 30, repeats: true) { _ in
+            Task { @MainActor in Queue.shared.tick() }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    private func tick() {
+        guard let job, let i = items.firstIndex(where: { $0.id == current }) else { return }
+        guard pith_finished(job) != 0 else {
+            items[i].part = pith_part(job)
+            return
+        }
+        timer?.invalidate()
+        let error = String(cString: pith_error(job))
+        items[i].state = error.isEmpty ? .done : .failed
+        items[i].part = 1
+        items[i].message = error.isEmpty ? "" : Self.plain(error)
+        items[i].from = pith_in_size(job)
+        items[i].to = pith_out_size(job)
+        if error.isEmpty { items[i].saved = URL(fileURLWithPath: String(cString: pith_saved(job))) }
+        pith_free(job)
+        self.job = nil
+        current = nil
+        next()
+    }
+
+    /// The codec's own words, put the way a person would say them.
+    private static func plain(_ error: String) -> String {
+        switch error {
+        case "corrupt block", "truncated input", "checksum mismatch", "extra bytes after the end":
+            return "This file is damaged, so nothing was unpacked."
+        case "not a pith file": return "This is not a Pith file."
+        case "unknown pith version": return "This file was made by a different version of Pith."
+        default: return error.prefix(1).uppercased() + error.dropFirst() + "."
+        }
+    }
+
+    /// Stop whatever is running before the app goes away. Nothing half written is left.
+    func shutDown() {
+        timer?.invalidate()
+        if let job { pith_free(job) }
+        job = nil
+    }
+}

@@ -33,7 +33,7 @@ Every line ends with the Claude model that should do it. Filter with `grep -F '[
 - [x] 5. Threads: one block per core, same bytes out whatever the core count `[opus]`
 - [ ] 6. Streaming: pipes and files bigger than memory `[opus]`
 - [ ] 7. Cheaper early passes, so middle-out stops costing 4 percent against left to right `[fable]`
-- [ ] 8. Mac app: drop a file, watch it shrink. Universal, from GitHub releases `[opus]`
+- [x] 8. Mac app: drop a file, watch it shrink. Universal, from GitHub releases `[opus]`
 - [ ] 9. A second mixer layer and a final correction stage. Target under 460,000 on Canterbury `[fable]`
 - [ ] 10. Format frozen. Files made by 10 open in every later version, tested forever `[opus]`
 

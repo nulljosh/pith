@@ -1,0 +1,85 @@
+// Checks the Mac app without showing a window: drives the real queue on real
+// files, and draws the real views offscreen in light and dark.
+// Run by mac/qa.sh: qa <work folder> <picture folder>
+import SwiftUI
+
+@MainActor func spin(_ seconds: Double, until done: () -> Bool) -> Bool {
+    let end = Date().addingTimeInterval(seconds)
+    while Date() < end {
+        if done() { return true }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+    }
+    return done()
+}
+var failures = 0
+func check(_ ok: Bool, _ what: String) {
+    print((ok ? "PASS " : "FAIL ") + what)
+    if !ok { failures += 1 }
+}
+
+@main struct QA {
+    @MainActor static func main() {
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        let work = URL(fileURLWithPath: CommandLine.arguments[1]), pictures = CommandLine.arguments[2]
+        let q = Queue.shared
+        let host = NSHostingView(rootView: RootView().environmentObject(q))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 560), styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = host
+
+        func picture(_ name: String, _ size: NSSize = NSSize(width: 440, height: 560)) {
+            for (look, tag) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
+                let appearance = NSAppearance(named: look)!
+                NSApp.appearance = appearance
+                window.appearance = appearance
+                host.appearance = appearance
+                window.setContentSize(size)
+                _ = spin(0.3) { false }
+                host.layoutSubtreeIfNeeded()
+                let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+                appearance.performAsCurrentDrawingAppearance { host.cacheDisplay(in: host.bounds, to: rep) }
+                let edge = rep.colorAt(x: 4, y: 4)!.usingColorSpace(.sRGB)!.brightnessComponent
+                check(tag == "dark" ? edge < 0.2 : edge > 0.9, "\(name) is drawn \(tag)")
+                try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(pictures)/\(name)-\(tag).png"))
+            }
+        }
+        func file(_ name: String) -> URL { work.appendingPathComponent(name) }
+        func idle() -> Bool { q.running == nil && !q.items.contains { $0.state == .waiting } }
+
+        picture("empty")
+        let before = try! Data(contentsOf: file("alice29.txt"))
+        q.add([file("alice29.txt")])
+        check(spin(20, until: idle) && q.items[0].state == .done, "packs a dropped file")
+        check(q.items[0].saved?.lastPathComponent == "alice29.txt.pith" && q.items[0].ratio > 3.4, "saves it beside the original, 3.4x smaller or better")
+        q.add([file("alice29.txt.pith")])
+        check(spin(20, until: idle) && q.items[0].saved?.lastPathComponent == "alice29 2.txt", "unpacks without writing over the original")
+        check((try? Data(contentsOf: file("alice29 2.txt"))) == before, "the unpacked file is the same, byte for byte")
+        check((try? Data(contentsOf: file("alice29.txt"))) == before, "the original was not touched")
+
+        q.add([file("kennedy.xls"), file("broken.pith"), file("folder"), file("missing"), file("noise.bin"), file("empty.txt")])
+        check(spin(30, until: idle), "a mixed queue finishes")
+        func item(_ name: String) -> Item { q.items.first { $0.url.lastPathComponent == name }! }
+        check(item("broken.pith").state == .failed && item("broken.pith").saved == nil, "a damaged file fails with a reason: \(item("broken.pith").message)")
+        check(item("folder").state == .failed && item("missing").state == .failed, "a folder and a missing file are refused")
+        check(item("noise.bin").state == .done && !item("noise.bin").smaller, "random data is kept, and not called smaller")
+        check(item("empty.txt").state == .done, "an empty file packs")
+        picture("list")
+
+        q.clearFinished()
+        check(q.items.isEmpty, "Clear empties the list")
+        let listing = try! FileManager.default.contentsOfDirectory(atPath: work.path).sorted()
+        q.add([file("big.bin"), file("alice29.txt")])
+        check(spin(20) { (q.running?.part ?? 0) > 0.3 }, "progress moves")
+        picture("running")
+        check(q.items.contains { $0.state == .waiting }, "the next file waits its turn")
+        q.cancel(q.items.first { $0.state == .waiting }!.id)
+        if let r = q.running { q.cancel(r.id) }
+        check(spin(10, until: idle) && q.items[0].state == .failed, "Stop stops: \(q.items[0].message)")
+        check(try! FileManager.default.contentsOfDirectory(atPath: work.path).sorted() == listing, "and leaves nothing behind")
+        picture("small", NSSize(width: 400, height: 440))
+        q.add([file("big.bin")])
+        _ = spin(0.3) { false }
+        q.shutDown()
+        check(try! FileManager.default.contentsOfDirectory(atPath: work.path).sorted() == listing, "quitting mid-job leaves nothing behind")
+        exit(failures == 0 ? 0 : 1)
+    }
+}

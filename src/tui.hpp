@@ -20,15 +20,12 @@ inline int run(const std::string&) { return 1; }
 
 #include <algorithm>
 #include <cerrno>
-#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
-#include <thread>
 #include <vector>
 
-#include "codec.hpp"
-#include "files.hpp"
+#include "job.hpp"
 
 namespace tui {
 namespace fs = std::filesystem;
@@ -79,11 +76,6 @@ struct Screen {
 inline bool possible() {
     const char* term = getenv("TERM");
     return isatty(STDIN_FILENO) && isatty(STDOUT_FILENO) && term && std::string(term) != "dumb";
-}
-
-inline double now() {
-    using namespace std::chrono;
-    return duration<double>(steady_clock::now().time_since_epoch()).count();
 }
 
 // 1234567 as 1,234,567
@@ -138,66 +130,6 @@ struct Entry {
     std::string name;
     bool folder;
     uint64_t size;
-};
-
-inline bool packed_name(const std::string& name) {
-    return name.size() > 5 && name.compare(name.size() - 5, 5, ".pith") == 0;
-}
-
-// Where the result goes: never on top of a file that is already there.
-inline fs::path free_name(const fs::path& in, bool unpack) {
-    fs::path want = in;
-    if (unpack) want.replace_extension();
-    else want += ".pith";
-    std::error_code ec;
-    fs::path stem = want.stem(), ext = want.extension(), dir = want.parent_path();
-    if (!unpack) stem = in.filename(), ext = ".pith";
-    for (int i = 2; fs::exists(fs::symlink_status(want, ec)); i++) {
-        fs::path name = stem;
-        name += " " + std::to_string(i);
-        name += ext;
-        want = dir / name;
-    }
-    return want;
-}
-
-struct Job {
-    std::thread thread;
-    pith::Progress progress;
-    std::atomic<uint64_t> total{0};
-    std::atomic<bool> finished{false};
-    bool unpack = false;
-    std::string name, saved_as, error;
-    uint64_t in_size = 0, out_size = 0;
-    double started = 0, seconds = 0;
-
-    void start(const fs::path& path) {
-        name = path.filename().string();
-        unpack = packed_name(name);
-        started = now();
-        thread = std::thread([this, path] {
-            try {
-                Bytes in = read_all(path.string().c_str());
-                in_size = in.size();
-                total = 4 * (unpack ? pith::unpacked_size(in.data(), in.size()) : in.size());
-                Bytes out = unpack ? pith::decompress(in.data(), in.size(), 0, &progress)
-                                   : pith::compress(in.data(), in.size(), pith::kDefaultBlock, 0, &progress);
-                if (progress.stop) throw std::runtime_error("stopped");
-                out_size = out.size();
-                fs::path to = free_name(path, unpack);
-                write_all(to.string().c_str(), out);
-                saved_as = to.filename().string();
-            } catch (const std::exception& e) {
-                error = progress.stop ? "stopped, nothing was written" : e.what();
-            }
-            seconds = now() - started;
-            finished = true;
-        });
-    }
-    ~Job() {
-        progress.stop = true;
-        if (thread.joinable()) thread.join();
-    }
 };
 
 struct App {
@@ -279,9 +211,8 @@ struct App {
         // the panel: what is running, or how the last one went
         std::string l1, l2, l3;
         if (job && running) {
-            uint64_t total = job->total, done = job->progress.done;
-            double part = total ? std::min(1.0, double(done) / double(total)) : 0;
-            double secs = std::max(0.001, now() - job->started);
+            uint64_t done = job->progress.done;
+            double part = job->part(), secs = std::max(0.001, clock_now() - job->started);
             l1 = std::string(job->unpack ? "Unpacking " : "Packing ") + fit(job->name, std::min(wide - 12, int(job->name.size())));
             l2 = middle_bar(part, wide - 2);
             l3 = kDim + fixed(part * 100, 0) + "%   " + fixed(double(done) / 4e6 / secs, 1) + " MB a second   Esc stops it" + kOff;
