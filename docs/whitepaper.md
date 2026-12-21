@@ -151,7 +151,7 @@ On a 2017 iMac (Core i5-7500, one thread) pith packs about 3.2 MB a second and u
 
 Pith is a study of one idea, not a replacement for zstd or xz.
 
-It holds a whole file in memory and uses a little over 100 MB while packing a full block.
+It holds a whole file in memory and uses about 100 MB more for each core at work.
 
 Threads work on whole blocks, so a file under 4 MiB still uses one core.
 

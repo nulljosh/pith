@@ -10,8 +10,9 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `src/codec.hpp`: block codec, container format, CRC-32.
 - `examples/bench.sh`: fetches the corpus, compares gzip, bzip2, xz and pith.
 - `examples/`, `docs/usage.md`, `icon.svg`, `brand/`.
-- `src/main.cpp`: the `pith` command (`c`, `d`, `bench`). Only `bench` uses zlib.
-- `tests/test.cpp`, `tests/cli.sh`: run with `make test`, print PASS or FAIL.
+- `src/tui.hpp`: the terminal screen, plain ANSI. `src/files.hpp`: whole-file reads and safe writes.
+- `src/main.cpp`: the `pith` command (`c`, `d`, `bench`, `tui`). Only `bench` uses zlib.
+- `tests/test.cpp`, `tests/cli.sh`, `tests/tui.py` (drives the screen through a pty): run with `make test`, print PASS or FAIL.
 - `docs/whitepaper.md`: the design and the measured results.
 
 ## Rules

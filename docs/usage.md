@@ -9,6 +9,10 @@ make test     # self-checks, prints PASS or FAIL for each
 
 It needs a C++17 compiler. zlib is linked only so `pith bench` has gzip to compare against.
 
+## On screen
+
+Run `./pith` on its own, or `./pith tui <folder>`. Move with the arrow keys and press Enter to pack a file, unpack a `.pith` file or open a folder. Esc stops a job and `q` quits. The original is always kept, and nothing already there is written over.
+
 ## Command line
 
 ```sh

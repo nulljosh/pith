@@ -13,6 +13,7 @@ build/test: tests/test.cpp src/*.hpp
 test: pith build/test
 	./build/test
 	sh tests/cli.sh
+	python3 tests/tui.py
 
 clean:
 	rm -rf pith build

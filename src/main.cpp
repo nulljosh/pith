@@ -3,65 +3,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <filesystem>
-#include <random>
 #include <string>
 #include <vector>
 
 #include <zlib.h>
 
 #include "codec.hpp"
-
-using Bytes = std::vector<uint8_t>;
-
-static Bytes read_all(const char* path) {
-    FILE* f = strcmp(path, "-") == 0 ? stdin : fopen(path, "rb");
-    if (!f) throw std::runtime_error(std::string("cannot open ") + path);
-    Bytes data;
-    uint8_t buf[1 << 16];
-    size_t got;
-    while ((got = fread(buf, 1, sizeof buf, f)) > 0) data.insert(data.end(), buf, buf + got);
-    bool bad = ferror(f);
-    if (f != stdin) fclose(f);
-    if (bad) throw std::runtime_error(std::string("cannot read ") + path);
-    return data;
-}
-
-static void write_to(FILE* f, const char* path, const Bytes& data) {
-    bool ok = data.empty() || fwrite(data.data(), 1, data.size(), f) == data.size();
-    ok = fflush(f) == 0 && ok;
-    if (f != stdout) ok = fclose(f) == 0 && ok;
-    if (!ok) throw std::runtime_error(std::string("cannot finish writing ") + path);
-}
-
-// Write next to the target first and move it into place at the end, so a
-// write that fails leaves whatever was there before.
-static void write_all(const char* path, const Bytes& data) {
-    namespace fs = std::filesystem;
-    if (strcmp(path, "-") == 0) return write_to(stdout, path, data);
-    std::error_code ec;
-    fs::path target = path;
-    fs::file_status old = fs::status(target, ec);
-    if (fs::exists(old)) target = fs::canonical(target, ec);  // follow links
-    if (!ec && (!fs::exists(old) || fs::is_regular_file(old))) {
-        fs::path part = target;
-        part += ".part" + std::to_string(std::random_device{}());
-        if (FILE* f = fopen(part.string().c_str(), "wbx")) {
-            try {
-                write_to(f, path, data);
-                if (fs::exists(old)) fs::permissions(part, old.permissions());
-                fs::rename(part, target);
-            } catch (...) {
-                fs::remove(part, ec);
-                throw;
-            }
-            return;
-        }
-    }
-    FILE* f = fopen(path, "wb");  // a device, or a folder we cannot add to
-    if (!f) throw std::runtime_error(std::string("cannot write ") + path);
-    write_to(f, path, data);
-}
+#include "files.hpp"
+#include "tui.hpp"
 
 static double now() {
     using namespace std::chrono;
@@ -98,7 +47,9 @@ static int bench(int argc, char** argv, size_t block, int threads) {
 
 static int usage() {
     fprintf(stderr,
-            "usage: pith c [options] <in> <out>   compress\n"
+            "usage: pith                          browse, pack and unpack on screen\n"
+            "       pith tui [folder]             the same, starting in a folder\n"
+            "       pith c [options] <in> <out>   compress\n"
             "       pith d [options] <in> <out>   decompress\n"
             "       pith bench [options] <files>  compare against gzip -6\n"
             "options: -b <MiB>  block size, 1 to 64 (default 4)\n"
@@ -108,8 +59,14 @@ static int usage() {
 }
 
 int main(int argc, char** argv) {
+    if (argc < 2 && tui::possible()) return tui::run(".");
     if (argc < 2) return usage();
     std::string cmd = argv[1];
+    if (cmd == "tui" && argc <= 3) {
+        if (tui::possible()) return tui::run(argc == 3 ? argv[2] : ".");
+        fprintf(stderr, "pith: the screen needs a terminal\n");
+        return 1;
+    }
     size_t block = pith::kDefaultBlock;
     int threads = 0;
     int a = 2;

@@ -80,27 +80,31 @@ struct Cursor {
     }
 };
 
-inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n) {
+inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Progress* progress = nullptr) {
     uint32_t primary;
     std::vector<uint8_t> sorted = bwt_forward(s, n, primary);
+    if (progress) progress->add(n);
     std::vector<uint8_t> out;
     put_varint(out, primary);
     Encoder enc(out);
     Model model(n);
-    model.block(enc, sorted.data(), n);
+    model.block(enc, sorted.data(), n, progress);
     enc.finish();
     return out;
 }
 
-inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n) {
+inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n,
+                                         Progress* progress = nullptr) {
     Cursor in{p, p + len};
     uint32_t primary = in.varint();
     std::vector<uint8_t> sorted(n);
     Decoder dec(in.p, in.end);
     Model model(n);
-    model.block(dec, sorted.data(), n);
+    model.block(dec, sorted.data(), n, progress);
     if (!dec.done()) throw std::runtime_error("corrupt block");
-    return bwt_inverse(sorted, primary);
+    std::vector<uint8_t> out = bwt_inverse(sorted, primary);
+    if (progress) progress->add(n);
+    return out;
 }
 
 // How many blocks to work on at once. 0 asks for one per core. Big blocks
@@ -142,12 +146,12 @@ void run_jobs(size_t count, size_t workers, Job job) {
 
 // The output is the same whatever the number of threads.
 inline std::vector<uint8_t> compress(const uint8_t* s, size_t n, size_t block = kDefaultBlock,
-                                     int threads = 0) {
+                                     int threads = 0, Progress* progress = nullptr) {
     if (block == 0 || block > kMaxBlock) throw std::runtime_error("bad block size");
     size_t count = n / block + (n % block != 0);
     std::vector<std::vector<uint8_t>> packed(count);
     run_jobs(count, worker_count(threads, block, count), [&](size_t i) {
-        packed[i] = pack_block(s + i * block, std::min(block, n - i * block));
+        packed[i] = pack_block(s + i * block, std::min(block, n - i * block), progress);
     });
     std::vector<uint8_t> out = {'P', 'I', 'T', 'H', kVersion};
     for (size_t i = 0; i < count; i++) {
@@ -170,7 +174,8 @@ inline std::vector<uint8_t> compress(const uint8_t* s, size_t n, size_t block = 
     return out;
 }
 
-inline std::vector<uint8_t> decompress(const uint8_t* p, size_t n, int threads = 0) {
+inline std::vector<uint8_t> decompress(const uint8_t* p, size_t n, int threads = 0,
+                                       Progress* progress = nullptr) {
     if (n < 5 || memcmp(p, "PITH", 4) != 0) throw std::runtime_error("not a pith file");
     Cursor in{p + 4, p + n};
     if (in.byte() != kVersion) throw std::runtime_error("unknown pith version");
@@ -206,13 +211,35 @@ inline std::vector<uint8_t> decompress(const uint8_t* p, size_t n, int threads =
         std::vector<std::vector<uint8_t>> part(count);
         run_jobs(count, workers, [&](size_t i) {
             const Block& b = blocks[from + i];
-            if (b.packed) part[i] = unpack_block(b.p, b.len, b.raw);
-            else part[i].assign(b.p, b.p + b.raw);
+            if (b.packed) part[i] = unpack_block(b.p, b.len, b.raw, progress);
+            else {
+                part[i].assign(b.p, b.p + b.raw);
+                if (progress) progress->add(4 * b.raw);
+            }
         });
         for (std::vector<uint8_t>& b : part) out.insert(out.end(), b.begin(), b.end());
     }
     if (want != crc32(out.data(), out.size())) throw std::runtime_error("checksum mismatch");
     return out;
+}
+
+// The size a pith file will unpack to, from its block headers alone. 0 if
+// they do not add up.
+inline uint64_t unpacked_size(const uint8_t* p, size_t n) {
+    if (n < 5 || memcmp(p, "PITH", 4) != 0) return 0;
+    Cursor in{p + 5, p + n};
+    uint64_t total = 0;
+    try {
+        while (uint8_t type = in.byte()) {
+            size_t raw = in.u32(), len = type == 1 ? in.u32() : raw;
+            if (size_t(in.end - in.p) < len) return 0;
+            in.p += len;
+            total += raw;
+        }
+    } catch (const std::exception&) {
+        return 0;
+    }
+    return total;
 }
 
 }  // namespace pith

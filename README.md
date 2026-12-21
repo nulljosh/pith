@@ -17,6 +17,7 @@ Lossless, and checked: every file carries a checksum of the original. It packs a
 
 ```sh
 make
+./pith                        # browse, pack and unpack on screen
 ./pith c book.txt book.pith
 ./pith d book.pith book.txt
 examples/bench.sh             # rebuild the table above

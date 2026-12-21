@@ -4,9 +4,11 @@
 // Everything here is integer arithmetic, so a file packed on one machine
 // unpacks the same on any other.
 #pragma once
+#include <atomic>
 #include <cstdint>
 #include <cstdlib>
 #include <new>
+#include <stdexcept>
 #include <vector>
 
 namespace pith {
@@ -128,6 +130,17 @@ const int kShapes = 720;  // 2 * 3 * 4 * 5 * 6
 const int kLevels = 10;
 static const int kSlot[kSlots] = {-1, +1, -2, +3, -3, -4, +5, -5, -6, +7, -7, -8,
                                   +9, -9, -10, +11, -11, -12, +13, -13, -14, +15, -15, -16};
+
+// Lets another thread watch the work and call it off. The unit is a quarter
+// of an input byte: one for the sort, three for the model.
+struct Progress {
+    std::atomic<uint64_t> done{0};
+    std::atomic<bool> stop{false};
+    void add(uint64_t n) {
+        done += n;
+        if (stop) throw std::runtime_error("stopped");
+    }
+};
 
 struct Model {
     int hash_bits;
@@ -292,8 +305,9 @@ struct Model {
     // middle byte. Stride s starts at half the grid and halves each pass:
     // the middle, then the quarter points, then the eighths, down to s = 1.
     template <class Coder>
-    void block(Coder& c, uint8_t* b, size_t n) {
+    void block(Coder& c, uint8_t* b, size_t n, Progress* progress = nullptr) {
         if (n == 0) return;
+        size_t unreported = 0;
         int64_t half = 1;
         while (half < int64_t(n / 2 + 1)) half <<= 1;
         int64_t off = half - int64_t(n / 2), end = off + int64_t(n);
@@ -309,8 +323,13 @@ struct Model {
                     return (inside || (r >= off && r < end)) ? b[r - off] : -1;
                 };
                 b[q - off] = uint8_t(symbol(c, b[q - off], slot, level));
+                if (++unreported == 8192) {
+                    if (progress) progress->add(3 * unreported);
+                    unreported = 0;
+                }
             }
         }
+        if (progress) progress->add(3 * unreported);
     }
 };
 
