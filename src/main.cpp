@@ -44,14 +44,14 @@ static double weissman(double r, double t, double r_ref, double t_ref) {
     return (r / r_ref) * (lr / lt);
 }
 
-static int bench(int argc, char** argv, size_t block, pith::Order order) {
+static int bench(int argc, char** argv, size_t block) {
     printf("%-16s %10s %10s %7s %7s %8s %8s %9s\n", "file", "bytes", "pith", "ratio", "gzip",
            "pack s", "unpack s", "weissman");
     for (int i = 0; i < argc; i++) {
         Bytes in = read_all(argv[i]);
         if (in.empty()) continue;
         double t0 = now();
-        Bytes packed = pith::compress(in.data(), in.size(), block, order);
+        Bytes packed = pith::compress(in.data(), in.size(), block);
         double t1 = now();
         Bytes back = pith::decompress(packed.data(), packed.size());
         double t2 = now();
@@ -79,7 +79,6 @@ static int usage() {
             "       pith d <in> <out>             decompress\n"
             "       pith bench [options] <files>  compare against gzip -6\n"
             "options: -b <MiB>  block size, 1 to 64 (default 4)\n"
-            "         -r        code rare bytes first\n"
             "Use - for stdin or stdout.\n");
     return 2;
 }
@@ -88,24 +87,21 @@ int main(int argc, char** argv) {
     if (argc < 2) return usage();
     std::string cmd = argv[1];
     size_t block = pith::kDefaultBlock;
-    pith::Order order = pith::kFrequentFirst;
     int a = 2;
     for (; a < argc && argv[a][0] == '-' && argv[a][1]; a++) {
         if (strcmp(argv[a], "-b") == 0 && a + 1 < argc) {
             long mib = atol(argv[++a]);
             if (mib < 1 || mib > 64) return usage();
             block = size_t(mib) << 20;
-        } else if (strcmp(argv[a], "-r") == 0) {
-            order = pith::kRareFirst;
         } else {
             return usage();
         }
     }
     try {
-        if (cmd == "bench" && a < argc) return bench(argc - a, argv + a, block, order);
+        if (cmd == "bench" && a < argc) return bench(argc - a, argv + a, block);
         if (argc - a != 2) return usage();
         Bytes in = read_all(argv[a]);
-        if (cmd == "c") write_all(argv[a + 1], pith::compress(in.data(), in.size(), block, order));
+        if (cmd == "c") write_all(argv[a + 1], pith::compress(in.data(), in.size(), block));
         else if (cmd == "d") write_all(argv[a + 1], pith::decompress(in.data(), in.size()));
         else return usage();
     } catch (const std::exception& e) {

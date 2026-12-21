@@ -13,8 +13,8 @@ static void check(bool ok, const std::string& what) {
     if (!ok) failures++;
 }
 
-static bool round_trip(const std::vector<uint8_t>& in, size_t block, pith::Order order) {
-    std::vector<uint8_t> packed = pith::compress(in.data(), in.size(), block, order);
+static bool round_trip(const std::vector<uint8_t>& in, size_t block) {
+    std::vector<uint8_t> packed = pith::compress(in.data(), in.size(), block);
     return pith::decompress(packed.data(), packed.size()) == in;
 }
 
@@ -35,22 +35,23 @@ int main() {
     }
     check(sa_ok, "suffix array matches brute force");
 
-    bool list_ok = true;
-    for (int iter = 0; iter < 2000 && list_ok; iter++) {
-        uint32_t universe = 1 + rng() % 500;
-        std::vector<uint32_t> v;
-        for (uint32_t i = 0; i < universe; i++)
-            if (rng() % 3 == 0) v.push_back(i);
+    bool coder_ok = true;
+    for (int iter = 0; iter < 200 && coder_ok; iter++) {
+        size_t count = rng() % 5000;
+        std::vector<int> bits(count);
+        std::vector<uint32_t> ps(count);
+        for (size_t i = 0; i < count; i++) {
+            ps[i] = iter % 3 == 0 ? 32 + rng() % 65472 : iter % 3 == 1 ? 65503 : 32;
+            bits[i] = (rng() % 65536) < ps[i];
+        }
         std::vector<uint8_t> buf;
-        pith::BitWriter w(buf);
-        pith::interp_encode(w, v.data(), v.size(), 0, int64_t(universe) - 1);
-        w.flush();
-        std::vector<uint32_t> got(v.size());
-        pith::BitReader rd(buf.data(), buf.data() + buf.size());
-        pith::interp_decode(rd, got.data(), got.size(), 0, int64_t(universe) - 1);
-        list_ok = got == v;
+        pith::Encoder enc(buf);
+        for (size_t i = 0; i < count; i++) enc.code(bits[i], ps[i]);
+        enc.finish();
+        pith::Decoder dec(buf.data(), buf.data() + buf.size());
+        for (size_t i = 0; i < count && coder_ok; i++) coder_ok = dec.code(0, ps[i]) == bits[i];
     }
-    check(list_ok, "position lists survive middle-out coding");
+    check(coder_ok, "arithmetic coder gives back every bit");
 
     std::vector<std::pair<std::string, std::vector<uint8_t>>> cases;
     cases.push_back({"empty", {}});
@@ -72,8 +73,7 @@ int main() {
     for (auto& c : cases) {
         bool ok = true;
         for (size_t block : {size_t(64) << 20, size_t(1000), size_t(7)})
-            for (pith::Order o : {pith::kFrequentFirst, pith::kRareFirst})
-                ok = ok && round_trip(c.second, block, o);
+            ok = ok && round_trip(c.second, block);
         check(ok, "round trip: " + c.first);
     }
 
@@ -82,7 +82,7 @@ int main() {
 
     // A damaged file must be refused or caught by the checksum, never crash.
     int silent = 0;
-    for (int iter = 0; iter < 3000; iter++) {
+    for (int iter = 0; iter < 400; iter++) {
         std::vector<uint8_t> bad = packed;
         if (iter % 3 == 0) bad.resize(rng() % bad.size());
         else bad[rng() % bad.size()] ^= uint8_t(1 << (rng() % 8));

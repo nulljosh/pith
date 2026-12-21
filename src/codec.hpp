@@ -3,8 +3,8 @@
 // File:  "PITH" version, then blocks, then an end mark and a CRC-32 of the input.
 // Block: type (1 packed, 2 stored), raw length, and for packed blocks the
 //        payload length and payload.
-// Payload: BWT primary index, symbol table (byte, count) in coding order,
-//        then one bit stream holding each symbol's position list.
+// Payload: BWT primary index, then the arithmetic coded bytes of the sorted
+//        block, written middle-out.
 #pragma once
 #include <algorithm>
 #include <cstdint>
@@ -13,15 +13,14 @@
 #include <vector>
 
 #include "bwt.hpp"
-#include "interp.hpp"
+#include "coder.hpp"
+#include "model.hpp"
 
 namespace pith {
 
-const uint8_t kVersion = 1;
+const uint8_t kVersion = 2;
 const size_t kMaxBlock = size_t(64) << 20;
 const size_t kDefaultBlock = size_t(4) << 20;
-
-enum Order : uint8_t { kFrequentFirst = 0, kRareFirst = 1 };
 
 inline uint32_t crc32(const uint8_t* p, size_t n) {
     static uint32_t table[256];
@@ -74,93 +73,35 @@ struct Cursor {
     }
 };
 
-inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Order order) {
+inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n) {
     uint32_t primary;
-    std::vector<uint8_t> cur = bwt_forward(s, n, primary);
-
-    uint32_t count[256] = {0};
-    for (uint8_t c : cur) count[c]++;
-    std::vector<int> syms;
-    for (int c = 0; c < 256; c++)
-        if (count[c]) syms.push_back(c);
-    std::stable_sort(syms.begin(), syms.end(), [&](int a, int b) {
-        return order == kFrequentFirst ? count[a] > count[b] : count[a] < count[b];
-    });
-
+    std::vector<uint8_t> sorted = bwt_forward(s, n, primary);
     std::vector<uint8_t> out;
     put_varint(out, primary);
-    out.push_back(uint8_t(order));
-    out.push_back(uint8_t(syms.size() - 1));
-    for (int c : syms) {
-        out.push_back(uint8_t(c));
-        put_varint(out, count[c]);
-    }
-
-    BitWriter w(out);
-    std::vector<uint32_t> pos;
-    // Each symbol's positions are coded among the slots the earlier symbols
-    // left free. The last symbol takes whatever remains and costs nothing.
-    for (size_t i = 0; i + 1 < syms.size(); i++) {
-        uint8_t c = uint8_t(syms[i]);
-        pos.clear();
-        size_t keep = 0;
-        for (size_t j = 0; j < cur.size(); j++) {
-            if (cur[j] == c) pos.push_back(uint32_t(j));
-            else cur[keep++] = cur[j];
-        }
-        interp_encode(w, pos.data(), pos.size(), 0, int64_t(cur.size()) - 1);
-        cur.resize(keep);
-    }
-    w.flush();
+    Encoder enc(out);
+    Model model(n);
+    model.block(enc, sorted.data(), n);
+    enc.finish();
     return out;
 }
 
 inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n) {
     Cursor in{p, p + len};
     uint32_t primary = in.varint();
-    in.byte();  // coding order, informational: the table is already in order
-    size_t nsym = size_t(in.byte()) + 1;
-    std::vector<uint8_t> sym(nsym);
-    std::vector<uint32_t> cnt(nsym);
-    uint64_t total = 0;
-    for (size_t i = 0; i < nsym; i++) {
-        sym[i] = in.byte();
-        cnt[i] = in.varint();
-        total += cnt[i];
-    }
-    if (total != n) throw std::runtime_error("corrupt block");
-
-    std::vector<uint8_t> b(n, sym[nsym - 1]);
-    std::vector<uint32_t> slots(n);
-    for (size_t i = 0; i < n; i++) slots[i] = uint32_t(i);
-    BitReader rd(in.p, in.end);
-    std::vector<uint32_t> pos;
-    for (size_t i = 0; i + 1 < nsym; i++) {
-        size_t m = cnt[i];
-        pos.resize(m);
-        interp_decode(rd, pos.data(), m, 0, int64_t(slots.size()) - 1);
-        size_t keep = 0, next = 0;
-        for (size_t j = 0; j < slots.size(); j++) {
-            if (next < m && pos[next] == j) {
-                b[slots[j]] = sym[i];
-                next++;
-            } else {
-                slots[keep++] = slots[j];
-            }
-        }
-        slots.resize(keep);
-    }
-    return bwt_inverse(b, primary);
+    std::vector<uint8_t> sorted(n);
+    Decoder dec(in.p, in.end);
+    Model model(n);
+    model.block(dec, sorted.data(), n);
+    return bwt_inverse(sorted, primary);
 }
 
 inline std::vector<uint8_t> compress(const uint8_t* s, size_t n,
-                                     size_t block = kDefaultBlock,
-                                     Order order = kFrequentFirst) {
+                                     size_t block = kDefaultBlock) {
     if (block == 0 || block > kMaxBlock) throw std::runtime_error("bad block size");
     std::vector<uint8_t> out = {'P', 'I', 'T', 'H', kVersion};
     for (size_t off = 0; off < n; off += block) {
         size_t len = std::min(block, n - off);
-        std::vector<uint8_t> packed = pack_block(s + off, len, order);
+        std::vector<uint8_t> packed = pack_block(s + off, len);
         if (packed.size() + 4 < len) {
             out.push_back(1);
             put_u32(out, uint32_t(len));

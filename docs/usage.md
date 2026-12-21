@@ -24,12 +24,11 @@ tar cf - photos | pith c - photos.tar.pith
 pith d photos.tar.pith - | tar xf -
 ```
 
-Options for `c` and `bench`:
+Option for `c` and `bench`:
 
 | Option | What it does |
 |---|---|
 | `-b <MiB>` | Block size, 1 to 64. Default 4. Bigger blocks pack better and use more memory. |
-| `-r` | Code rare bytes first. A little better on plain text, worse on most other files. |
 
 Pith exits with 0 on success, 1 on a bad or damaged file, 2 on bad arguments.
 
