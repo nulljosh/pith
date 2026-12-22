@@ -3,8 +3,9 @@
 // File:  "PITH" version, then blocks, then an end mark and a CRC-32 of the input.
 // Block: type (1 packed, 2 stored), raw length, and for packed blocks the
 //        payload length and payload.
-// Payload: BWT primary index, then the arithmetic coded bytes of the sorted
-//        block, written middle-out.
+// Payload: BWT primary index, the size of the first walk, then the two walks
+//        over the sorted block, arithmetic coded: middle to end, and middle
+//        back to start. Neither needs the other, so both can run at once.
 #pragma once
 #include <algorithm>
 #include <atomic>
@@ -22,7 +23,7 @@
 
 namespace pith {
 
-const uint8_t kVersion = 4;
+const uint8_t kVersion = 5;
 const size_t kMaxBlock = size_t(64) << 20;
 const size_t kDefaultBlock = size_t(4) << 20;
 
@@ -80,44 +81,36 @@ struct Cursor {
     }
 };
 
-inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Progress* progress = nullptr) {
-    uint32_t primary;
-    std::vector<uint8_t> sorted = bwt_forward(s, n, primary);
-    if (progress) progress->add(n);
-    std::vector<uint8_t> out;
-    put_varint(out, primary);
-    Encoder enc(out);
-    Model model(n);
-    model.block(enc, sorted.data(), n, progress);
-    enc.finish();
-    return out;
+// How many threads to use. 0 asks for one per core.
+inline size_t thread_count(int threads) {
+    return threads > 0 ? size_t(threads) : std::max(1u, std::thread::hardware_concurrency());
 }
 
-inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n,
-                                         Progress* progress = nullptr) {
-    Cursor in{p, p + len};
-    uint32_t primary = in.varint();
-    std::vector<uint8_t> sorted(n);
-    Decoder dec(in.p, in.end);
-    Model model(n);
-    model.block(dec, sorted.data(), n, progress);
-    if (!dec.done()) throw std::runtime_error("corrupt block");
-    std::vector<uint8_t> out = bwt_inverse(sorted, primary);
-    if (progress) progress->add(n);
-    return out;
-}
-
-// How many blocks to work on at once. 0 asks for one per core. Big blocks
-// need a lot of memory each, so at most 64 MiB of input is in hand at a time.
+// How many blocks to work on at once. Big blocks need a lot of memory each, so
+// at most 64 MiB of input is in hand at a time.
 inline size_t worker_count(int threads, size_t block, size_t jobs) {
-    size_t want = threads > 0 ? size_t(threads) : std::max(1u, std::thread::hardware_concurrency());
-    return std::max<size_t>(1, std::min({want, jobs, kMaxBlock / block}));
+    return std::max<size_t>(1, std::min({thread_count(threads), jobs, kMaxBlock / block}));
 }
+
+// Threads that no block is using. A block takes one, if there is one, to run
+// its two walks side by side.
+struct Spare {
+    std::atomic<int> free;
+    explicit Spare(size_t n) : free(int(std::min<size_t>(n, 1024))) {}
+    bool take() {
+        int n = free;
+        while (n > 0)
+            if (free.compare_exchange_weak(n, n - 1)) return true;
+        return false;
+    }
+    void give() { free++; }
+};
 
 // Run job(0) to job(count - 1) on several threads. If any of them throws, the
-// first exception is thrown again here once every thread has stopped.
+// first exception is thrown again here once every thread has stopped. A thread
+// with nothing left to do goes to `spare`.
 template <class Job>
-void run_jobs(size_t count, size_t workers, Job job) {
+void run_jobs(size_t count, size_t workers, Spare& spare, Job job) {
     std::atomic<size_t> next{0};
     std::vector<std::exception_ptr> errors(count);
     auto work = [&] {
@@ -129,6 +122,7 @@ void run_jobs(size_t count, size_t workers, Job job) {
                 next = count;
             }
         }
+        spare.give();
     };
     std::vector<std::thread> pool;
     for (size_t i = 1; i < std::min(workers, count); i++) {
@@ -144,14 +138,72 @@ void run_jobs(size_t count, size_t workers, Job job) {
         if (e) std::rethrow_exception(e);
 }
 
+// Run job(0) and job(1), at the same time if a thread can be spared.
+template <class Job>
+void run_pair(Spare& spare, Job job) {
+    const bool both = spare.take();
+    Spare after(0);
+    try {
+        run_jobs(2, both ? 2 : 1, after, job);
+    } catch (...) {
+        if (both) spare.give();
+        throw;
+    }
+    if (both) spare.give();
+}
+
+inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare,
+                                       Progress* progress = nullptr) {
+    uint32_t primary;
+    std::vector<uint8_t> sorted = bwt_forward(s, n, primary);
+    if (progress) progress->add(n);
+    const size_t mid = n / 2;
+    std::vector<uint8_t> walk[2];
+    run_pair(spare, [&](size_t i) {
+        Encoder enc(walk[i]);
+        Model model(n - mid);
+        if (i == 0) model.walk(enc, sorted.data() + mid, 1, n - mid, progress);
+        else model.walk(enc, sorted.data() + mid - 1, -1, mid, progress);
+        enc.finish();
+    });
+    std::vector<uint8_t> out;
+    put_varint(out, primary);
+    put_varint(out, uint32_t(walk[0].size()));
+    for (const std::vector<uint8_t>& w : walk) out.insert(out.end(), w.begin(), w.end());
+    return out;
+}
+
+inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n, Spare& spare,
+                                         Progress* progress = nullptr) {
+    Cursor in{p, p + len};
+    uint32_t primary = in.varint();
+    size_t first = in.varint();
+    if (first > size_t(in.end - in.p)) throw std::runtime_error("corrupt block");
+    const uint8_t* cut = in.p + first;
+    const size_t mid = n / 2;
+    std::vector<uint8_t> sorted(n);
+    run_pair(spare, [&](size_t i) {
+        Decoder dec(i == 0 ? in.p : cut, i == 0 ? cut : in.end);
+        Model model(n - mid);
+        if (i == 0) model.walk(dec, sorted.data() + mid, 1, n - mid, progress);
+        else model.walk(dec, sorted.data() + mid - 1, -1, mid, progress);
+        if (!dec.done()) throw std::runtime_error("corrupt block");
+    });
+    std::vector<uint8_t> out = bwt_inverse(sorted, primary);
+    if (progress) progress->add(n);
+    return out;
+}
+
 // The output is the same whatever the number of threads.
 inline std::vector<uint8_t> compress(const uint8_t* s, size_t n, size_t block = kDefaultBlock,
                                      int threads = 0, Progress* progress = nullptr) {
     if (block == 0 || block > kMaxBlock) throw std::runtime_error("bad block size");
     size_t count = n / block + (n % block != 0);
     std::vector<std::vector<uint8_t>> packed(count);
-    run_jobs(count, worker_count(threads, block, count), [&](size_t i) {
-        packed[i] = pack_block(s + i * block, std::min(block, n - i * block), progress);
+    size_t workers = worker_count(threads, block, count);
+    Spare spare(thread_count(threads) - workers);
+    run_jobs(count, workers, spare, [&](size_t i) {
+        packed[i] = pack_block(s + i * block, std::min(block, n - i * block), spare, progress);
     });
     std::vector<uint8_t> out = {'P', 'I', 'T', 'H', kVersion};
     for (size_t i = 0; i < count; i++) {
@@ -178,7 +230,7 @@ inline std::vector<uint8_t> decompress(const uint8_t* p, size_t n, int threads =
                                        Progress* progress = nullptr) {
     if (n < 5 || memcmp(p, "PITH", 4) != 0) throw std::runtime_error("not a pith file");
     Cursor in{p + 4, p + n};
-    if (in.byte() != kVersion) throw std::runtime_error("unknown pith version");
+    if (in.byte() != kVersion) throw std::runtime_error("packed by a different version of pith");
 
     // Read every block header first, so a damaged one is refused before any
     // work is done.
@@ -209,9 +261,10 @@ inline std::vector<uint8_t> decompress(const uint8_t* p, size_t n, int threads =
     for (size_t from = 0; from < blocks.size(); from += workers) {
         size_t count = std::min(workers, blocks.size() - from);
         std::vector<std::vector<uint8_t>> part(count);
-        run_jobs(count, workers, [&](size_t i) {
+        Spare spare(thread_count(threads) - count);
+        run_jobs(count, workers, spare, [&](size_t i) {
             const Block& b = blocks[from + i];
-            if (b.packed) part[i] = unpack_block(b.p, b.len, b.raw, progress);
+            if (b.packed) part[i] = unpack_block(b.p, b.len, b.raw, spare, progress);
             else {
                 part[i].assign(b.p, b.p + b.raw);
                 if (progress) progress->add(4 * b.raw);

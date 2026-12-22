@@ -1,14 +1,14 @@
 # Pith: middle-out compression that actually runs
 
-*December 2026, format version 4*
+*December 2026, format version 5*
 
 ## Summary
 
-Most compressors read a file from the front. Pith starts in the middle of each block and works outward: first to the end, then back from the middle to the start.
+Most compressors read a file from the front. Pith starts in the middle of each block and works outward: to the end, and back to the start. The two walks do not need each other, so they run at the same time.
 
 Pith is lossless. It sorts a block so similar bytes sit together, walks it middle-out, and predicts each byte from the ones it has just written. A small model that learns as it goes turns those predictions into very few bits.
 
-On the Canterbury corpus it packs 2,810,784 bytes into 429,428, a ratio of 6.55. On the same files gzip gets 3.84, bzip2 gets 5.18 and xz gets 5.71.
+On the Canterbury corpus it packs 2,810,784 bytes into 429,997, a ratio of 6.54. On the same files gzip gets 3.84, bzip2 gets 5.18 and xz gets 5.71.
 
 ## 1. Why the middle
 
@@ -18,9 +18,9 @@ Three orders were built and measured on the way here, each with the best model w
 
 **Halving gaps.** Versions 2 and 3 wrote the middle byte, then the quarter points, then the eighths, so that most bytes had a known neighbour on each side. That sounds ideal, and the last pass really is cheap. But the early passes write bytes whose nearest known neighbour is far away, and those are close to blind guesses. They cost more than the last pass saves. Version 3 reached 465,197 bytes.
 
-**Outward.** Version 4 starts at the middle and moves out one byte at a time, so the bytes just written are always right next door. Nothing is ever a blind guess after the first few. With the same model this order beats halving gaps by about 5 percent.
+**Outward.** Versions 4 and 5 start at the middle and move out one byte at a time, so the bytes just written are always right next door. Nothing is ever a blind guess after the first few. With the same model this order beats halving gaps by about 5 percent.
 
-The two sides are walked one after the other, not in turns. After the sort, nearby bytes behave alike, and jumping between two distant places makes the model forget what it just learned. Taking turns costs about 2 percent.
+Going outward gives two walks, and each can have its own model and its own output. That is what the middle is for: two cores can work on one block, packing and unpacking.
 
 ## 2. The algorithm
 
@@ -36,14 +36,14 @@ Pith builds the transform with SA-IS, a suffix sort that runs in linear time.
 
 ### 2.2 Walk the block middle-out
 
-Let `m` be the middle byte. Pith writes `m` to the end, then `m-1` back to the start.
+Let `m` be the middle byte. One walk goes from `m` to the end, the other from `m-1` back to the start.
 
 ```
-walk 1    .  .  .  .  .  .  .  0  1  2  3  4  5  6  7
-walk 2    14 13 12 11 10 9  8  o  o  o  o  o  o  o  o
+walk 1                         0  1  2  3  4  5  6  7
+walk 2    6  5  4  3  2  1  0
 ```
 
-Numbers are the order of writing, `o` was written in the first walk. The second walk moves left, so the bytes behind it are the ones to its right. Its first few bytes look back across the middle into the first half.
+Numbers are the order of writing. The second walk moves left, so the bytes behind it are the ones to its right. Each walk keeps its own tables and starts knowing nothing.
 
 At every step the 64 bytes behind the current one are known. The model uses nothing else.
 
@@ -82,7 +82,7 @@ The decoder runs the same walk with the same model. At each position it knows th
 ## 3. File format
 
 ```
-file    "PITH"  version (1 byte, currently 4)
+file    "PITH"  version (1 byte, currently 5)
         block*
         0x00    CRC-32 of the original data (4 bytes, little endian)
 
@@ -90,7 +90,9 @@ block   0x01    raw length (4 bytes)  payload length (4 bytes)  payload
         0x02    raw length (4 bytes)  raw bytes
 
 payload sort index (varint)
-        arithmetic coded bytes of the sorted block, in middle-out order
+        size of the first walk (varint)
+        first walk, arithmetic coded: middle to end
+        second walk, arithmetic coded: middle back to start
 ```
 
 A block that will not shrink is stored as is (type 2), so the worst case is 5 bytes of overhead per block plus 10 for the file. Blocks share nothing, so each one can be unpacked alone.
@@ -103,33 +105,39 @@ Canterbury corpus, sizes in bytes. gzip at level 6, bzip2 at level 9, xz at leve
 
 | File | Size | pith | gzip | bzip2 | xz |
 |---|---:|---:|---:|---:|---:|
-| alice29.txt | 152,089 | 40,215 | 54,428 | 43,202 | 48,500 |
-| asyoulik.txt | 125,179 | 37,115 | 48,922 | 39,569 | 44,544 |
-| cp.html | 24,603 | 7,172 | 7,981 | 7,624 | 7,652 |
-| fields.c | 11,150 | 2,886 | 3,143 | 3,039 | 3,036 |
-| grammar.lsp | 3,721 | 1,165 | 1,246 | 1,283 | 1,300 |
-| kennedy.xls | 1,029,744 | 49,600 | 204,016 | 130,280 | 49,124 |
-| lcet10.txt | 426,754 | 98,981 | 144,927 | 107,706 | 119,508 |
-| plrabn12.txt | 481,861 | 134,675 | 195,286 | 145,577 | 165,420 |
-| ptt5 | 513,216 | 44,584 | 56,482 | 49,759 | 42,000 |
-| sum | 38,240 | 11,400 | 13,006 | 12,909 | 9,460 |
-| xargs.1 | 4,227 | 1,635 | 1,756 | 1,762 | 1,820 |
-| **Total** | 2,810,784 | 429,428 | 731,193 | 542,710 | 492,364 |
-| **Ratio** | | 6.55 | 3.84 | 5.18 | 5.71 |
+| alice29.txt | 152,089 | 40,319 | 54,428 | 43,202 | 48,500 |
+| asyoulik.txt | 125,179 | 37,218 | 48,922 | 39,569 | 44,544 |
+| cp.html | 24,603 | 7,225 | 7,981 | 7,624 | 7,652 |
+| fields.c | 11,150 | 2,913 | 3,143 | 3,039 | 3,036 |
+| grammar.lsp | 3,721 | 1,177 | 1,246 | 1,283 | 1,300 |
+| kennedy.xls | 1,029,744 | 49,418 | 204,016 | 130,280 | 49,124 |
+| lcet10.txt | 426,754 | 99,122 | 144,927 | 107,706 | 119,508 |
+| plrabn12.txt | 481,861 | 134,847 | 195,286 | 145,577 | 165,420 |
+| ptt5 | 513,216 | 44,625 | 56,482 | 49,759 | 42,000 |
+| sum | 38,240 | 11,465 | 13,006 | 12,909 | 9,460 |
+| xargs.1 | 4,227 | 1,668 | 1,756 | 1,762 | 1,820 |
+| **Total** | 2,810,784 | 429,997 | 731,193 | 542,710 | 492,364 |
+| **Ratio** | | 6.54 | 3.84 | 5.18 | 5.71 |
 
 What the table says:
 
 Pith is smaller than gzip on all 11 files and smaller than bzip2 on all 11.
 
-Against xz it wins every `.txt` file by 17 to 19 percent and wins the total. It loses three binary files: `kennedy.xls` by 1 percent, `ptt5` by 6 and `sum` by 21. xz finds long repeated records at fixed distances, and a sort does not line those up as well.
+Against xz it wins every `.txt` file by 16 to 18 percent and wins the total. It loses three binary files: `kennedy.xls` by less than 1 percent, `ptt5` by 6 and `sum` by 21. xz finds long repeated records at fixed distances, and a sort does not line those up as well.
 
-The model was tuned on these files, so here is a set it was not tuned on. On 14 files of the Calgary corpus, 3,141,622 bytes, pith gets about 762,000 bytes, bzip2 -9 gets 828,347 and xz -6 gets 845,952.
+The model was tuned on these files, so here is a set it was not tuned on. On 14 files of the Calgary corpus, 3,141,622 bytes, pith gets 763,418 bytes, bzip2 -9 gets 828,347 and xz -6 gets 845,952.
 
 ### What the middle costs
 
-Nothing, and it saves nothing either. The same model run strictly left to right gives 429,861 bytes for the corpus, against 429,712 middle-out, a difference of 0.03 percent. (Both leave out file headers and come from the last build before release.) Information theory says the order should not matter to a good model, and here it does not.
+The same model, three ways, on the whole corpus (coded bytes only, no headers):
 
-So the size comes from the model. What the middle gives is a block that opens at its centre, two halves that each start from known ground, and no penalty for it.
+| Order | Bytes | Cores per block |
+|---|---:|---:|
+| one walk, left to right | 429,389 | 1 |
+| two walks, out from the middle | 429,737 | 2 |
+| two halves, both left to right | 430,170 | 2 |
+
+One long walk is 0.08 percent smaller, because its model never starts over. But it cannot be shared between cores. Of the two that can, going out from the middle is the smaller by a hair. The savings over bzip2 and xz come from the model, not from the order. What the order buys is time.
 
 ### How it got here
 
@@ -139,12 +147,13 @@ So the size comes from the model. What the middle gives is a block that opens at
 | 2 | halving gaps, up to 24 guesses | 476,733 | 5.90 |
 | 3 | halving gaps, up to 5 guesses, wrong ones ruled out | 465,197 | 6.04 |
 | 4 | outward from the middle, 1 guess, window counts, two speeds, correction | 429,428 | 6.55 |
+| 5 | the same, with the two walks independent | 429,997 | 6.54 |
 
 Version 1 used binary interpolative coding (Moffat and Stuiver, 2000).
 
 ### Speed
 
-On a 2017 iMac (Core i5-7500, one thread) pith packs about 2.7 MB a second and unpacks about 3. Files over 4 MiB hold more than one block and use every core: on that machine's four cores a 24 MB file packs at about 4.5 MB a second and unpacks at about 5. gzip and bzip2 are several times quicker, and xz unpacks far faster. Pith does nearly the same work in both directions because the decoder has to run the whole model.
+On a 2017 iMac (Core i5-7500, one thread) pith packs about 2.7 MB a second and unpacks about 3. With a second core, one 4 MB block packs in 1.4 seconds in place of 2.2, and unpacks in 1.0 in place of 1.7. The sort is not shared, so it does not reach twice as fast. Files over 4 MiB hold more than one block and use every core: on that machine's four cores a 24 MB file packs at about 4.5 MB a second and unpacks at about 5. gzip and bzip2 are several times quicker, and xz unpacks far faster. Pith does nearly the same work in both directions because the decoder has to run the whole model.
 
 ## 5. Limits
 
@@ -161,9 +170,8 @@ It is not state of the art. Context mixing compressors such as PAQ and cmix pack
 ## 6. What comes next
 
 1. Models for fixed-width records and machine code, which is where xz still wins.
-2. A thread for each half of a block, now that the halves barely depend on each other.
-3. More speed on one core.
-4. Stream the input, so a file can be bigger than memory.
+2. More speed on one core.
+3. Stream the input, so a file can be bigger than memory.
 
 ## References
 

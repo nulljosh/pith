@@ -1,6 +1,6 @@
 # Roadmap
 
-Pith is at 4. Each number below is one idea finished, not a date. The direction: the smallest files a block-sorting compressor can make, at a speed people will wait for, on every machine Joshua uses. Always lossless: what goes in comes back byte for byte.
+Pith is at 5. Each number below is one idea finished, not a date. The direction: the smallest files a block-sorting compressor can make, at a speed people will wait for, on every machine Joshua uses. Always lossless: what goes in comes back byte for byte.
 
 ## Who does what
 
@@ -30,6 +30,7 @@ Every line ends with the Claude model that should do it. Filter with `grep -F '[
 - [x] 3. Rule out wrong guesses: smaller on every file and 40 percent faster. 6.04, ahead of bzip2 on all 11 files
 - [x] 3.1. First tagged release: Mac app, Linux x86-64 and arm64 `[fable]`
 - [x] 4.0. Outward walk and a stronger model. 6.55 on Canterbury, 8 percent smaller than 3.1 `[fable]`
+- [x] 5.0. Both walks at once: two cores on one block, for 0.13 percent in size `[fable]`
 - [x] 4. Terminal UI: pick files, watch the passes fill in, see the ratio live `[opus]`
 - [x] 5. Threads: one block per core, same bytes out whatever the core count `[opus]`
 - [ ] 6. Streaming: pipes and files bigger than memory `[opus]`

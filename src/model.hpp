@@ -5,6 +5,7 @@
 // unpacks the same on any other.
 #pragma once
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <new>
@@ -284,25 +285,18 @@ struct Model {
         return node - 256;
     }
 
-    // Walk a block middle-out: from the middle byte to the end, then from the
-    // middle back to the start. Each walk runs along a strip that opens with
-    // the kWindow bytes behind its first one: zeros for the first walk, and
-    // the start of the finished half for the second.
+    // Write or read count bytes, the first at b and each next one step (1 or
+    // -1) further on. They run along a strip that opens with kWindow zeros, so
+    // every byte has something behind it.
     template <class Coder>
-    void block(Coder& c, uint8_t* b, size_t n, Progress* progress = nullptr) {
-        const size_t mid = n / 2;
-        std::vector<uint8_t> strip(size_t(kWindow) + n - mid);
+    void walk(Coder& c, uint8_t* b, ptrdiff_t step, size_t count, Progress* progress = nullptr) {
+        std::vector<uint8_t> strip(size_t(kWindow) + count);
         uint8_t* t = strip.data() + kWindow;
-        auto walk = [&](size_t count, auto place) {
-            for (size_t i = 0; i < count; i++) {
-                uint8_t& byte = b[place(i)];
-                byte = t[i] = uint8_t(symbol(c, byte, t + i));
-                if (progress && (i % 8192 == 8191 || i + 1 == count)) progress->add(3 * (i % 8192 + 1));
-            }
-        };
-        walk(n - mid, [&](size_t i) { return mid + i; });
-        for (size_t i = 0; i < size_t(kWindow); i++) strip[size_t(kWindow) - 1 - i] = mid + i < n ? b[mid + i] : 0;
-        walk(mid, [&](size_t i) { return mid - 1 - i; });
+        for (size_t i = 0; i < count; i++) {
+            uint8_t& byte = b[ptrdiff_t(i) * step];
+            byte = t[i] = uint8_t(symbol(c, byte, t + i));
+            if (progress && (i % 8192 == 8191 || i + 1 == count)) progress->add(3 * (i % 8192 + 1));
+        }
     }
 };
 

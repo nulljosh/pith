@@ -2,18 +2,18 @@
 
 # pith
 
-[![tests](https://img.shields.io/github/actions/workflow/status/nulljosh/pith/test.yml?label=tests)](https://github.com/nulljosh/pith/actions) ![license](https://img.shields.io/badge/license-Apache%202.0-blue) ![ratio](https://img.shields.io/badge/Canterbury%20corpus-6.55x-orange)
+[![tests](https://img.shields.io/github/actions/workflow/status/nulljosh/pith/test.yml?label=tests)](https://github.com/nulljosh/pith/actions) ![license](https://img.shields.io/badge/license-Apache%202.0-blue) ![ratio](https://img.shields.io/badge/Canterbury%20corpus-6.54x-orange)
 
-Middle-out compression. Pith starts at the middle of a file and works outward, guessing each byte from the ones it has just written.
+Middle-out compression. Pith starts at the middle of a file and works outward both ways at once, guessing each byte from the ones it has just written.
 
 | Canterbury corpus | Bytes | Ratio |
 |---|---:|---:|
-| **pith** | 429,428 | 6.55 |
+| **pith** | 429,997 | 6.54 |
 | xz -6 | 492,364 | 5.71 |
 | bzip2 -9 | 542,710 | 5.18 |
 | gzip -6 | 731,193 | 3.84 |
 
-Lossless, and checked: every file carries a checksum of the original. It packs about 2.7 MB a second on one core and uses every core on files over 4 MiB. gzip is still far quicker.
+Lossless, and checked: every file carries a checksum of the original. It packs about 2.7 MB a second on one core, uses two for a small file and every core past 4 MiB. gzip is still far quicker.
 
 **[Download](https://github.com/nulljosh/pith/releases/latest)** the Mac app or a Linux build, or make it yourself:
 
