@@ -347,8 +347,9 @@ class FolderOutput {
     void stamp(const Later& it) {
         download.put(it.path.string());
         const timespec t[2] = {{time_t(it.when), 0}, {time_t(it.when), 0}};
-        for (const bool worked : {utimensat(AT_FDCWD, it.path.c_str(), t, 0) == 0, chmod(it.path.c_str(), mode_t(it.mode)) == 0})
-            if (!worked) unkept = true;
+        const bool worked = utimensat(AT_FDCWD, it.path.c_str(), t, 0) == 0 && chmod(it.path.c_str(), mode_t(it.mode)) == 0;
+        struct stat s;  // a disk may say yes and do nothing, so look
+        if (!worked || lstat(it.path.c_str(), &s) != 0 || (s.st_mode & 0777) != it.mode || s.st_mtime != time_t(it.when)) unkept = true;
     }
     void close_file() {
         FILE* was = f;

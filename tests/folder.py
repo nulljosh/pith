@@ -96,7 +96,7 @@ def main():
         want = tree("photos")
         check(r.returncode == 0 and not r.stderr, "a slash after the name is fine")
         r = pith("d", "photos.pith", "back")
-        check(r.returncode == 0 and tree("back") == want, "names, modes, times, links and bytes come back")
+        check(r.returncode == 0 and not r.stderr and tree("back") == want, "names, modes, times, links and bytes come back")
         check(pith("d", "photos.pith", "back").returncode == 1 and tree("back") == want, "a folder already there is left alone")
         r = pith("c", "-s", "-t", "3", "photos", "small.pith")
         check(pith("d", "small.pith", "back2/").returncode == 0 and tree("back2") == want, "the small mode too")
