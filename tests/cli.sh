@@ -9,7 +9,7 @@ cat src/*.hpp src/*.cpp Makefile > "$dir/in"
 cmp "$dir/in" "$dir/out"
 ./pith c -b 1 - - < "$dir/in" | ./pith d - - | cmp - "$dir/in"
 if ./pith d "$dir/in" "$dir/nope" 2>/dev/null; then echo "FAIL accepted a non-pith file"; exit 1; fi
-if ./pith c src "$dir/nope" 2>/dev/null; then echo "FAIL packed a folder as an empty file"; exit 1; fi
+./pith c src "$dir/src.pith" && ./pith d "$dir/src.pith" "$dir/src" && diff -r src "$dir/src" || { echo "FAIL a folder does not come back"; exit 1; }
 [ ! -e "$dir/nope" ] || { echo "FAIL left something behind"; exit 1; }
 # Cut short or changed near the end: found out late, and still nothing is written.
 size=$(wc -c < "$dir/packed")

@@ -14,6 +14,7 @@ build/test: tests/test.cpp src/*.hpp
 test: pith build/test
 	./build/test
 	sh tests/cli.sh
+	python3 tests/folder.py
 	python3 tests/tui.py
 	python3 tools/gen-book.py --check
 

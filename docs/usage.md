@@ -8,7 +8,7 @@ The [latest release](https://github.com/nulljosh/pith/releases/latest) has the M
 
 ## Mac app
 
-Drop a file on the window to pack it, or a `.pith` file to unpack it. Double-clicking a `.pith` file does the same. The result lands beside the original, which is always kept. Build it yourself with `mac/build.sh`.
+Drop a file or a folder on the window to pack it, or a `.pith` file to unpack it. Double-clicking a `.pith` file does the same. The result lands beside the original, which is always kept. Build it yourself with `mac/build.sh`.
 
 ## Homebrew
 
@@ -38,21 +38,32 @@ It needs a C++17 compiler and zlib (`zlib1g-dev` on Debian and Ubuntu). zlib is 
 
 ## On screen
 
-Run `./pith` on its own, or `./pith tui <folder>`. Move with the arrow keys and press Enter to pack a file, unpack a `.pith` file or open a folder. Esc stops a job and `q` quits. The original is always kept, and nothing already there is written over.
+Run `./pith` on its own, or `./pith tui <folder>`. Move with the arrow keys and press Enter to pack a file, unpack a `.pith` file or open a folder. `p` packs the whole folder. Esc stops a job and `q` quits. The original is always kept, and nothing already there is written over.
 
 ## Command line
 
 ```sh
-pith c <in> <out>            # compress
+pith c <in> <out>            # compress a file or a folder
 pith d <in> <out>            # decompress
 pith bench <files>           # size and speed against gzip -6
 ```
 
-Use `-` for stdin or stdout, so pith works in a pipe:
+Use `-` for stdin or stdout, so pith works in a pipe.
+
+### Folders
 
 ```sh
-tar cf - photos | pith c - photos.tar.pith
-pith d photos.tar.pith - | tar xf -
+pith c photos photos.pith    # the whole folder in one file
+pith d photos.pith photos2   # a folder again; it must not be there already
+```
+
+Names, modes, times to the second, links and empty folders all come back. Who owned the files is not stored, and neither are extended attributes. Sockets and devices are left out, with a message, and so is the file being written if it is in there. On a Mac, what comes out of a download is marked as a download, as Finder does.
+
+What is inside is a plain tar file, so version 10 or later and any `tar` can open it, and a name ending in `.tar` gives you that file itself:
+
+```sh
+pith d photos.pith - | tar xf -
+pith d photos.pith photos.tar
 ```
 
 Options:
@@ -85,7 +96,7 @@ std::vector<uint8_t> back   = pith::decompress(packed.data(), packed.size());
 ## Examples
 
 - [examples/roundtrip.cpp](../examples/roundtrip.cpp): compress and restore a buffer in memory.
-- [examples/logs.sh](../examples/logs.sh): pack a whole folder through `tar`.
+- [examples/logs.sh](../examples/logs.sh): pack a folder of logs and compare it with gzip.
 
 ## How it works
 

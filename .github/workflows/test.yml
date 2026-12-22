@@ -27,5 +27,13 @@ jobs:
           sudo apt-get install -y ./build/pith_*.deb
           cd / && pith --version && pith c /usr/bin/pith - | pith d - - | cmp - /usr/bin/pith
           dpkg -L pith | grep man1/pith.1 && sudo apt-get remove -y pith && [ ! -e /usr/bin/pith ]
+      - name: a folder unpacks onto a disk with no modes, like a USB stick
+        if: runner.os == 'Linux'
+        run: |
+          truncate -s 40M /tmp/stick && mkfs.vfat /tmp/stick
+          sudo mkdir /mnt/stick && sudo mount -o loop,uid=$(id -u) /tmp/stick /mnt/stick
+          chmod 600 src/codec.hpp && ./pith c src /tmp/src.pith
+          ./pith d /tmp/src.pith /mnt/stick/src 2>&1 | tee /tmp/said
+          grep "did not keep every mode" /tmp/said && diff -r src /mnt/stick/src
       - if: runner.os == 'macOS'
         run: mac/qa.sh && ARCHS=arm64 mac/build.sh

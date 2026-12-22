@@ -125,7 +125,19 @@ def main():
         check(s.until("stopped, nothing was written"), "Esc stops a job", s)
         check(sorted(os.listdir(root)) == before, "nothing is left behind", s)
 
+        with open(os.path.join(root, "afolder", "in.txt"), "wb") as f:
+            f.write(text)
         pick("afolder")
+        s.press("p")
+        check(s.until("Saved afolder.pith"), "p packs a folder", s)
+        pick("afolder.pith")
+        s.press(ENTER)
+        check(s.until("Saved afolder 2"), "Enter unpacks it to a new folder", s)
+        with open(os.path.join(root, "afolder 2", "in.txt"), "rb") as f:
+            check(f.read() == text, "with the same file in it", s)
+        os.remove(os.path.join(root, "afolder", "in.txt"))
+
+        pick("afolder/")
         s.press(ENTER)
         check(s.until("nothing in this folder"), "folders open", s)
         s.press(LEFT)

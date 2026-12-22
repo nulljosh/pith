@@ -15,7 +15,8 @@ uint64_t pith_in_size(PithJob*);
 uint64_t pith_out_size(PithJob*);
 double pith_seconds(PithJob*);
 void pith_free(PithJob*);            // stops it first if it is still running
-int pith_is_packed(const char* name);
+const char* pith_note(PithJob*);     // something to know about a job that worked, or empty
+int pith_is_packed(const char* path);
 #ifdef __cplusplus
 }
 #endif

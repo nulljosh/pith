@@ -13,7 +13,9 @@ base=https://raw.githubusercontent.com/pfalcon/canterbury-corpus/master/canterbu
 for f in alice29.txt kennedy.xls; do
     if [ -n "${CORPUS:-}" ]; then cp "$CORPUS/$f" "$work/$f"; else curl -fsS -o "$work/$f" "$base/$f"; fi
 done
-mkdir "$work/folder"
+mkdir "$work/folder" "$work/odd.pith"
+head -c 9000 /dev/zero > "$work/odd.pith/zeros"
+printf "start in the middle\n" > "$work/folder/inside.txt"
 : > "$work/empty.txt"
 printf 'PITH\013\001nonsense' > "$work/broken.pith"
 head -c 200000 /dev/urandom > "$work/noise.bin"

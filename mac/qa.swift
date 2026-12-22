@@ -66,9 +66,17 @@ func check(_ ok: Bool, _ what: String) {
         check(spin(30, until: idle), "a mixed queue finishes")
         func item(_ name: String) -> Item { q.items.first { $0.url.lastPathComponent == name }! }
         check(item("broken.pith").state == .failed && item("broken.pith").saved == nil, "a damaged file fails with a reason: \(item("broken.pith").message)")
-        check(item("folder").state == .failed && item("missing").state == .failed, "a folder and a missing file are refused")
+        check(item("missing").state == .failed, "a missing file is refused")
+        check(item("folder").state == .done && item("folder").saved?.lastPathComponent == "folder.pith" && item("folder").from == 20, "a folder packs, and counts only what is in its files")
         check(item("noise.bin").state == .done && !item("noise.bin").smaller, "random data is kept, and not called smaller")
         check(item("empty.txt").state == .done, "an empty file packs")
+        mkfifo(file("odd.pith/pipe").path, 0o600)
+        q.add([file("odd.pith")])
+        check(spin(30, until: idle) && item("odd.pith").saved?.lastPathComponent == "odd.pith.pith" && item("odd.pith").message.hasPrefix("1 left out"),
+              "a folder called .pith is packed, and says what was left out")
+        q.add([item("folder").saved!])
+        check(spin(30, until: idle) && q.items[0].saved?.lastPathComponent == "folder 2"
+            && (try? Data(contentsOf: file("folder 2/inside.txt"))) == (try? Data(contentsOf: file("folder/inside.txt"))), "and unpacks beside itself")
         picture("list")
 
         q.clearFinished()

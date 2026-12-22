@@ -10,6 +10,7 @@
 
 #include "codec.hpp"
 #include "files.hpp"
+#include "folder.hpp"
 #include "tui.hpp"
 
 static double now() {
@@ -45,13 +46,13 @@ static int bench(int argc, char** argv, size_t block, int threads, bool small) {
     return 0;
 }
 
-static const char kRelease[] = "11.1.0";  // the same as in mac/Info.plist and docs/pith.1
+static const char kRelease[] = "11.2.0";  // the same as in mac/Info.plist and docs/pith.1
 
 static int usage(FILE* to = stderr) {
     fprintf(to,
             "usage: pith                          browse, pack and unpack on screen\n"
             "       pith tui [folder]             the same, starting in a folder\n"
-            "       pith c [options] <in> <out>   compress\n"
+            "       pith c [options] <in> <out>   compress a file or a folder\n"
             "       pith d [options] <in> <out>   decompress\n"
             "       pith bench [options] <files>  compare against gzip -6\n"
             "options: -b <MiB>  block size, 1 to 64 (default 16)\n"
@@ -98,15 +99,23 @@ int main(int argc, char** argv) {
         if (cmd == "bench" && a < argc) return bench(argc - a, argv + a, block, threads, small);
         if (argc - a != 2) return usage();
         if (cmd != "c" && cmd != "d") return usage();
-        Input in(argv[a]);
-        Output out(argv[a + 1], argv[a]);
-        auto read = [&](uint8_t* to, size_t n) { return in.read(to, n); };
-        auto write = [&](const uint8_t* from, size_t n) { out.write(from, n); };
-        if (cmd == "c") pith::pack_stream(read, write, block, threads, nullptr, small);
-        else pith::unpack_stream(read, write, threads);
-        out.finish();
+        if (cmd == "c") {
+            Source in(argv[a], argv[a + 1]);
+            Output out(argv[a + 1], argv[a]);
+            pith::pack_stream([&](uint8_t* to, size_t n) { return in.read(to, n); },
+                              [&](const uint8_t* from, size_t n) { out.write(from, n); }, block, threads, nullptr, small);
+            out.finish();
+            for (const std::string& name : in.left_out()) fprintf(stderr, "pith: left out %s, which is not a file, a folder or a link\n", printable(name).c_str());
+        } else {
+            Input in(argv[a]);
+            Sink out(argv[a + 1], argv[a]);
+            pith::unpack_stream([&](uint8_t* to, size_t n) { return in.read(to, n); },
+                                [&](const uint8_t* from, size_t n) { out.write(from, n); }, threads);
+            out.finish();
+            if (out.unkept()) fprintf(stderr, "pith: this disk did not keep every mode and time\n");
+        }
     } catch (const std::exception& e) {
-        fprintf(stderr, "pith: %s\n", e.what());
+        fprintf(stderr, "pith: %s\n", printable(e.what()).c_str());
         return 1;
     }
     return 0;

@@ -6,7 +6,7 @@ You now know everything pith does. This chapter says where it is, shows the two 
 
 <!-- index: source code; files, in src -->
 
-The compressor is about 1,500 lines of C++, in `src/`. Every file has a chapter.
+The compressor is about 2,000 lines of C++, in `src/`. Every file has a chapter.
 
 | File | What is in it | Chapter |
 |---|---|---:|
@@ -18,6 +18,7 @@ The compressor is about 1,500 lines of C++, in `src/`. Every file has a chapter.
 | `calls.hpp` | calls in programs | 10 |
 | `direct.hpp` | the model for programs | 10 |
 | `codec.hpp` | blocks, checks and threads | 11 |
+| `folder.hpp` | folders | 9 |
 
 The best one to start with is `coder.hpp`. It is short, and you have already written it once.
 

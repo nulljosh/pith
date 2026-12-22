@@ -23,4 +23,5 @@ uint64_t pith_in_size(PithJob* p) { return p->job.in_size; }
 uint64_t pith_out_size(PithJob* p) { return p->job.out_size; }
 double pith_seconds(PithJob* p) { return p->job.seconds; }
 void pith_free(PithJob* p) { delete p; }
-int pith_is_packed(const char* name) { return packed_name(name); }
+const char* pith_note(PithJob* p) { return p->job.note.c_str(); }
+int pith_is_packed(const char* path) { return packed(path); }

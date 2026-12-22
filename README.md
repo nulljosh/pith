@@ -23,6 +23,7 @@ make
 ./pith                        # browse, pack and unpack on screen
 ./pith c book.txt book.pith   # add -s for the smallest file
 ./pith d book.pith book.txt
+./pith c photos photos.pith   # a whole folder
 examples/bench.sh             # rebuild the table above
 ```
 

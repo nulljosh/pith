@@ -17,9 +17,10 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `examples/`, `docs/usage.md`, `icon.svg`, `brand/`.
 - `mac/`: the Mac app, SwiftUI over `src/job.hpp`. `mac/build.sh` builds it, `mac/qa.sh` tests it offscreen and leaves pictures in `build/qa`.
 - `src/job.hpp`: one file packed or unpacked on its own thread, shared by the terminal screen and the Mac app.
+- `src/folder.hpp`: a folder as a marked tar stream and back, cut into blocks where the kind of file changes. Unpacking trusts nothing in it: keep `tests/folder.py` passing.
 - `src/tui.hpp`: the terminal screen, plain ANSI. `src/files.hpp`: reads a piece at a time, and writes that only land when they are complete.
 - `src/main.cpp`: the `pith` command (`c`, `d`, `bench`, `tui`). Only `bench` uses zlib.
-- `tests/test.cpp`, `tests/cli.sh`, `tests/tui.py` (drives the screen through a pty): run with `make test`, print PASS or FAIL.
+- `tests/test.cpp`, `tests/cli.sh`, `tests/folder.py`, `tests/tui.py` (drives the screen through a pty): run with `make test`, print PASS or FAIL.
 - `book/*.md`: The Pith Book. `python3 tools/gen-book.py` makes `site/book/`, `--fill` writes in what the programs print, `--pdf` prints it (do that before a deploy). A release that changes how pith works gets its lines there. `book/plates.json` has the CC0 picture for each chapter (`tools/gen-plates.py` cuts them).
 - `brand/BRAND.md`: colour, Pith Sans (`tools/gen-font.py`), pictures. `site/tokens.css` is the source; copy it to `brand/` and `site/brand/`.
 - `linux/deb.sh`: the `.deb`, made by the release workflow. Homebrew is `Formula/pith.rb` and `Casks/pith-app.rb` in `nulljosh/homebrew-tap`: update both after a release. The release number is in `src/main.cpp`, `mac/Info.plist` and `docs/pith.1`.

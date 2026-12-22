@@ -10,6 +10,7 @@
 
 #include "codec.hpp"
 #include "files.hpp"
+#include "folder.hpp"
 
 inline double clock_now() {
     using namespace std::chrono;
@@ -18,6 +19,12 @@ inline double clock_now() {
 
 inline bool packed_name(const std::string& name) {
     return name.size() > 5 && name.compare(name.size() - 5, 5, ".pith") == 0;
+}
+
+// Whether to unpack it: by its name, but a folder is never a packed file.
+inline bool packed(const std::filesystem::path& path) {
+    std::error_code ec;
+    return packed_name(path.filename().string()) && !std::filesystem::is_directory(path, ec);
 }
 
 // Where the result goes: never on top of a file that is already there. A
@@ -44,6 +51,7 @@ struct Job {
     std::atomic<uint64_t> total{0};
     std::atomic<bool> finished{false};
     bool unpack = false, small = false;
+    std::string note;  // something to know about a job that worked
     std::string name, saved_as, error;
     std::filesystem::path saved_path;
     uint64_t in_size = 0, out_size = 0;
@@ -58,31 +66,41 @@ struct Job {
     // Progress a byte is worth: see Progress and kSmallWork.
     uint64_t work() const { return small ? pith::kSmallWork : 4; }
 
+    template <class Out>
+    void finish(uint64_t read, Out& out) {
+        if (progress.stop) throw std::runtime_error("stopped");
+        in_size = read;
+        out_size = out.count;
+        out.finish();
+    }
+
     // smallest asks for the small mode. It means nothing when unpacking.
     void start(const std::filesystem::path& path, bool smallest = false) {
         name = path.filename().string();
-        unpack = packed_name(name);
+        unpack = packed(path);
         small = smallest && !unpack;
         started = clock_now();
         thread = std::thread([this, path] {
             try {
-                Input in(path.string());
-                auto read = [&](uint8_t* to, size_t n) { return in.read(to, n); };
+                const std::filesystem::path to = free_name(path, unpack);
                 if (unpack) {
+                    Input in(path.string());
+                    auto read = [&](uint8_t* to, size_t n) { return in.read(to, n); };
                     total = 4 * pith::unpacked_size(read, [&](size_t n) { in.skip(n); });
                     in.rewind();
+                    Sink out(to.string(), path.string());
+                    pith::unpack_stream(read, [&](const uint8_t* from, size_t n) { out.write(from, n); }, 0, &progress);
+                    finish(in.count, out);
+                    if (out.unkept()) note = "this disk did not keep every mode and time";
                 } else {
-                    total = work() * uint64_t(std::filesystem::file_size(path));
+                    Source in(path.string(), to.string(), &progress.stop);
+                    total = work() * in.total(path.string());
+                    Output out(to.string(), path.string());
+                    pith::pack_stream([&](uint8_t* to, size_t n) { return in.read(to, n); },
+                                      [&](const uint8_t* from, size_t n) { out.write(from, n); }, pith::kDefaultBlock, 0, &progress, small);
+                    if (const size_t n = in.left_out().size()) note = std::to_string(n) + " left out, not files or folders";
+                    finish(in.count(), out);
                 }
-                const std::filesystem::path to = free_name(path, unpack);
-                Output out(to.string(), path.string());
-                auto write = [&](const uint8_t* from, size_t n) { out.write(from, n); };
-                if (unpack) pith::unpack_stream(read, write, 0, &progress);
-                else pith::pack_stream(read, write, pith::kDefaultBlock, 0, &progress, small);
-                if (progress.stop) throw std::runtime_error("stopped");
-                in_size = in.count;
-                out_size = out.count;
-                out.finish();
                 saved_path = to;
                 saved_as = to.filename().string();
             } catch (const std::exception& e) {

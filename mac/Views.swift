@@ -115,8 +115,9 @@ struct Row: View {
         case .failed: return item.message
         case .done:
             let sizes = "\(item.from.formatted()) to \(item.to.formatted()) bytes"
-            if item.unpacks { return sizes + ", checksum matches" }
-            return item.smaller ? sizes : sizes + ", already as small as it gets"
+            let more = item.message.isEmpty ? "" : ", " + item.message
+            if item.unpacks { return sizes + ", checksum matches" + more }
+            return (item.smaller ? sizes : sizes + ", already as small as it gets") + more
         }
     }
 
@@ -163,7 +164,7 @@ struct RootView: View {
             Text(title).font(.system(size: queue.items.isEmpty ? 24 : 17, weight: .bold))
                 .lineLimit(1).truncationMode(.middle).padding(.top, queue.items.isEmpty ? 24 : 16)
             if queue.items.isEmpty {
-                Text("Drop a .pith file to unpack it.\nThe original is always kept.")
+                Text("Drop a .pith file to unpack it again.\nThe original is always kept.")
                     .multilineTextAlignment(.center).lineSpacing(3).foregroundColor(.second).padding(.top, 8)
                 Button("Choose Files") { choose() }
                     .buttonStyle(Capsuled()).padding(.top, 24)
@@ -179,7 +180,7 @@ struct RootView: View {
 
     private var title: String {
         if let r = queue.running { return (r.unpacks ? "Unpacking " : "Packing ") + r.url.lastPathComponent }
-        return queue.items.isEmpty ? "Drop a file to pack it" : "Drop another file"
+        return queue.items.isEmpty ? "Drop a file or a folder" : "Drop another"
     }
 
     private var list: some View {
@@ -228,7 +229,7 @@ struct Smallest: View {
 @MainActor func choose() {
     let panel = NSOpenPanel()
     panel.allowsMultipleSelection = true
-    panel.canChooseDirectories = false
+    panel.canChooseDirectories = true
     if panel.runModal() == .OK { Queue.shared.add(panel.urls) }
 }
 

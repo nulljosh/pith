@@ -26,7 +26,6 @@ Every line ends with the Claude model that should do it. Filter with `grep -F '[
 ## The road to 100
 
 - [ ] 25. Joshua Tree app: pith as a system archiver on the i386 and Pi builds `[opus]`
-- [ ] 30. Archives: many files and folders in one `.pith`, with names, dates and modes `[opus]`
 - [ ] 40. The small mode at 1 MB a second, on every core. Fetching tables early and AVX2 were tried: 4 and 1.5 percent. Needs fewer lookups, so a new kind of block `[fable]`
 - [ ] 50. Fuzzed: a week of libFuzzer and sanitizers with nothing found `[sonnet]`
 - [ ] 60. Bindings: C, Python, Rust and Swift, one test suite across all four `[opus]`

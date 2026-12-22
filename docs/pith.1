@@ -1,4 +1,4 @@
-.TH PITH 1 "2026-12-21" "pith 11.1.0" "User Commands"
+.TH PITH 1 "2026-12-21" "pith 11.2.0" "User Commands"
 .SH NAME
 pith \- compress files from the middle outward
 .SH SYNOPSIS
@@ -19,6 +19,7 @@ pith \- compress files from the middle outward
 .B pith
 is a lossless compressor.
 It starts at the middle of each block and works outward both ways, guessing each byte from the ones before it.
+Folders work too, and come back with their names, modes, times and links.
 Every file carries a checksum of the original, and a damaged file is refused.
 .PP
 On its own,
@@ -31,8 +32,8 @@ as a file name for standard input or output.
 .TP
 .B c
 Compress
-.I in
-to
+.IR in ,
+a file or a folder, to
 .IR out .
 .TP
 .B d
@@ -40,6 +41,12 @@ Decompress
 .I in
 to
 .IR out .
+A packed folder becomes a folder again, which must not be there already.
+If
+.I out
+is
+.B \-
+or ends in .tar, it is written as a tar file.
 .TP
 .B bench
 Compare size and speed with gzip \-6.
@@ -69,7 +76,9 @@ Print the release.
 .nf
 pith c book.txt book.pith
 pith d book.pith book.txt
-tar cf \- photos | pith c \- photos.tar.pith
+pith c photos photos.pith
+pith d photos.pith photos2
+pith d photos.pith \- | tar tf \-
 .fi
 .SH SEE ALSO
 .BR gzip (1),

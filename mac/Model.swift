@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// One dropped file, from waiting to done.
+/// One dropped file or folder, from waiting to done.
 struct Item: Identifiable {
     enum State { case waiting, running, done, failed }
     let id = UUID()
     let url: URL
+    let unpacks: Bool
     var state = State.waiting
     var part = 0.0
     var message = ""
@@ -12,7 +13,10 @@ struct Item: Identifiable {
     var from: UInt64 = 0
     var to: UInt64 = 0
 
-    var unpacks: Bool { pith_is_packed(url.lastPathComponent) != 0 }
+    init(url: URL) {
+        self.url = url
+        unpacks = pith_is_packed(url.path) != 0
+    }
     var ratio: Double { Double(max(from, to)) / Double(max(1, min(from, to))) }
     /// True when the result is the smaller file, or an unpacked one.
     var smaller: Bool { to < from }
@@ -36,13 +40,9 @@ struct Item: Identifiable {
     func add(_ urls: [URL]) {
         for url in urls {
             var item = Item(url: url)
-            var folder: ObjCBool = false
-            if !FileManager.default.fileExists(atPath: url.path, isDirectory: &folder) {
+            if !FileManager.default.fileExists(atPath: url.path) {
                 item.state = .failed
-                item.message = "This file is not there any more."
-            } else if folder.boolValue {
-                item.state = .failed
-                item.message = "Pith packs single files. Compress the folder in Finder first."
+                item.message = "This is not there any more."
             }
             items.insert(item, at: 0)
         }
@@ -77,7 +77,7 @@ struct Item: Identifiable {
         let error = String(cString: pith_error(job))
         items[i].state = error.isEmpty ? .done : .failed
         items[i].part = 1
-        items[i].message = error.isEmpty ? "" : Self.plain(error)
+        items[i].message = error.isEmpty ? String(cString: pith_note(job)) : Self.plain(error)
         items[i].from = pith_in_size(job)
         items[i].to = pith_out_size(job)
         if error.isEmpty { items[i].saved = URL(fileURLWithPath: String(cString: pith_saved(job))) }
@@ -92,6 +92,7 @@ struct Item: Identifiable {
         switch error {
         case "corrupt block", "truncated input", "checksum mismatch", "extra bytes after the end":
             return "This file is damaged, so nothing was unpacked."
+        case "this folder is damaged": return "This folder is damaged, so nothing was unpacked."
         case "not a pith file": return "This is not a Pith file."
         case "unknown pith version": return "This file was made by a different version of Pith."
         default: return error.prefix(1).uppercased() + error.dropFirst() + "."

@@ -316,7 +316,8 @@ inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n,
 
 // Pack everything `read` has to give and hand the result to `write`, a few
 // blocks at a time, so the input can be bigger than memory.
-//   size_t read(uint8_t* to, size_t n)   fills all n unless the input ends
+//   size_t read(uint8_t* to, size_t n)   fills all n, or less to end the block
+//                                        here. 0 is the end of the input
 //   void write(const uint8_t* from, size_t n)
 // The output is the same whatever the number of threads. small asks for the
 // smallest file, at about a tenth of the speed.
@@ -334,8 +335,8 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
         while (more && raw.size() < workers) {
             std::vector<uint8_t> b(block);
             const size_t got = read(b.data(), block);
-            more = got == block;
-            if (got == 0) break;
+            more = got > 0;
+            if (!more) break;
             b.resize(got);
             crc = crc32(b.data(), got, crc);
             check.push_back(crc);

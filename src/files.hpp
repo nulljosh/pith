@@ -11,8 +11,47 @@
 #include <vector>
 
 #include <sys/types.h>
+#ifdef __APPLE__
+#include <sys/xattr.h>
+#endif
 
 using Bytes = std::vector<uint8_t>;
+
+// A name to print: control characters become ?, so it cannot send commands to
+// the terminal.
+inline std::string printable(std::string s) {
+    for (size_t i = 0; i < s.size(); i++) {
+        const unsigned char c = (unsigned char)s[i];
+        if (c < 0x20 || c == 0x7F) s[i] = '?';
+        else if (c == 0xC2 && i + 1 < s.size() && (unsigned char)s[i + 1] < 0xA0) s.replace(i, 2, "?");
+    }
+    return s;
+}
+
+// A Mac marks what comes from the internet, and checks an app with that mark
+// before it first runs. What is unpacked from a marked file gets the same mark.
+class Download {
+    std::string mark;
+
+public:
+    explicit Download(const std::string& from) {
+#ifdef __APPLE__
+        char b[1024];
+        const ssize_t n = from == "-" ? 0 : getxattr(from.c_str(), "com.apple.quarantine", b, sizeof b, 0, 0);
+        if (n > 0) mark.assign(b, size_t(n));
+#else
+        (void)from;
+#endif
+    }
+    void put(const std::string& path) const {
+#ifdef __APPLE__
+        if (!mark.empty() && setxattr(path.c_str(), "com.apple.quarantine", mark.data(), mark.size(), 0, XATTR_NOFOLLOW) != 0)
+            throw std::runtime_error("cannot mark " + path + " as a download");
+#else
+        (void)path;
+#endif
+    }
+};
 
 inline Bytes read_all(const char* path) {
     FILE* f = strcmp(path, "-") == 0 ? stdin : fopen(path, "rb");
@@ -107,7 +146,8 @@ public:
         check(n == 0 || fwrite(p, 1, n, f) == n);
         count += n;
     }
-    void finish() {
+    // `download` is where it was unpacked from, if it was.
+    void finish(const Download* download = nullptr) {
         FILE* done = f;
         check(fflush(f) == 0);
         if (f != stdout) {
@@ -115,6 +155,7 @@ public:
             check(fclose(done) == 0);
         }
         if (part.empty()) return;
+        if (download) download->put(part.string());
         if (std::filesystem::exists(old)) std::filesystem::permissions(part, old.permissions());
         std::filesystem::rename(part, target);
         part.clear();

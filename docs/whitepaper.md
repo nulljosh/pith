@@ -179,6 +179,22 @@ The check runs on from block to block. That way each block is proved right befor
 
 The decoder checks each block header before it unpacks the block. It refuses a length that cannot be real, a block that does not end exactly where it should, extra bytes after the end, and data that fails the CRC. The test suite damages a file 400 different ways and confirms each one is refused.
 
+### 3.1 Folders
+
+A folder is packed as a plain tar file, so nothing in the format is new, and `pith d x.pith - | tar xf -` opens one with any version from 10 on. The tar opens with a comment, `pith folder`, which tells `pith d` to make a folder again.
+
+A tar file packed whole does badly, because one block has room for one way of getting ready and one model. Text beside a spreadsheet beside a program spoils all three. Pith puts the files in order and starts a new block where the kind changes: small text files share a block, small files of any other kind share one for each file extension, and a file of 256 KiB or more has blocks to itself.
+
+| Folder | Files | Bytes | pith | pith -s | as one tar, pith | tar, xz -6 | tar, gzip -6 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Canterbury | 11 | 2,810,784 | 379,782 | 346,552 | 440,563 | 486,832 | 734,687 |
+| Calgary | 14 | 3,141,622 | 726,240 | 652,255 | 778,852 | 824,832 | 1,030,323 |
+| Python library | 212 | 2,908,597 | 313,828 | 243,165 | 313,920 | 341,760 | 583,226 |
+
+The Canterbury folder comes within 927 bytes of its 11 files packed one by one, names and all, and with `-s` it is smaller than they are. The last row is six packages of Python's own library, 14 KB a file on average.
+
+An archive can be made to do harm, so unpacking trusts nothing in it. It builds a new folder beside the target and moves it into place at the end. A name that is empty, `.`, `..` or outside the folder is refused, so is anything but a file, a folder or a symbolic link, nothing is written over, and everything has to go in a folder made in the same run, so nothing can be written through a link.
+
 ## 4. Results
 
 Canterbury corpus, sizes in bytes. gzip at level 6, bzip2 at level 9, xz at level 6 on one thread. Pith with default settings. Every pith number here is a real file that was unpacked and compared with the original.

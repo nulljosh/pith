@@ -138,6 +138,23 @@ as changes 228
 
 The real pith takes 60,000 such numbers, 404,570 bytes of them, down to 588. xz needs 26,500. The numbers were hardly information at all. "Count up by 7" says it.
 
+## A folder
+
+<!-- index: folders; tar -->
+
+A folder is a list of files, and the same question comes up. What belongs beside what?
+
+The old way is to run all the files together with `tar` and pack the result. For two hundred small Python files, that is just right: each one teaches the model something about the next. For eleven files with nothing in common, it is a mistake. The eleven files of the Canterbury corpus, the usual test set, come to 378,855 bytes packed one at a time, and 440,563 as one tar. The spreadsheet wants to be columns, the program wants to be left unsorted, and one block can only be one thing.
+
+So pith does both. Small text files go together. Other small files go with their own kind. Anything past 256 KB gets blocks to itself. The eleven files come to 379,782, and that includes their names, dates and permissions.
+
+```sh
+pith c photos photos.pith
+pith d photos.pith photos2
+```
+
+Inside, it is still a tar file, so `tar` can read what `pith d photos.pith -` writes.
+
 > **Try it yourself**
 > 1. Use the wrong width for `steps`, 7 in place of 8. What does the table cost then?
 > 2. Write `uncolumns`. Mind the case where the last record is cut short.

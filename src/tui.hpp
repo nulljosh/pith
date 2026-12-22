@@ -1,5 +1,5 @@
 // The terminal screen: browse folders, press Enter to pack a file or unpack
-// a .pith file, and watch it fill in from the middle.
+// a .pith file, p to pack a whole folder, and watch it fill in from the middle.
 //
 // Plain ANSI escapes, no library. Each frame is drawn whole from the top left.
 #pragma once
@@ -174,10 +174,13 @@ struct App {
         load(select);
     }
 
-    void enter() {
+    bool on_folder() const { return !entries.empty() && entries[size_t(at)].folder; }
+
+    // Enter opens a folder. p packs it.
+    void enter(bool pack_folder = false) {
         if (entries.empty()) return;
         const Entry e = entries[size_t(at)];
-        if (e.folder) return go(dir / e.name);
+        if (e.folder && !pack_folder) return go(dir / e.name);
         if (running) return;
         job.reset(new Job);
         running = true;
@@ -223,13 +226,13 @@ struct App {
             double ratio = double(job->unpack ? job->out_size : job->in_size) / double(std::max<uint64_t>(1, job->unpack ? job->in_size : job->out_size));
             l1 = kBold + fit("Saved " + job->saved_as, wide - 2) + kOff;
             l2 = middle_bar(std::min(1.0, 1 / std::max(0.001, ratio)), wide - 2);
-            l3 = fit(commas(job->in_size) + " to " + commas(job->out_size) + " bytes, " + fixed(ratio, 2) + "x, in " + fixed(job->seconds, 2) + " s" + (job->unpack ? ", checksum matches" : ""), wide - 2);
+            l3 = fit(commas(job->in_size) + " to " + commas(job->out_size) + " bytes, " + fixed(ratio, 2) + "x, in " + fixed(job->seconds, 2) + " s" + (job->unpack ? ", checksum matches" : "") + (job->note.empty() ? "" : ", " + job->note), wide - 2);
         } else {
-            l1 = "Pick a file to pack it, or a .pith file to unpack it.";
+            l1 = on_folder() ? "Press p to pack this folder, or Enter to open it." : "Pick a file to pack it, or a .pith file to unpack it.";
             l2 = std::string(kDim) + "The original is always kept." + kOff;
         }
         s += "  " + l1 + eol + "  " + l2 + eol + "  " + l3 + eol + eol;
-        s += std::string("  ") + kDim + fit(std::string("\u2191\u2193 move   Enter pack, unpack or open   \u2190 back   s smallest: ") + (small ? "on" : "off") + "   q quit", wide - 2) + kOff + "\x1b[K\x1b[J";
+        s += std::string("  ") + kDim + fit(std::string("\u2191\u2193 move   Enter ") + (on_folder() ? "open   p pack folder" : "pack or unpack") + "   \u2190 back   s smallest: " + (small ? "on" : "off") + "   q quit", wide - 2) + kOff + "\x1b[K\x1b[J";
         return s;
     }
 
@@ -241,6 +244,8 @@ struct App {
             return false;
         } else if (k == "s") {
             small = !small;
+        } else if (k == "p") {
+            enter(true);
         } else if (k == "\x1b[A" || k == "\x1bOA" || k == "k") move(-1);
         else if (k == "\x1b[B" || k == "\x1bOB" || k == "j") move(1);
         else if (k == "\x1b[5~") move(-page);
