@@ -31,7 +31,7 @@ int main() {
         std::sort(want.begin(), want.end(), [&](int a, int b) {
             return std::lexicographical_compare(s.begin() + a, s.end(), s.begin() + b, s.end());
         });
-        sa_ok = pith::sa_is(s, sigma - 1) == want;
+        sa_ok = pith::sa_is(s.data(), n, sigma - 1) == want;
     }
     check(sa_ok, "suffix array matches brute force");
 

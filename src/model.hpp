@@ -93,15 +93,15 @@ struct Bucket {
 };
 
 // Blends N estimates into one, and learns which to trust. A smaller kRate
-// learns faster.
-template <int N, int kRate>
+// learns faster. Every weight begins at kStart, where 65536 is 1.
+template <int N, int kRate, int kStart>
 struct Mixer {
     std::vector<int32_t> weights;
     Prob* src[N];
     int x[N];
     int pr = 32768;
     int32_t* w = nullptr;
-    explicit Mixer(int sets) : weights(size_t(N) * sets, 13000) {}
+    explicit Mixer(int sets) : weights(size_t(N) * sets, kStart) {}
     void set(int i, Prob* p) {
         src[i] = p;
         x[i] = stretch(p->p());
@@ -146,7 +146,6 @@ struct Corrector {
 const int kClose = 8;    // how many of the bytes just written are compared one by one
 const int kFar = 16;     // and how many behind those are counted
 const int kWindow = 64;  // how many are counted when a byte is spelled out
-const int kShapes = 120;  // 1 * 2 * 3 * 4 * 5
 
 // Counts up to 64 on a scale of 0 to 14, finer at the small end.
 constexpr uint8_t count_step(int n) {
@@ -171,34 +170,43 @@ struct Progress {
     }
 };
 
+inline int ones_in(uint64_t v) {
+    v -= v >> 1 & 0x5555555555555555u;
+    v = (v & 0x3333333333333333u) + (v >> 2 & 0x3333333333333333u);
+    return int(((v + (v >> 4)) & 0x0F0F0F0F0F0F0F0Fu) * 0x0101010101010101u >> 56);
+}
+
+// The place of the lowest set bit. v must not be 0.
+inline int lowest(uint64_t v) { return ones_in((v & (0 - v)) - 1); }
+
 struct Model {
     int hash_bits;
+    // The last kWindow bytes, taken apart: bit i of plane[b] is bit b of the
+    // byte i + 1 back. Questions about all of them take a few operations.
+    uint64_t plane[8] = {};
     // the guess: is this byte the same as the last one?
-    Table<Prob> g_shape, g_mask, g_value, g_pair, g_count, g_same;
+    Table<Prob> g_mask, g_value, g_pair, g_count;
     // spelling it out, one bit at a time
-    Table<Bucket> l_plain, l_first, l_second, l_pair, l_skip, l_hop;
-    Table<Prob> l_ruled, l_window;
-    Mixer<6, 17> guess_mix;
-    Mixer<8, 16> literal_mix;
+    Table<Bucket> l_plain, l_first, l_second, l_skip;
+    Table<Prob> l_ruled, l_window, l_recent;
+    Mixer<4, 17, 20000> guess_mix;
+    Mixer<7, 16, 13000> literal_mix;
     Corrector guess_fix, literal_fix;
 
     explicit Model(size_t n) : guess_mix(1), literal_mix(16), guess_fix(9 * 17), literal_fix(256) {
-        hash_bits = 12;  // buckets per hashed table, as a power of two
+        hash_bits = 12;  // buckets in the hashed table, as a power of two
         while (hash_bits < 18 && (size_t(16) << hash_bits) < n * 2) hash_bits++;
-        g_shape.resize(kShapes);
         g_mask.resize(256);
         g_value.resize(256 * 6);
         g_pair.resize(65536);
         g_count.resize(9 * 17);
-        g_same.resize(65536);
         l_plain.resize(17);
         l_first.resize(256 * 17);
         l_second.resize(256 * 17);
-        l_pair.resize(size_t(1) << hash_bits);
         l_skip.resize(size_t(1) << hash_bits);
-        l_hop.resize(size_t(1) << hash_bits);
         l_ruled.resize(8 * 3);
         l_window.resize(8 * 256);
+        l_recent.resize(8 * 256);
     }
 
     // The bucket for a context and, for the low half of a byte, the high half.
@@ -207,51 +215,49 @@ struct Model {
         return t[h >> (32 - hash_bits)].p;
     }
 
-    // Write or read the byte at t, knowing the kWindow bytes before it. When
-    // reading, sym is ignored.
-    template <class Coder>
-    int symbol(Coder& c, int sym, const uint8_t* t) {
-        const int last = t[-1], second = t[-2], third = t[-3], fourth = t[-4];
+    // Of the bytes marked in `alike`, the nearest three: which way each went
+    // at this bit, and how far back the first is.
+    static size_t recent(uint64_t alike, uint64_t went) {
+        int found = 0, ways = 0, back = 0;
+        for (; alike && found < 3; found++, alike &= alike - 1) {
+            const int at = lowest(alike);
+            if (found == 0) back = at < 3 ? at : at < 5 ? 3 : at < 9 ? 4 : at < 17 ? 5 : at < 33 ? 6 : 7;
+            ways |= int(went >> at & 1) << found;
+        }
+        return size_t((found * 8 + ways) * 8 + back);
+    }
 
+    // Write or read a byte, knowing the ones before it. When reading, sym is
+    // ignored.
+    template <class Coder>
+    int symbol(Coder& c, int sym, int last, int second, int third) {
         // Step 1: is it the same as the last byte?
-        size_t shape = 0, shape3 = 0;  // which of the last 5, and 3, are equal to each other
-        for (int i = 0; i < 5; i++) {
-            int f = i;
-            for (int j = i - 1; j >= 0; j--) f = t[-1 - j] == t[-1 - i] ? j : f;
-            shape = shape * size_t(i + 1) + size_t(f);
-            if (i == 2) shape3 = shape;
-        }
-        int mask = 0, near = 0, far = 0;
-        for (int i = 0; i < kClose; i++) {
-            mask |= (t[-1 - i] == last) << i;
-            near += t[-1 - i] == last;
-        }
-        for (int i = 0; i < kFar; i++) far += t[i - kClose - kFar] == last;
-        size_t count = size_t(near) * 17 + size_t(far);
-        guess_mix.set(0, &g_shape[shape]);
-        guess_mix.set(1, &g_mask[size_t(mask)]);
-        guess_mix.set(2, &g_value[size_t(last) * 6 + shape3]);
-        guess_mix.set(3, &g_pair[size_t(last) * 256 + size_t(second)]);
-        guess_mix.set(4, &g_count[count]);
-        guess_mix.set(5, &g_same[size_t(last) * 256 + size_t(mask)]);
+        uint64_t same = ~uint64_t(0);  // the bytes in the window that equal the last
+        for (int b = 0; b < 8; b++) same &= last >> b & 1 ? plane[b] : ~plane[b];
+        const size_t mask = size_t(same & 0xFF);  // kClose of them
+        const size_t near = size_t(ones_in(mask)), far = size_t(ones_in(same >> kClose & ((1 << kFar) - 1)));
+        const size_t shape = second == last ? (third == last ? 0 : 2) : third == last ? 3 : third == second ? 4 : 5;
+        const size_t count = near * (kFar + 1) + far;
+        guess_mix.set(0, &g_mask[mask]);
+        guess_mix.set(1, &g_value[size_t(last) * 6 + shape]);
+        guess_mix.set(2, &g_pair[size_t(last) * 256 + size_t(second)]);
+        guess_mix.set(3, &g_count[count]);
         int hit = c.code(sym == last, guess_fix.refine(guess_mix.mix(0), count));
         guess_mix.learn(hit);
         guess_fix.learn(hit);
         if (hit) return last;
 
         // Step 2: spell it out, top bit first.
-        uint32_t h_pair = (uint32_t(last) << 8 | uint32_t(second)) * 2654435761u;
         uint32_t h_skip = (uint32_t(last) << 8 | uint32_t(third)) * 2246822519u + 12345;
-        uint32_t h_hop = (uint32_t(second) << 8 | uint32_t(fourth)) * 668265263u + 7;
         int node = 1;  // a 1, then the bits so far
+        uint64_t alike = ~uint64_t(0);  // the bytes in the window that begin with those bits
+        int alikes = kWindow;
         for (int half = 0; half < 2; half++) {
             int which = half ? node - 15 : 0;  // 0 for the high four bits, then one tree per high half
-            Prob* tree[6] = {l_plain[size_t(which)].p,
+            Prob* tree[4] = {l_plain[size_t(which)].p,
                              l_first[size_t(last * 17 + which)].p,
                              l_second[size_t(second * 17 + which)].p,
-                             hashed(l_pair, h_pair, which),
-                             hashed(l_skip, h_skip, which),
-                             hashed(l_hop, h_hop, which)};
+                             hashed(l_skip, h_skip, which)};
             int leaf = 1;
             for (int i = 3; i >= 0; i--) {
                 const int shift = half ? i : i + 4;
@@ -261,22 +267,18 @@ struct Model {
                 if (shift == 0 && ruled) {
                     bit = ruled == 1;  // only two values were left, and one is ruled out
                 } else {
-                    // How many recent bytes begin with these bits and then a 1, or a 0?
-                    const uint8_t keep = uint8_t(0xFF << shift);
-                    const uint8_t with1 = uint8_t((node * 2 + 1) << shift), with0 = uint8_t((node * 2) << shift);
-                    uint8_t ones = 0, zeros = 0;
-                    for (int k = 0; k < kWindow; k++) {
-                        uint8_t x = t[k - kWindow] & keep;
-                        ones = uint8_t(ones + (x == with1));
-                        zeros = uint8_t(zeros + (x == with0));
-                    }
-                    for (int k = 0; k < 6; k++) literal_mix.set(k, &tree[k][leaf]);
-                    literal_mix.set(6, &l_ruled[size_t(shift * 3 + ruled)]);
-                    literal_mix.set(7, &l_window[size_t(shift * 256 + kSteps.t[ones] * 16 + kSteps.t[zeros])]);
+                    // How many of the bytes alike so far went on with a 1, and with a 0?
+                    const int ones = ones_in(alike & plane[shift]), zeros = alikes - ones;
+                    for (int k = 0; k < 4; k++) literal_mix.set(k, &tree[k][leaf]);
+                    literal_mix.set(4, &l_ruled[size_t(shift * 3 + ruled)]);
+                    literal_mix.set(5, &l_window[size_t(shift * 256 + kSteps.t[ones] * 16 + kSteps.t[zeros])]);
+                    literal_mix.set(6, &l_recent[size_t(shift) * 256 + recent(alike, plane[shift])]);
                     int p = literal_mix.mix((ruled ? 8 : 0) + shift);
                     bit = c.code((sym >> shift) & 1, literal_fix.refine(p, size_t(node)));
                     literal_mix.learn(bit);
                     literal_fix.learn(bit);
+                    alike &= bit ? plane[shift] : ~plane[shift];
+                    alikes = bit ? ones : zeros;
                 }
                 leaf = leaf * 2 + bit;
                 node = node * 2 + bit;
@@ -286,15 +288,16 @@ struct Model {
     }
 
     // Write or read count bytes, the first at b and each next one step (1 or
-    // -1) further on. They run along a strip that opens with kWindow zeros, so
-    // every byte has something behind it.
+    // -1) further on, as if there were zeros before the first.
     template <class Coder>
     void walk(Coder& c, uint8_t* b, ptrdiff_t step, size_t count, Progress* progress = nullptr) {
-        std::vector<uint8_t> strip(size_t(kWindow) + count);
-        uint8_t* t = strip.data() + kWindow;
+        int last = 0, second = 0, third = 0;
         for (size_t i = 0; i < count; i++) {
             uint8_t& byte = b[ptrdiff_t(i) * step];
-            byte = t[i] = uint8_t(symbol(c, byte, t + i));
+            const int now = symbol(c, byte, last, second, third);
+            byte = uint8_t(now);
+            third = second, second = last, last = now;
+            for (int k = 0; k < 8; k++) plane[k] = plane[k] << 1 | (now >> k & 1);
             if (progress && (i % 8192 == 8191 || i + 1 == count)) progress->add(3 * (i % 8192 + 1));
         }
     }

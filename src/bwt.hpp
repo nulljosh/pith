@@ -14,8 +14,7 @@ inline std::vector<uint8_t> bwt_forward(const uint8_t* s, size_t n, uint32_t& pr
     std::vector<uint8_t> out(n);
     primary = 0;
     if (n == 0) return out;
-    std::vector<int> t(s, s + n);
-    std::vector<int> sa = sa_is(t, 255);
+    std::vector<int> sa = sa_is(s, int(n), 255);
     size_t k = 0;
     out[k++] = s[n - 1];
     for (size_t j = 0; j < n; j++) {

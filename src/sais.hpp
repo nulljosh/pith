@@ -5,8 +5,9 @@
 
 namespace pith {
 
-inline std::vector<int> sa_is(const std::vector<int>& s, int upper) {
-    int n = int(s.size());
+// T is the type of one symbol, from 0 to upper.
+template <class T>
+std::vector<int> sa_is(const T* s, int n, int upper) {
     if (n == 0) return {};
     if (n == 1) return {0};
     if (n == 2) return s[0] < s[1] ? std::vector<int>{0, 1} : std::vector<int>{1, 0};
@@ -26,6 +27,9 @@ inline std::vector<int> sa_is(const std::vector<int>& s, int upper) {
         if (i < upper) sum_l[i + 1] += sum_s[i];
     }
 
+    // Whether the suffix before v is L-type or S-type can be read off the two
+    // symbols there, which are next to each other in memory. Only a tie needs
+    // the list of types, and only on the way back.
     auto induce = [&](const std::vector<int>& lms) {
         std::fill(sa.begin(), sa.end(), -1);
         std::vector<int> buf(upper + 1);
@@ -38,12 +42,12 @@ inline std::vector<int> sa_is(const std::vector<int>& s, int upper) {
         sa[buf[s[n - 1]]++] = n - 1;
         for (int i = 0; i < n; i++) {
             int v = sa[i];
-            if (v >= 1 && !ls[v - 1]) sa[buf[s[v - 1]]++] = v - 1;
+            if (v >= 1 && s[v - 1] >= s[v]) sa[buf[s[v - 1]]++] = v - 1;
         }
         std::copy(sum_l.begin(), sum_l.end(), buf.begin());
         for (int i = n - 1; i >= 0; i--) {
             int v = sa[i];
-            if (v >= 1 && ls[v - 1]) sa[--buf[s[v - 1] + 1]] = v - 1;
+            if (v >= 1 && (s[v - 1] < s[v] || (s[v - 1] == s[v] && ls[v]))) sa[--buf[s[v - 1] + 1]] = v - 1;
         }
     };
 
@@ -84,7 +88,7 @@ inline std::vector<int> sa_is(const std::vector<int>& s, int upper) {
             if (!same) rec_upper++;
             rec_s[lms_map[sorted_lms[i]]] = rec_upper;
         }
-        std::vector<int> rec_sa = sa_is(rec_s, rec_upper);
+        std::vector<int> rec_sa = sa_is(rec_s.data(), m, rec_upper);
         for (int i = 0; i < m; i++) sorted_lms[i] = lms[rec_sa[i]];
         induce(sorted_lms);
     }
