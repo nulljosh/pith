@@ -19,6 +19,7 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `src/tui.hpp`: the terminal screen, plain ANSI. `src/files.hpp`: reads a piece at a time, and writes that only land when they are complete.
 - `src/main.cpp`: the `pith` command (`c`, `d`, `bench`, `tui`). Only `bench` uses zlib.
 - `tests/test.cpp`, `tests/cli.sh`, `tests/tui.py` (drives the screen through a pty): run with `make test`, print PASS or FAIL.
+- `book/*.md`: The Pith Book. `python3 tools/gen-book.py` makes `site/book/`, `--fill` writes in what the programs print, `--pdf` prints it (do that before a deploy). A release that changes how pith works gets its lines there.
 - `docs/whitepaper.md`: the design and the measured results.
 
 ## Rules
