@@ -16,7 +16,7 @@ Middle-out compression. Pith starts at the middle of a file and works outward bo
 
 Lossless, and checked: every file carries a checksum of the original. It packs 3 to 4 MB a second on one core, or 0.8 for programs, which get a deeper model. It uses two for a small file and four past 16 MiB. `-s` makes the smallest file and takes about ten times as long. gzip is still far quicker.
 
-**[Download](https://github.com/nulljosh/pith/releases/latest)** the Mac app or a Linux build, or make it yourself:
+**[Download](https://github.com/nulljosh/pith/releases/latest)** the Mac app, a `.deb` or a Linux build, run `brew install nulljosh/tap/pith`, or make it yourself:
 
 ```sh
 make

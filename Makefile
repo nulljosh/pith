@@ -1,4 +1,5 @@
 CXX ?= c++
+PREFIX ?= /usr/local
 CXXFLAGS ?= -O2 -std=c++17 -Wall -Wextra -pthread
 
 all: pith
@@ -16,7 +17,12 @@ test: pith build/test
 	python3 tests/tui.py
 	python3 tools/gen-book.py --check
 
+install: pith
+	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(PREFIX)/share/man/man1
+	install -m 755 pith $(DESTDIR)$(PREFIX)/bin/pith
+	install -m 644 docs/pith.1 $(DESTDIR)$(PREFIX)/share/man/man1/pith.1
+
 clean:
 	rm -rf pith build
 
-.PHONY: all test clean
+.PHONY: all test install clean

@@ -39,6 +39,12 @@ cmp "$dir/in" "$dir/self"
 [ -L "$dir/link" ] && [ "$(ls -l "$dir/self" | cut -c1-10)" = "-rw-------" ] || { echo "FAIL lost a link or its permissions"; exit 1; }
 [ -z "$(ls "$dir" | grep part)" ] || { echo "FAIL left a partial file"; exit 1; }
 if [ -e /dev/full ] && ./pith c "$dir/in" - > /dev/full 2>/dev/null; then echo "FAIL ignored a full disk"; exit 1; fi
+# The command, the Mac app and the manual agree on the release.
+v=$(./pith --version | cut -d' ' -f2)
+grep -q "ShortVersionString</key><string>$v<" mac/Info.plist && grep -q "^.TH.*\"pith $v\"" docs/pith.1 || { echo "FAIL versions differ"; exit 1; }
+./pith --help | grep -q "^usage: pith"
+make -s install DESTDIR="$dir/root" PREFIX=/usr
+[ "$("$dir/root/usr/bin/pith" --version)" = "pith $v" ] && [ -s "$dir/root/usr/share/man/man1/pith.1" ] || { echo "FAIL make install"; exit 1; }
 # Files made by version 10, and with -s by version 11, one of each kind of block. Every later version must
 # open them. Never remake these: if one fails, the reader is what is wrong.
 while read -r name sum bytes; do

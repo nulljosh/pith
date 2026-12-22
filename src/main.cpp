@@ -45,8 +45,10 @@ static int bench(int argc, char** argv, size_t block, int threads, bool small) {
     return 0;
 }
 
-static int usage() {
-    fprintf(stderr,
+static const char kRelease[] = "11.1.0";  // the same as in mac/Info.plist and docs/pith.1
+
+static int usage(FILE* to = stderr) {
+    fprintf(to,
             "usage: pith                          browse, pack and unpack on screen\n"
             "       pith tui [folder]             the same, starting in a folder\n"
             "       pith c [options] <in> <out>   compress\n"
@@ -55,14 +57,19 @@ static int usage() {
             "options: -b <MiB>  block size, 1 to 64 (default 16)\n"
             "         -s        smallest file, about ten times slower\n"
             "         -t <n>    threads, 1 to 256 (default one per core)\n"
-            "Use - for stdin or stdout.\n");
-    return 2;
+            "Use - for stdin or stdout. pith --version says which release this is.\n");
+    return to == stderr ? 2 : 0;
 }
 
 int main(int argc, char** argv) {
     if (argc < 2 && tui::possible()) return tui::run(".");
     if (argc < 2) return usage();
     std::string cmd = argv[1];
+    if (cmd == "--help" || cmd == "-h") return usage(stdout);
+    if (cmd == "--version") {
+        printf("pith %s\n", kRelease);
+        return 0;
+    }
     if (cmd == "tui" && argc <= 3) {
         if (tui::possible()) return tui::run(argc == 3 ? argv[2] : ".");
         fprintf(stderr, "pith: the screen needs a terminal\n");

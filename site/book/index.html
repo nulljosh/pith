@@ -27,7 +27,7 @@
 <div class="progress" aria-hidden="true"><i id="progress"></i></div>
 <div class="cover">
   <div class="cover-in">
-    <p class="label">The Pith Book &middot; version 11.0.1</p>
+    <p class="label">The Pith Book &middot; version 11.1</p>
     <p class="cover-h">How to make a file smaller, <em>starting in the middle.</em></p>
     <p class="cover-sub">Thirteen chapters, from what one bit is worth to a compressor you build yourself. The test suite runs every program in it.</p>
     <p class="cover-get"><a class="btn" href="pith-book.pdf" download>Download the PDF</a><a class="btn ghost" href="https://github.com/nulljosh/pith/tree/main/book">Source</a></p>
@@ -1061,9 +1061,17 @@ exactly the same
 <p>The <a href="https://github.com/nulljosh/pith/releases/latest">latest release</a> has the Mac app (macOS 13 or later, Apple silicon and Intel) and a Linux program for x86-64 and arm64 that needs nothing installed.</p>
 <h2 id="appendix-a-mac-app">Mac app</h2>
 <p>Drop a file on the window to pack it, or a <code>.pith</code> file to unpack it. Double-clicking a <code>.pith</code> file does the same. The result lands beside the original, which is always kept. Build it yourself with <code>mac/build.sh</code>.</p>
+<h2 id="appendix-a-homebrew">Homebrew</h2>
+<pre class="shell"><code>brew install nulljosh/tap/pith                # the command
+brew install --cask nulljosh/tap/pith-app     # the Mac app</code></pre>
+<h2 id="appendix-a-debian-and-ubuntu">Debian and Ubuntu</h2>
+<p>Take the <code>.deb</code> for your machine from the <a href="https://github.com/nulljosh/pith/releases/latest">latest release</a>, then:</p>
+<pre class="shell"><code>sudo apt install ./pith_*.deb
+man pith</code></pre>
 <h2 id="appendix-a-build">Build</h2>
 <pre class="shell"><code>make          # builds ./pith
-make test     # self-checks, prints PASS or FAIL for each</code></pre>
+make test     # self-checks, prints PASS or FAIL for each
+sudo make install   # into /usr/local, or PREFIX=somewhere else</code></pre>
 <p>It needs a C++17 compiler. zlib is linked only so <code>pith bench</code> has gzip to compare against.</p>
 <h2 id="appendix-a-on-screen">On screen</h2>
 <p>Run <code>./pith</code> on its own, or <code>./pith tui &lt;folder&gt;</code>. Move with the arrow keys and press Enter to pack a file, unpack a <code>.pith</code> file or open a folder. Esc stops a job and <code>q</code> quits. The original is always kept, and nothing already there is written over.</p>

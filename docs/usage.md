@@ -10,11 +10,28 @@ The [latest release](https://github.com/nulljosh/pith/releases/latest) has the M
 
 Drop a file on the window to pack it, or a `.pith` file to unpack it. Double-clicking a `.pith` file does the same. The result lands beside the original, which is always kept. Build it yourself with `mac/build.sh`.
 
+## Homebrew
+
+```sh
+brew install nulljosh/tap/pith                # the command
+brew install --cask nulljosh/tap/pith-app     # the Mac app
+```
+
+## Debian and Ubuntu
+
+Take the `.deb` for your machine from the [latest release](https://github.com/nulljosh/pith/releases/latest), then:
+
+```sh
+sudo apt install ./pith_*.deb
+man pith
+```
+
 ## Build
 
 ```sh
 make          # builds ./pith
 make test     # self-checks, prints PASS or FAIL for each
+sudo make install   # into /usr/local, or PREFIX=somewhere else
 ```
 
 It needs a C++17 compiler. zlib is linked only so `pith bench` has gzip to compare against.

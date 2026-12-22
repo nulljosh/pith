@@ -29,4 +29,5 @@ jobs:
           ! ldd pith
           mkdir "$NAME" && cp pith LICENSE NOTICE README.md "$NAME"
           tar czf "$NAME.tar.gz" "$NAME"
-          gh release upload "$TAG" "$NAME.tar.gz" --clobber
+          sh linux/deb.sh
+          gh release upload "$TAG" "$NAME.tar.gz" build/pith_*.deb --clobber

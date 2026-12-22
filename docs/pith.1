@@ -1,0 +1,78 @@
+.TH PITH 1 "2026-12-21" "pith 11.1.0" "User Commands"
+.SH NAME
+pith \- compress files from the middle outward
+.SH SYNOPSIS
+.B pith
+.br
+.B pith tui
+.RI [ folder ]
+.br
+.B pith c
+.RI [ options ] " in out"
+.br
+.B pith d
+.RI [ options ] " in out"
+.br
+.B pith bench
+.RI [ options ] " files"
+.SH DESCRIPTION
+.B pith
+is a lossless compressor.
+It starts at the middle of each block and works outward both ways, guessing each byte from the ones before it.
+Every file carries a checksum of the original, and a damaged file is refused.
+.PP
+On its own,
+.B pith
+opens a screen for browsing, packing and unpacking.
+Use
+.B \-
+as a file name for standard input or output.
+.SH COMMANDS
+.TP
+.B c
+Compress
+.I in
+to
+.IR out .
+.TP
+.B d
+Decompress
+.I in
+to
+.IR out .
+.TP
+.B bench
+Compare size and speed with gzip \-6.
+.TP
+.B tui
+Open the screen, starting in
+.IR folder .
+.SH OPTIONS
+.TP
+.BI \-b " MiB"
+Block size, 1 to 64. The default is 16.
+.TP
+.B \-s
+Make the smallest file. It takes about ten times as long, both ways.
+.TP
+.BI \-t " n"
+Threads, 1 to 256. The default is one per core.
+.TP
+.B \-\-help
+Print a summary of the options.
+.TP
+.B \-\-version
+Print the release.
+.SH EXIT STATUS
+0 when it worked, 1 when a file could not be read, written or trusted, 2 when the command was not understood.
+.SH EXAMPLES
+.nf
+pith c book.txt book.pith
+pith d book.pith book.txt
+tar cf \- photos | pith c \- photos.tar.pith
+.fi
+.SH SEE ALSO
+.BR gzip (1),
+.BR xz (1)
+.PP
+https://pith.jaybulb.com

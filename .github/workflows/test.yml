@@ -21,5 +21,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: make test
       - run: node web/test.mjs src/codec.hpp book/05-*.md pith tests/frozen/small-rows.pith
+      - if: runner.os == 'Linux'
+        run: |
+          sh linux/deb.sh
+          sudo apt-get install -y ./build/pith_*.deb
+          cd / && pith --version && pith c /usr/bin/pith - | pith d - - | cmp - /usr/bin/pith
+          dpkg -L pith | grep man1/pith.1 && sudo apt-get remove -y pith && [ ! -e /usr/bin/pith ]
       - if: runner.os == 'macOS'
         run: mac/qa.sh && ARCHS=arm64 mac/build.sh
