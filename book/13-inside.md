@@ -82,7 +82,7 @@ Pith is slow. On a 2017 iMac one core packs 3 to 4 MB a second, and gzip is seve
 
 It is not the smallest either. Programs such as PAQ and cmix keep hundreds of guessers and mix them in layers. They get English a good deal smaller, and can spend a day on what pith does in a minute.
 
-And sorting has a ceiling. Leave the sort out of English too, as Chapter 10 does for programs, and the text of *Alice in Wonderland* comes out about 4 percent smaller. It also takes several times as long. One day that may be a switch.
+And sorting has a ceiling. Leave the sort out of English too, as Chapter 10 does for programs, let one model read the whole block, and give it words and lines to look at. *Alice in Wonderland* drops from 40,165 bytes to 36,765. It also takes about ten times as long. Since version 11 that is a switch: `pith c -s`.
 
 ## Where to go next
 

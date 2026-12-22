@@ -67,13 +67,14 @@
   <h2>Smaller than gzip, bzip2 and xz.</h2>
   <p class="sub">The Canterbury corpus, 11 files, 2,810,784 bytes. Shorter is better.</p>
   <div class="bars">
+    <div class="us" style="--w:47.6"><b>pith -s</b><i></i><span>347,739</span></div>
     <div class="us" style="--w:51.9"><b>pith</b><i></i><span>378,855</span></div>
     <div style="--w:67.3"><b>xz</b><i></i><span>492,276</span></div>
     <div style="--w:74.2"><b>bzip2</b><i></i><span>542,710</span></div>
     <div style="--w:100"><b>gzip</b><i></i><span>731,193</span></div>
   </div>
   <h3 class="vs">File by file, next to xz.</h3>
-  <p class="sub">The line is xz. Ten files beat it, one does not.</p>
+  <p class="sub">The line is xz. Ten files beat it, one does not. With <code>-s</code>, all eleven do.</p>
   <div class="bars files" role="group" aria-label="Pith's size as a share of xz's, for each file">
       <div tabindex="0" style="--w:34.1" data-tip="16,773 bytes with pith, 49,116 with xz"><b>a spreadsheet<small>kennedy.xls</small></b><i></i><span>66% smaller</span></div>
       <div tabindex="0" style="--w:68.3" data-tip="28,689 bytes with pith, 41,992 with xz"><b>a fax scan<small>ptt5</small></b><i></i><span>32% smaller</span></div>
@@ -94,7 +95,7 @@
   <h2>Every number is a real file.</h2>
   <p>Each one was packed, unpacked and checked against the original.</p>
   <dl class="facts">
-    <div><dt>times smaller, whole corpus</dt><dd>7.4<small>x</small></dd></div>
+    <div><dt>times smaller, with <code>-s</code></dt><dd>8.08<small>x</small></dd></div>
     <div><dt>files smaller than gzip and bzip2</dt><dd>11<small>of 11</small></dd></div>
     <div><dt>dependencies</dt><dd>0</dd></div>
   </dl>
@@ -142,7 +143,7 @@
   <div class="install"><button type="button" id="copy">Copy</button>
 <pre>git clone https://github.com/nulljosh/pith
 cd pith &amp;&amp; make &amp;&amp; ./pith</pre></div>
-  <p class="sub">Run <code>./pith</code> to browse your files and press Enter to pack one. In scripts, <code>./pith c</code> packs and <code>./pith d</code> unpacks.</p>
+  <p class="sub">Run <code>./pith</code> to browse your files and press Enter to pack one. In scripts, <code>./pith c</code> packs, <code>-s</code> packs smallest and <code>./pith d</code> unpacks.</p>
   <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/usage.md">How to use it</a></p>
 </section>
 
@@ -154,12 +155,13 @@ cd pith &amp;&amp; make &amp;&amp; ./pith</pre></div>
       <div><dt>English text</dt><dd>16 to 19 percent smaller than xz, and smaller than bzip2 on every file.</dd></div>
       <div><dt>Spreadsheet</dt><dd><code>kennedy.xls</code>: 16,773 bytes. bzip2 needs 130,280, xz needs 49,116.</dd></div>
       <div><dt>Speed</dt><dd>Packs 3 to 4 MB a second on one core. Small files use two cores, and files over 16 MiB use four. gzip is far quicker.</dd></div>
+      <div><dt>Smallest</dt><dd><code>-s</code> takes about ten times as long. Text comes out 9 percent smaller again, and it beats xz on all 12 files of the Silesia corpus.</dd></div>
     </dl></details>
     <details class="spec"><summary>How it is built</summary><dl>
       <div><dt>Sort</dt><dd>Burrows-Wheeler transform, built with SA-IS in linear time.</dd></div>
       <div><dt>Model</dt><dd>Context mixing from the last 64 bytes, all integer, so files unpack the same on any machine.</dd></div>
       <div><dt>Coder</dt><dd>Binary arithmetic coding with 16-bit probabilities.</dd></div>
-      <div><dt>Size</dt><dd>About 700 lines of C++17, header only.</dd></div>
+      <div><dt>Size</dt><dd>About 2,000 lines of C++17, header only.</dd></div>
     </dl></details>
     <details class="spec"><summary>Safety</summary><dl>
       <div><dt>Checksum</dt><dd>Every file ends in a CRC-32 of the original.</dd></div>
@@ -185,7 +187,7 @@ cd pith &amp;&amp; make &amp;&amp; ./pith</pre></div>
     <div><h3>Source</h3><ul><li><a href="https://github.com/nulljosh/pith">GitHub</a></li><li><a href="https://github.com/nulljosh/pith/tree/main/examples">Examples</a></li></ul></div>
     <div><h3>Project</h3><ul><li><a href="brand/">Brand kit</a></li><li><a href="mailto:info@jaybulb.com?subject=Pith">Feedback</a></li></ul></div>
   </nav>
-  <p class="fine">Pith 10.1 &middot; &copy; 2026 Joshua Trommel &middot; Apache 2.0</p>
+  <p class="fine">Pith 11 &middot; &copy; 2026 Joshua Trommel &middot; Apache 2.0</p>
   <div class="word-band" aria-hidden="true"><canvas class="word-canvas"></canvas></div>
 </footer>
 <script src="motion.js?v=1" defer></script>

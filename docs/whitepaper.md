@@ -1,6 +1,6 @@
 # Pith: middle-out compression that actually runs
 
-*December 2026, format version 11*
+*December 2026, format version 11, and 12 for the small mode*
 
 ## Summary
 
@@ -8,7 +8,7 @@ Most compressors read a file from the front. Pith starts in the middle of each b
 
 Pith is lossless. It sorts a block so similar bytes sit together, walks it middle-out, and predicts each byte from the ones it has just written. A small model that learns as it goes turns those predictions into very few bits. Programs are walked the same way but not sorted (2.6).
 
-On the Canterbury corpus it packs 2,810,784 bytes into 378,855, a ratio of 7.42. On the same files gzip gets 3.84, bzip2 gets 5.18 and xz gets 5.71.
+On the Canterbury corpus it packs 2,810,784 bytes into 378,855, a ratio of 7.42. On the same files gzip gets 3.84, bzip2 gets 5.18 and xz gets 5.71. A slower mode, `-s`, gets 347,739 and 8.08 (2.7).
 
 ## 1. Why the middle
 
@@ -120,10 +120,31 @@ Two sets of weights blend them, one picked by the bits so far and how good the m
 
 This takes about five times as long as sorting, so it has to earn its place. If a sample has the control characters of a binary file, and no step from 2.1 has already helped it, pith packs 64 KiB from each half of the block both ways, or the whole block if it is under 128 KiB, and leaves the sort out only if that saves about 5 percent. Text is never slowed down.
 
+### 2.7 The small mode
+
+`pith c -s` spends about ten times as long and makes the smallest file it can. Each block is packed the usual way and then a second way, and the smaller of the two is kept.
+
+The second way leaves out the sort for everything, not only for programs. The walk starts at the middle byte and goes to the end, then goes from the first byte to the middle. One model learns from all of it. Two models that knew nothing of each other were tried first and came out 7 percent bigger on text: without the sort, a model needs all the past it can get. The price is that a block keeps one core busy, not two.
+
+Each bit is guessed from ten contexts found by hash. In text they are:
+
+- the last two, three, four and six bytes
+- the last byte with the kinds of the eight before it (letter, capital, digit, space and so on)
+- the last byte with the three that followed it before
+- the word so far, and the word so far with the word before it
+- the second and third bytes back
+- the last two bytes with the one above them on the line before
+
+In other files five of these change to suit instruction sets and tables: the position in a group of four, bytes further back, and only the high half of each byte. If the block has records of a fixed width, the bytes one and two records up and the position in the record are used too. If a file has bytes that text does not, a sample of 128 KiB decides which set to use.
+
+Each context keeps, for each bit, how likely a 1 is, how often it was asked, and the last seven answers. That gives three inputs: the estimate, the estimate again on a scale that favours the sure, and how that run of seven answers has gone on elsewhere. The 15 bits of half a byte fit in one 64-byte cache line. With the last byte alone and a match of five bytes or more, there are 32 inputs.
+
+Four sets of weights blend them, picked by the bits so far, by the kind of place, by the length of the match and by the last byte. A last small mixer blends the four, and two corrections finish. The weights move quickly at first and settle to an eighth of the pace.
+
 ## 3. File format
 
 ```
-file    "PITH"  version (1 byte, 11)
+file    "PITH"  version (1 byte: 11, or 12 if made with -s)
         block*
         0x00    check of the whole file
 
@@ -143,13 +164,18 @@ payload what was done before the sort (varint):
         size of the first walk (varint)
         first walk, arithmetic coded: middle to end
         second walk, arithmetic coded: middle back to start
+
+        or, in version 12 only:
+        7, plus 8 times what it is (varint): 0 text, 3 x86, 4 ARM, 6 anything else
+        record width, or 0 (varint)
+        one walk, arithmetic coded: middle to end, then start to middle
 ```
 
 A block that will not shrink is stored as is (type 2), so the worst case is 9 bytes of overhead per block plus 10 for the file. Blocks share nothing but the check, so each one can be unpacked alone.
 
 The check runs on from block to block. That way each block is proved right before a byte of it is written out, and a block that is missing or out of place does not fit the one after it. The end mark carries the last check again, which gives away a block missing from the end.
 
-**This format is frozen.** Files made by pith 10 will open in every later version. The repository keeps 13 of them, one for each kind of block, and the tests open them all. Later versions may add new kinds of block, never change these.
+**This format is frozen.** Files made by pith 10 will open in every later version. The same goes for files made with `-s` by pith 11. The repository keeps 18 of them, covering every kind of block, and the tests open them all. Later versions may add new kinds of block, never change these.
 
 The decoder checks each block header before it unpacks the block. It refuses a length that cannot be real, a block that does not end exactly where it should, extra bytes after the end, and data that fails the CRC. The test suite damages a file 400 different ways and confirms each one is refused.
 
@@ -157,21 +183,21 @@ The decoder checks each block header before it unpacks the block. It refuses a l
 
 Canterbury corpus, sizes in bytes. gzip at level 6, bzip2 at level 9, xz at level 6 on one thread. Pith with default settings. Every pith number here is a real file that was unpacked and compared with the original.
 
-| File | Size | pith | gzip | bzip2 | xz |
-|---|---:|---:|---:|---:|---:|
-| alice29.txt | 152,089 | 40,165 | 54,428 | 43,202 | 48,492 |
-| asyoulik.txt | 125,179 | 37,102 | 48,922 | 39,569 | 44,536 |
-| cp.html | 24,603 | 7,202 | 7,981 | 7,624 | 7,644 |
-| fields.c | 11,150 | 2,887 | 3,143 | 3,039 | 3,028 |
-| grammar.lsp | 3,721 | 1,177 | 1,246 | 1,283 | 1,292 |
-| kennedy.xls | 1,029,744 | 16,773 | 204,016 | 130,280 | 49,116 |
-| lcet10.txt | 426,754 | 98,829 | 144,927 | 107,706 | 119,500 |
-| plrabn12.txt | 481,861 | 134,509 | 195,286 | 145,577 | 165,412 |
-| ptt5 | 513,216 | 28,689 | 56,482 | 49,759 | 41,992 |
-| sum | 38,240 | 9,861 | 13,006 | 12,909 | 9,452 |
-| xargs.1 | 4,227 | 1,661 | 1,756 | 1,762 | 1,812 |
-| **Total** | 2,810,784 | 378,855 | 731,193 | 542,710 | 492,276 |
-| **Ratio** | | 7.42 | 3.84 | 5.18 | 5.71 |
+| File | Size | pith | pith -s | gzip | bzip2 | xz |
+|---|---:|---:|---:|---:|---:|---:|
+| alice29.txt | 152,089 | 40,165 | 36,765 | 54,428 | 43,202 | 48,492 |
+| asyoulik.txt | 125,179 | 37,102 | 34,077 | 48,922 | 39,569 | 44,536 |
+| cp.html | 24,603 | 7,202 | 6,245 | 7,981 | 7,624 | 7,644 |
+| fields.c | 11,150 | 2,887 | 2,378 | 3,143 | 3,039 | 3,028 |
+| grammar.lsp | 3,721 | 1,177 | 1,000 | 1,246 | 1,283 | 1,292 |
+| kennedy.xls | 1,029,744 | 16,773 | 16,773 | 204,016 | 130,280 | 49,116 |
+| lcet10.txt | 426,754 | 98,829 | 88,167 | 144,927 | 107,706 | 119,500 |
+| plrabn12.txt | 481,861 | 134,509 | 124,481 | 195,286 | 145,577 | 165,412 |
+| ptt5 | 513,216 | 28,689 | 27,317 | 56,482 | 49,759 | 41,992 |
+| sum | 38,240 | 9,861 | 9,066 | 13,006 | 12,909 | 9,452 |
+| xargs.1 | 4,227 | 1,661 | 1,470 | 1,756 | 1,762 | 1,812 |
+| **Total** | 2,810,784 | 378,855 | 347,739 | 731,193 | 542,710 | 492,276 |
+| **Ratio** |  | 7.42 | 8.08 | 3.84 | 5.18 | 5.71 |
 
 What the table says:
 
@@ -183,24 +209,24 @@ The model was tuned on these files, so here is a set it was not tuned on. On 14 
 
 The Silesia corpus is 12 bigger files, 212 MB in all. `examples/bench.sh silesia` fetches it and makes this table.
 
-| File | Size | pith | gzip | bzip2 | xz |
-|---|---|---|---|---|---|
-| `dickens`, novels | 10,192,446 | 2,248,734 | 3,871,654 | 2,799,520 | 2,831,676 |
-| `mozilla`, a program folder | 51,220,480 | 12,731,377 | 19,089,144 | 17,914,392 | 13,503,600 |
-| `mr`, a medical scan | 9,970,564 | 1,979,750 | 3,675,956 | 2,441,280 | 2,750,228 |
-| `nci`, a chemistry database | 33,553,445 | 1,264,298 | 3,200,204 | 1,812,734 | 1,779,272 |
-| `ooffice`, a Windows library | 6,152,192 | 1,865,847 | 3,097,314 | 2,862,526 | 2,426,816 |
-| `osdb`, a database | 10,085,684 | 2,179,747 | 3,695,187 | 2,802,792 | 2,850,104 |
-| `reymont`, a Polish book, PDF | 6,627,202 | 975,678 | 1,860,891 | 1,246,230 | 1,317,152 |
-| `samba`, source code | 21,606,400 | 3,870,394 | 5,451,423 | 4,549,759 | 3,787,400 |
-| `sao`, a star catalogue | 7,251,944 | 4,665,350 | 5,331,815 | 4,940,524 | 4,415,072 |
-| `webster`, a dictionary | 41,458,703 | 6,758,023 | 12,213,967 | 8,644,714 | 8,628,848 |
-| `x-ray`, an X-ray | 8,474,240 | 3,861,223 | 6,045,135 | 4,051,112 | 4,489,912 |
-| `xml`, XML files | 5,345,280 | 379,078 | 688,013 | 441,186 | 453,260 |
-| **Total** | 211,938,580 | 42,779,499 | 68,220,703 | 54,506,769 | 49,233,340 |
-| **Ratio** | | 4.95 | 3.11 | 3.89 | 4.30 |
+| File | Size | pith | pith -s | gzip | bzip2 | xz |
+|---|---|---|---|---|---|---:|
+| `dickens`, novels | 10,192,446 | 2,248,734 | 2,142,018 | 3,871,654 | 2,799,520 | 2,831,676 |
+| `mozilla`, a program folder | 51,220,480 | 12,731,377 | 12,141,079 | 19,089,144 | 17,914,392 | 13,503,600 |
+| `mr`, a medical scan | 9,970,564 | 1,979,750 | 1,979,750 | 3,675,956 | 2,441,280 | 2,750,228 |
+| `nci`, a chemistry database | 33,553,445 | 1,264,298 | 1,179,177 | 3,200,204 | 1,812,734 | 1,779,272 |
+| `ooffice`, a Windows library | 6,152,192 | 1,865,847 | 1,730,995 | 3,097,314 | 2,862,526 | 2,426,816 |
+| `osdb`, a database | 10,085,684 | 2,179,747 | 2,179,747 | 3,695,187 | 2,802,792 | 2,850,104 |
+| `reymont`, a Polish book, PDF | 6,627,202 | 975,678 | 918,170 | 1,860,891 | 1,246,230 | 1,317,152 |
+| `samba`, source code | 21,606,400 | 3,870,394 | 3,071,942 | 5,451,423 | 4,549,759 | 3,787,400 |
+| `sao`, a star catalogue | 7,251,944 | 4,665,350 | 3,754,929 | 5,331,815 | 4,940,524 | 4,415,072 |
+| `webster`, a dictionary | 41,458,703 | 6,758,023 | 6,024,956 | 12,213,967 | 8,644,714 | 8,628,848 |
+| `x-ray`, an X-ray | 8,474,240 | 3,861,223 | 3,634,672 | 6,045,135 | 4,051,112 | 4,489,912 |
+| `xml`, XML files | 5,345,280 | 379,078 | 315,681 | 688,013 | 441,186 | 453,260 |
+| **Total** | 211,938,580 | 42,779,499 | 39,073,116 | 68,220,703 | 54,506,769 | 49,233,340 |
+| **Ratio** |  | 4.95 | 5.42 | 3.11 | 3.89 | 4.30 |
 
-Pith is 13 percent smaller than xz here and smaller than gzip and bzip2 on every file. xz wins two: `samba`, where the same code turns up again far away, and `sao`, close to random numbers.
+Pith is 13 percent smaller than xz here and smaller than gzip and bzip2 on every file. xz wins two: `samba`, where the same code turns up again far away, and `sao`, a table of numbers. With `-s` pith is 21 percent smaller than xz and wins all 12.
 
 Compiled programs, one processor each, taken from macOS 13 and from the Linux build of pith itself. The last column is xz with its own x86 step turned on by hand.
 
@@ -250,6 +276,7 @@ One long walk is 0.08 percent smaller, because its model never starts over. But 
 | 9 | the same, with sorted lists written as changes | 380,388 | 7.39 |
 | 9.5 | the same, with programs predicted unsorted | 379,148 | 7.41 |
 | 10 | the same, frozen, with quicker learning on programs | 378,855 | 7.42 |
+| 11 | with `-s`: no sort, one model for the whole block | 347,739 | 8.08 |
 
 Version 1 used binary interpolative coding (Moffat and Stuiver, 2000).
 
@@ -257,22 +284,24 @@ Version 1 used binary interpolative coding (Moffat and Stuiver, 2000).
 
 On a 2017 iMac (Core i5-7500) one core packs the corpus at 3 to 4 MB a second and unpacks it at about 4. With a second core, a 4 MB block of text packs in 1.2 seconds in place of 1.6, and unpacks in 0.9 in place of 1.4. The sort is not shared, so it does not reach twice as fast. Files over 16 MiB hold more than one block and use four cores: a 41 MB dictionary packs at about 3.6 MB a second and unpacks at about 6. Until 10.1 blocks were 4 MiB, which was quicker, 5.3 and 7.3, and 7 percent bigger. `-b 4` still does that. Programs are much slower, about 0.8 MB a second for each core. gzip and bzip2 are several times quicker, and xz unpacks far faster. Pith does nearly the same work in both directions because the decoder has to run the whole model.
 
+With `-s` it is 0.3 to 0.4 MB a second on one core, both ways. A second core works only on a second block.
+
 ## 5. Limits
 
 Pith is a study of one idea, not a replacement for zstd or xz.
 
-It reads and writes a few blocks at a time, so a file can be bigger than memory. It has 32 MiB in hand at a time, and that takes about 690 MB to pack and 270 MB to unpack. With `-b 4` packing takes about 340 MB.
+It reads and writes a few blocks at a time, so a file can be bigger than memory. It has 32 MiB in hand at a time, and that takes about 690 MB to pack and 270 MB to unpack. With `-b 4` packing takes about 340 MB. With `-s` each block of 16 MiB takes 400 to 520 MB, and two are in hand at once if there are two cores.
 
 A file under 16 MiB uses two cores at most, and the sort uses only one of them.
 
 It is slow, and as slow to unpack as to pack.
 
-It is not state of the art. Context mixing compressors such as PAQ and cmix pack text a good deal smaller, at a tiny fraction of the speed.
+It is not the smallest there is, even with `-s`. PAQ and cmix keep hundreds of guessers and pack text a good deal smaller, at a tiny fraction of the speed.
 
 ## 6. What comes next
 
 1. More speed on one core, for programs above all.
-2. The same unsorted model for text, which would be smaller still but five times slower, as a choice.
+2. The small mode on more than one core, and faster on one.
 
 ## References
 

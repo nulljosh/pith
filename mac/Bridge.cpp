@@ -6,9 +6,9 @@ struct PithJob {
     Job job;
     std::string saved;
 };
-PithJob* pith_start(const char* path) {
+PithJob* pith_start(const char* path, int smallest) {
     PithJob* p = new PithJob;
-    p->job.start(path);
+    p->job.start(path, smallest != 0);
     return p;
 }
 double pith_part(PithJob* p) { return p->job.part(); }

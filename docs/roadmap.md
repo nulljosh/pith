@@ -1,6 +1,6 @@
 # Roadmap
 
-Pith is at 10.1. Each number below is one idea finished, not a date. The direction: the smallest files a block-sorting compressor can make, at a speed people will wait for, on every machine Joshua uses. Always lossless: what goes in comes back byte for byte.
+Pith is at 11. Each number below is one idea finished, not a date. The direction: the smallest files a block-sorting compressor can make, at a speed people will wait for, on every machine Joshua uses. Always lossless: what goes in comes back byte for byte.
 
 ## Who does what
 
@@ -29,10 +29,10 @@ Every line ends with the Claude model that should do it. Filter with `grep -F '[
 - [ ] 25. Joshua Tree app: pith as a system archiver on the i386 and Pi builds `[opus]`
 - [ ] 30. Archives: many files and folders in one `.pith`, with names, dates and modes `[opus]`
 - [ ] 35. Real compression in the browser: the codec in WebAssembly on the landing page `[opus]`
-- [ ] 40. Text model: words and case as context. Target alice29.txt under 40,000 `[fable]`
+- [ ] 40. The small mode at 1 MB a second, on every core `[fable]`
 - [ ] 50. Fuzzed: a week of libFuzzer and sanitizers with nothing found `[sonnet]`
 - [ ] 60. Bindings: C, Python, Rust and Swift, one test suite across all four `[opus]`
-- [ ] 70. Levels: a fast mode near bzip2's speed and a max mode that takes its time `[fable]`
+- [ ] 70. Levels: a fast mode near bzip2's speed. The small mode came in 11 `[fable]`
 - [ ] 80. Repair: a damaged file gives back every block that is still whole `[opus]`
 - [ ] 90. The paper, second edition: every claim reproduced by one command `[opus]`
 - [ ] 100. Ahead of every block-sorting compressor on Canterbury, Silesia and enwik8, at 10 MB a second `[fable]`

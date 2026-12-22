@@ -105,6 +105,15 @@ def main():
         s.press(ENTER)
         check(s.until("Saved book 2.txt.pith"), "a second copy keeps its extension", s)
 
+        check(pick(" book.txt "), "back to the first file", s)
+        s.press("s")
+        check(s.until("smallest: on"), "s turns on the small mode", s)
+        s.press(ENTER)
+        check(s.until("Saved book 3.txt.pith"), "and it packs a file", s)
+        with open(os.path.join(root, "book 3.txt.pith"), "rb") as f:
+            check(f.read(5) == b"PITH\x0c", "the small way", s)
+        s.press("s")
+
         before = sorted(os.listdir(root))
         pick("broken.pith")
         s.press(ENTER)

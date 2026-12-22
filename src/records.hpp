@@ -20,9 +20,9 @@ namespace pith {
 const size_t kMaxWidth = 1024;
 
 struct Shape {
-    enum Kind { kPlain, kColumns, kSteps, kX86, kArm, kLines, kDirect };
+    enum Kind { kPlain, kColumns, kSteps, kX86, kArm, kLines, kDirect, kDeep };
     Kind kind = kPlain;
-    size_t width = 0;  // for columns and steps
+    size_t width = 0;  // for columns and steps. For kDeep, what it is: kPlain is text
     // In the file: the width times 8, plus the kind.
     uint32_t code() const { return uint32_t(width * 8 + kind); }
     // False if the code cannot be real.
@@ -31,14 +31,16 @@ struct Shape {
         s.kind = Kind(kind);
         s.width = code >> 3;
         if (kind == kColumns || kind == kSteps) return s.width > 0 && s.width <= kMaxWidth;
-        return kind <= kDirect && s.width == 0;
+        if (kind == kDeep) return s.width == kPlain || s.width == kX86 || s.width == kArm || s.width == kDirect;
+        return s.width == 0;
     }
     // Sorted before it is modelled? Programs and the like are not.
-    bool sorts() const { return kind != kX86 && kind != kArm && kind != kDirect; }
+    bool sorts() const { return kind != kX86 && kind != kArm && kind != kDirect && kind != kDeep; }
 };
 
 // Every shape but kLines keeps the length.
 inline std::vector<uint8_t> arrange(const uint8_t* s, size_t n, Shape shape) {
+    if (shape.kind == Shape::kDeep) shape = Shape{Shape::Kind(shape.width), 0};
     if (shape.kind == Shape::kLines) return lines_out(s, n);
     std::vector<uint8_t> out(s, s + n);
     const size_t w = shape.width;
@@ -58,6 +60,7 @@ inline std::vector<uint8_t> arrange(const uint8_t* s, size_t n, Shape shape) {
 
 // n is the length before arrange.
 inline std::vector<uint8_t> restore(std::vector<uint8_t> s, Shape shape, size_t n) {
+    if (shape.kind == Shape::kDeep) shape = Shape{Shape::Kind(shape.width), 0};
     if (shape.kind == Shape::kLines) return lines_back(s, n);
     const size_t w = shape.width;
     if (shape.kind == Shape::kSteps) {

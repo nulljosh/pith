@@ -3,6 +3,7 @@
 # Usage: examples/bench.sh                fetch the Canterbury corpus, 2.8 MB
 #        examples/bench.sh silesia        fetch the Silesia corpus, 212 MB (takes minutes)
 #        examples/bench.sh <folder>       your own files
+# Set PITH_OPTIONS=-s for the small mode.
 # Every pith file is unpacked again and compared with the original.
 set -eu
 cd "$(dirname "$0")/.."
@@ -44,7 +45,8 @@ for f in "$dir"/*; do
     have xz    && xz -6 -T1 -c "$f" > "$work/xz" &
     wait
     a=$(size "$f") b=$(size "$work/gzip") c=$(size "$work/bzip2") d=$(size "$work/xz")
-    ./pith c "$f" "$work/packed" >/dev/null
+    # shellcheck disable=SC2086 # options, one per word
+    ./pith c ${PITH_OPTIONS:-} "$f" "$work/packed" >/dev/null
     ./pith d "$work/packed" "$work/back" >/dev/null
     cmp -s "$f" "$work/back" || { echo "FAIL $f did not come back the same" >&2; exit 1; }
     e=$(size "$work/packed")

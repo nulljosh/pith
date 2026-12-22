@@ -22,6 +22,10 @@ struct Item: Identifiable {
 @MainActor final class Queue: ObservableObject {
     static let shared = Queue()
     @Published private(set) var items: [Item] = []
+    /// Pack for the smallest file, about ten times slower.
+    @Published var smallest = UserDefaults.standard.bool(forKey: "smallest") {
+        didSet { UserDefaults.standard.set(smallest, forKey: "smallest") }
+    }
     private var job: OpaquePointer?
     private var current: UUID?
     private var timer: Timer?
@@ -55,7 +59,7 @@ struct Item: Identifiable {
         guard job == nil, let i = items.lastIndex(where: { $0.state == .waiting }) else { return }
         items[i].state = .running
         current = items[i].id
-        job = pith_start(items[i].url.path)
+        job = pith_start(items[i].url.path, smallest ? 1 : 0)
         let t = Timer(timeInterval: 1.0 / 30, repeats: true) { _ in
             Task { @MainActor in Queue.shared.tick() }
         }

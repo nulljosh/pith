@@ -167,6 +167,7 @@ struct RootView: View {
                     .multilineTextAlignment(.center).lineSpacing(3).foregroundColor(.second).padding(.top, 8)
                 Button("Choose Files") { choose() }
                     .buttonStyle(Capsuled()).padding(.top, 24)
+                Smallest().padding(.top, 20)
             }
         }
         .padding(24)
@@ -196,6 +197,8 @@ struct RootView: View {
             HStack {
                 Button("Choose Files") { choose() }
                 Spacer()
+                Smallest()
+                Spacer()
                 Button("Clear") { queue.clearFinished() }.disabled(!queue.hasFinished)
             }
             .buttonStyle(Quiet()).padding(12)
@@ -210,6 +213,15 @@ struct RootView: View {
             }
         }
         return !providers.isEmpty
+    }
+}
+
+/// The switch for the small mode.
+struct Smallest: View {
+    @EnvironmentObject var queue: Queue
+    var body: some View {
+        Toggle("Smallest", isOn: $queue.smallest).toggleStyle(.switch).controlSize(.mini).tint(.accent)
+            .help("Packs text about 9 percent smaller. Takes about ten times as long.")
     }
 }
 

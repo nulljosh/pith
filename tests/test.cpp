@@ -291,15 +291,59 @@ int main() {
     }
     check(silent == 0, "damaged programs are always refused");
 
+    // The small mode. Lines from a made-up log, so words, columns and long
+    // repeats all come up, and a word list, since text is what it is for.
+    std::vector<uint8_t> prose;
+    const char* words[] = {"the ", "orange ", "peel ", "Rind ", "of ", "a ", "half, ", "sorted.\n", "caf\xc3\xa9 ", "in ", "12:30 ", "middle "};
+    while (prose.size() < 24000)
+        for (const char* w = words[rng() % 12]; *w; w++) prose.push_back(uint8_t(*w));
+    auto small = [&](const std::vector<uint8_t>& in, size_t block, int threads) {
+        return pith::compress(in.data(), in.size(), block, threads, nullptr, true);
+    };
+    const std::vector<uint8_t> prose_small = small(prose, prose.size(), 1);
+    check(prose_small[4] == pith::kSmallVersion && (prose_small[kPayload] & 7) == pith::Shape::kDeep &&
+              prose_small.size() < pith::compress(prose.data(), prose.size()).size(), "the small mode is smaller");
+    bool small_ok = true;
+    for (int threads : {1, 2, 8}) {
+        const std::vector<uint8_t> cut = small(prose, 9000, threads);
+        small_ok = small_ok && cut == small(prose, 9000, 1) && pith::decompress(cut.data(), cut.size(), threads) == prose;
+    }
+    for (const std::vector<uint8_t>& in : {std::vector<uint8_t>(), std::vector<uint8_t>{7}, noise, rows, program}) {
+        const std::vector<uint8_t> packed_small = small(in, pith::kDefaultBlock, 0);
+        small_ok = small_ok && pith::decompress(packed_small.data(), packed_small.size()) == in &&
+                   packed_small.size() <= pith::compress(in.data(), in.size()).size();
+    }
+    check(small_ok, "the small mode goes back as it was, and is never bigger");
+    bool deep_ok = true;
+    for (auto kind : {pith::Shape::kPlain, pith::Shape::kX86, pith::Shape::kArm, pith::Shape::kDirect})
+        for (size_t n : {1, 2, 3, 5, 6, 7, 100, 5000}) {
+            const std::vector<uint8_t> block = pith::pack_deep(program.data(), n, kind, kind == pith::Shape::kDirect ? 7 : 0, nullptr);
+            const std::vector<uint8_t> back = pith::unpack_block(block.data(), block.size(), n, none);
+            deep_ok = deep_ok && back.size() == n && std::equal(back.begin(), back.end(), program.begin());
+        }
+    check(deep_ok, "deep blocks of every size");
+    silent = 0;
+    for (int iter = 0; iter < 60; iter++) {
+        std::vector<uint8_t> bad = prose_small;
+        if (iter % 3 == 0) bad.resize(rng() % bad.size());
+        else bad[rng() % bad.size()] ^= uint8_t(1 << (rng() % 8));
+        try {
+            if (pith::decompress(bad.data(), bad.size()) != prose) silent++;
+        } catch (const std::exception&) {
+        }
+    }
+    check(silent == 0, "damaged small files are always refused");
+
     // Every machine must write the same bytes, or a file packed on one would not
     // open on another. These were made on an Intel Mac. They change only when
     // the format does.
     std::vector<uint8_t> list_packed = pith::compress(sorted_list.data(), sorted_list.size());
-    const uint32_t made[4] = {pith::crc32(packed.data(), packed.size()), pith::crc32(rows_packed.data(), rows_packed.size()),
-                              pith::crc32(list_packed.data(), list_packed.size()), pith::crc32(program_packed.data(), program_packed.size())};
-    const uint32_t known[4] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7};
-    check(std::equal(made, made + 4, known), "the same bytes as on every other machine");
-    if (!std::equal(made, made + 4, known)) printf("made %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3]);
+    const uint32_t made[5] = {pith::crc32(packed.data(), packed.size()), pith::crc32(rows_packed.data(), rows_packed.size()),
+                              pith::crc32(list_packed.data(), list_packed.size()), pith::crc32(program_packed.data(), program_packed.size()),
+                              pith::crc32(prose_small.data(), prose_small.size())};
+    const uint32_t known[5] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7, 0x15164e0e};
+    check(std::equal(made, made + 5, known), "the same bytes as on every other machine");
+    if (!std::equal(made, made + 5, known)) printf("made %08x %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3], made[4]);
 
     printf("%s\n", failures ? "FAILED" : "all checks passed");
     return failures ? 1 : 0;

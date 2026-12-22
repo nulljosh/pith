@@ -17,14 +17,14 @@ static double now() {
     return duration<double>(steady_clock::now().time_since_epoch()).count();
 }
 
-static int bench(int argc, char** argv, size_t block, int threads) {
+static int bench(int argc, char** argv, size_t block, int threads, bool small) {
     printf("%-16s %10s %10s %7s %7s %8s %8s %8s\n", "file", "bytes", "pith", "ratio", "gzip",
            "pack s", "unpack s", "gzip s");
     for (int i = 0; i < argc; i++) {
         Bytes in = read_all(argv[i]);
         if (in.empty()) continue;
         double t0 = now();
-        Bytes packed = pith::compress(in.data(), in.size(), block, threads);
+        Bytes packed = pith::compress(in.data(), in.size(), block, threads, nullptr, small);
         double t1 = now();
         Bytes back = pith::decompress(packed.data(), packed.size(), threads);
         double t2 = now();
@@ -53,6 +53,7 @@ static int usage() {
             "       pith d [options] <in> <out>   decompress\n"
             "       pith bench [options] <files>  compare against gzip -6\n"
             "options: -b <MiB>  block size, 1 to 64 (default 16)\n"
+            "         -s        smallest file, about ten times slower\n"
             "         -t <n>    threads, 1 to 256 (default one per core)\n"
             "Use - for stdin or stdout.\n");
     return 2;
@@ -69,6 +70,7 @@ int main(int argc, char** argv) {
     }
     size_t block = pith::kDefaultBlock;
     int threads = 0;
+    bool small = false;
     int a = 2;
     for (; a < argc && argv[a][0] == '-' && argv[a][1]; a++) {
         if (strcmp(argv[a], "-b") == 0 && a + 1 < argc) {
@@ -79,19 +81,21 @@ int main(int argc, char** argv) {
             long t = atol(argv[++a]);
             if (t < 1 || t > 256) return usage();
             threads = int(t);
+        } else if (strcmp(argv[a], "-s") == 0) {
+            small = true;
         } else {
             return usage();
         }
     }
     try {
-        if (cmd == "bench" && a < argc) return bench(argc - a, argv + a, block, threads);
+        if (cmd == "bench" && a < argc) return bench(argc - a, argv + a, block, threads, small);
         if (argc - a != 2) return usage();
         if (cmd != "c" && cmd != "d") return usage();
         Input in(argv[a]);
         Output out(argv[a + 1], argv[a]);
         auto read = [&](uint8_t* to, size_t n) { return in.read(to, n); };
         auto write = [&](const uint8_t* from, size_t n) { out.write(from, n); };
-        if (cmd == "c") pith::pack_stream(read, write, block, threads);
+        if (cmd == "c") pith::pack_stream(read, write, block, threads, nullptr, small);
         else pith::unpack_stream(read, write, threads);
         out.finish();
     } catch (const std::exception& e) {

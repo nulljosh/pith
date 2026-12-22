@@ -26,6 +26,9 @@ dd if="$dir/big" bs=1000 2>/dev/null | ./pith c -b 1 -t 3 - "$dir/a"
 ./pith c -b 1 "$dir/big" "$dir/b"
 cmp "$dir/a" "$dir/b"
 ./pith d - - < "$dir/a" | cmp - "$dir/big"
+./pith c -s "$dir/in" "$dir/small"
+./pith d "$dir/small" - | cmp - "$dir/in"
+[ "$(wc -c < "$dir/small")" -lt "$(wc -c < "$dir/packed")" ] || { echo "FAIL -s is not smaller"; exit 1; }
 : > "$dir/empty"; ./pith c "$dir/empty" - | ./pith d - - | cmp - "$dir/empty"
 cp "$dir/in" "$dir/self"
 chmod 600 "$dir/self"
@@ -36,7 +39,7 @@ cmp "$dir/in" "$dir/self"
 [ -L "$dir/link" ] && [ "$(ls -l "$dir/self" | cut -c1-10)" = "-rw-------" ] || { echo "FAIL lost a link or its permissions"; exit 1; }
 [ -z "$(ls "$dir" | grep part)" ] || { echo "FAIL left a partial file"; exit 1; }
 if [ -e /dev/full ] && ./pith c "$dir/in" - > /dev/full 2>/dev/null; then echo "FAIL ignored a full disk"; exit 1; fi
-# Files made by version 10, one of each kind of block. Every later version must
+# Files made by version 10, and with -s by version 11, one of each kind of block. Every later version must
 # open them. Never remake these: if one fails, the reader is what is wrong.
 while read -r name sum bytes; do
     got=$(./pith d "tests/frozen/$name.pith" - | cksum)

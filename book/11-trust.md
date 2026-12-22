@@ -91,7 +91,7 @@ Before a release, all of it runs again in slow builds that watch for any touch o
 
 Until version 10, every release of pith could change how files are laid out, and several did. That is fine for an experiment and no good for something you keep.
 
-Version 10 froze the format. A file packed with it will open in every version that comes after. To hold us to that, the project keeps thirteen small packed files, covering every kind of block there is, and the tests open them all. Nobody is allowed to make them again. If one of them stops opening, it is the program that is wrong.
+Version 10 froze the format. A file packed with it will open in every version that comes after. To hold us to that, the project keeps eighteen small packed files, covering every kind of block there is, and the tests open them all. Nobody is allowed to make them again. If one of them stops opening, it is the program that is wrong.
 
 > **Try it yourself**
 > 1. Flip a bit in the first five bytes of a packed file. What does pith say? Why is it a different message?

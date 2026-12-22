@@ -45,6 +45,7 @@ func check(_ ok: Bool, _ what: String) {
         func file(_ name: String) -> URL { work.appendingPathComponent(name) }
         func idle() -> Bool { q.running == nil && !q.items.contains { $0.state == .waiting } }
 
+        q.smallest = false
         picture("empty")
         let before = try! Data(contentsOf: file("alice29.txt"))
         q.add([file("alice29.txt")])
@@ -55,6 +56,12 @@ func check(_ ok: Bool, _ what: String) {
         check((try? Data(contentsOf: file("alice29 2.txt"))) == before, "the unpacked file is the same, byte for byte")
         check((try? Data(contentsOf: file("alice29.txt"))) == before, "the original was not touched")
 
+        q.smallest = true
+        q.add([file("alice29.txt")])
+        check(spin(30, until: idle) && q.items[0].ratio > 4.1, "Smallest gets past 4.1x")
+        q.add([q.items[0].saved!])
+        check(spin(30, until: idle) && (try? Data(contentsOf: q.items[0].saved!)) == before, "and that unpacks to the same bytes")
+        q.smallest = false
         q.add([file("kennedy.xls"), file("broken.pith"), file("folder"), file("missing"), file("noise.bin"), file("empty.txt")])
         check(spin(30, until: idle), "a mixed queue finishes")
         func item(_ name: String) -> Item { q.items.first { $0.url.lastPathComponent == name }! }

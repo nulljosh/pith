@@ -43,7 +43,7 @@ struct Job {
     pith::Progress progress;
     std::atomic<uint64_t> total{0};
     std::atomic<bool> finished{false};
-    bool unpack = false;
+    bool unpack = false, small = false;
     std::string name, saved_as, error;
     std::filesystem::path saved_path;
     uint64_t in_size = 0, out_size = 0;
@@ -55,9 +55,14 @@ struct Job {
         return all ? std::min(1.0, double(progress.done) / double(all)) : 0;
     }
 
-    void start(const std::filesystem::path& path) {
+    // Progress a byte is worth: see Progress and kSmallWork.
+    uint64_t work() const { return small ? pith::kSmallWork : 4; }
+
+    // smallest asks for the small mode. It means nothing when unpacking.
+    void start(const std::filesystem::path& path, bool smallest = false) {
         name = path.filename().string();
         unpack = packed_name(name);
+        small = smallest && !unpack;
         started = clock_now();
         thread = std::thread([this, path] {
             try {
@@ -67,13 +72,13 @@ struct Job {
                     total = 4 * pith::unpacked_size(read, [&](size_t n) { in.skip(n); });
                     in.rewind();
                 } else {
-                    total = 4 * uint64_t(std::filesystem::file_size(path));
+                    total = work() * uint64_t(std::filesystem::file_size(path));
                 }
                 const std::filesystem::path to = free_name(path, unpack);
                 Output out(to.string(), path.string());
                 auto write = [&](const uint8_t* from, size_t n) { out.write(from, n); };
                 if (unpack) pith::unpack_stream(read, write, 0, &progress);
-                else pith::pack_stream(read, write, pith::kDefaultBlock, 0, &progress);
+                else pith::pack_stream(read, write, pith::kDefaultBlock, 0, &progress, small);
                 if (progress.stop) throw std::runtime_error("stopped");
                 in_size = in.count;
                 out_size = out.count;

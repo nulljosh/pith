@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 typedef struct PithJob PithJob;
-PithJob* pith_start(const char* path);
+PithJob* pith_start(const char* path, int smallest);
 double pith_part(PithJob*);          // how far along, 0 to 1
 int pith_finished(PithJob*);         // the calls below are for after this is 1
 void pith_stop(PithJob*);

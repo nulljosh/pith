@@ -138,7 +138,7 @@ struct App {
     int at = 0, top = 0;
     std::string note;
     std::unique_ptr<Job> job;
-    bool running = false;
+    bool running = false, small = false;
 
     void load(const std::string& select = "") {
         entries.clear();
@@ -181,7 +181,7 @@ struct App {
         if (running) return;
         job.reset(new Job);
         running = true;
-        job->start(dir / e.name);
+        job->start(dir / e.name, small);
     }
 
     void move(int by) { at = std::max(0, std::min(int(entries.size()) - 1, at + by)); }
@@ -215,7 +215,7 @@ struct App {
             double part = job->part(), secs = std::max(0.001, clock_now() - job->started);
             l1 = std::string(job->unpack ? "Unpacking " : "Packing ") + fit(job->name, std::min(wide - 12, int(job->name.size())));
             l2 = middle_bar(part, wide - 2);
-            l3 = kDim + fixed(part * 100, 0) + "%   " + fixed(double(done) / 4e6 / secs, 1) + " MB a second   Esc stops it" + kOff;
+            l3 = kDim + fixed(part * 100, 0) + "%   " + fixed(double(done) / 1e6 / double(job->work()) / secs, 1) + " MB a second   Esc stops it" + kOff;
         } else if (job && !job->error.empty()) {
             l1 = kBold + fit(job->name, wide - 2) + kOff;
             l2 = fit(job->error, wide - 2);
@@ -229,7 +229,7 @@ struct App {
             l2 = std::string(kDim) + "The original is always kept." + kOff;
         }
         s += "  " + l1 + eol + "  " + l2 + eol + "  " + l3 + eol + eol;
-        s += std::string("  ") + kDim + fit("\u2191\u2193 move   Enter pack, unpack or open   \u2190 back   q quit", wide - 2) + kOff + "\x1b[K\x1b[J";
+        s += std::string("  ") + kDim + fit(std::string("\u2191\u2193 move   Enter pack, unpack or open   \u2190 back   s smallest: ") + (small ? "on" : "off") + "   q quit", wide - 2) + kOff + "\x1b[K\x1b[J";
         return s;
     }
 
@@ -239,6 +239,8 @@ struct App {
             if (running) job->progress.stop = true;
         } else if (k == "q" || k == "\x03") {
             return false;
+        } else if (k == "s") {
+            small = !small;
         } else if (k == "\x1b[A" || k == "\x1bOA" || k == "k") move(-1);
         else if (k == "\x1b[B" || k == "\x1bOB" || k == "j") move(1);
         else if (k == "\x1b[5~") move(-page);
