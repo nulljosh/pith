@@ -1,22 +1,26 @@
 # Pith: middle-out compression that actually runs
 
-*December 2026, format version 3*
+*December 2026, format version 4*
 
 ## Summary
 
-Compressors read a file left to right, so each byte is predicted only from what came before it. Middle-out compression writes a file starting from its middle and works outward, so that every byte is boxed in by bytes already written on both sides of it.
+Most compressors read a file from the front. Pith starts in the middle of each block and works outward: first to the end, then back from the middle to the start.
 
-Pith is a lossless compressor built on that idea. It sorts a block so similar bytes sit together, writes the middle byte, then the quarter points, then the eighths, and predicts each byte from its nearest written neighbours to the left and to the right.
+Pith is lossless. It sorts a block so similar bytes sit together, walks it middle-out, and predicts each byte from the ones it has just written. A small model that learns as it goes turns those predictions into very few bits.
 
-On the Canterbury corpus it packs 2,810,784 bytes into 465,197, a ratio of 6.04. On the same files gzip gets 3.84, bzip2 gets 5.18 and xz gets 5.71.
+On the Canterbury corpus it packs 2,810,784 bytes into 429,428, a ratio of 6.55. On the same files gzip gets 3.84, bzip2 gets 5.18 and xz gets 5.71.
 
 ## 1. Why the middle
 
-Most compressors read left to right. When they reach a byte, all they know is what came before it.
+Three orders were built and measured on the way here, each with the best model we could give it.
 
-Think of filling in a crossword instead. A letter with neighbours on both sides is far easier to guess than a letter at the end of a row. If the byte before a gap is `e` and the byte after it is `e`, the gap is almost certainly `e`. A left-to-right coder sees only the first `e` and has to hedge.
+**Lists.** Version 1 wrote, for each byte value, the list of places it occurs, middle place first. It had no probability model and reached 608,721 bytes on the Canterbury corpus.
 
-To give every byte two neighbours you have to stop writing in order. Pith writes the middle byte of a block first. Then it writes the bytes a quarter and three quarters of the way along, each halfway between two things already written. Then the eighths. Each pass halves the gap. The last pass writes every second byte, and by then both of its immediate neighbours are known.
+**Halving gaps.** Versions 2 and 3 wrote the middle byte, then the quarter points, then the eighths, so that most bytes had a known neighbour on each side. That sounds ideal, and the last pass really is cheap. But the early passes write bytes whose nearest known neighbour is far away, and those are close to blind guesses. They cost more than the last pass saves. Version 3 reached 465,197 bytes.
+
+**Outward.** Version 4 starts at the middle and moves out one byte at a time, so the bytes just written are always right next door. Nothing is ever a blind guess after the first few. With the same model this order beats halving gaps by about 5 percent.
+
+The two sides are walked one after the other, not in turns. After the sort, nearby bytes behave alike, and jumping between two distant places makes the model forget what it just learned. Taking turns costs about 2 percent.
 
 ## 2. The algorithm
 
@@ -26,65 +30,59 @@ Pith works on blocks of up to 4 MiB by default. Each block goes through four ste
 
 The first step is the Burrows-Wheeler transform, the one bzip2 uses. It rearranges the bytes so that bytes followed by similar text end up next to each other. English comes out as stretches like `eeeeaeeeeoeee`. Nothing is lost: the output plus one number is enough to undo it.
 
-After sorting, a byte looks like its neighbours. That is what makes guessing from both sides pay.
+After sorting, a byte looks like its neighbours. That is what makes guessing from the last few bytes pay.
 
 Pith builds the transform with SA-IS, a suffix sort that runs in linear time.
 
 ### 2.2 Walk the block middle-out
 
-Lay the block on a grid whose centre is the middle byte. Let the stride `s` start at half the grid and halve on every pass.
+Let `m` be the middle byte. Pith writes `m` to the end, then `m-1` back to the start.
 
 ```
-pass 1   s = n/2    .  .  .  .  .  .  .  X  .  .  .  .  .  .  .
-pass 2   s = n/4    .  .  .  X  .  .  .  o  .  .  .  X  .  .  .
-pass 3   s = n/8    .  X  .  o  .  X  .  o  .  X  .  o  .  X  .
-pass 4   s = 1      X  o  X  o  X  o  X  o  X  o  X  o  X  o  X
+walk 1    .  .  .  .  .  .  .  0  1  2  3  4  5  6  7
+walk 2    14 13 12 11 10 9  8  o  o  o  o  o  o  o  o
 ```
 
-`X` is written in that pass, `o` was written earlier. Within a pass pith goes left to right.
+Numbers are the order of writing, `o` was written in the first walk. The second walk moves left, so the bytes behind it are the ones to its right. Its first few bytes look back across the middle into the first half.
 
-When a byte at stride `s` is written, these bytes are already known:
+At every step the 64 bytes behind the current one are known. The model uses nothing else.
 
-- on the left, every byte at distance `s`, `2s`, `3s` and so on
-- on the right, every byte at distance `s`, `3s`, `5s` and so on
+### 2.3 Predict from the bytes just written
 
-Pith looks at the 24 nearest of them, 16 on the left and 8 on the right.
+Each byte is written in one or two steps.
 
-### 2.3 Predict from both sides
-
-Each byte is written in up to two steps.
-
-**Guess.** Pith takes up to five distinct values from the neighbours, nearest first, and asks of each one in turn: is the byte this? It starts with the 8 nearest, and moves on to the other 16 when those 8 hold fewer than five values. Each question is a single yes or no. In a run of equal bytes the first answer is yes and that is the whole cost, often a hundredth of a bit.
-
-How likely is a yes? Pith keeps six small tables of adaptive estimates and looks one up in each:
+**Same again?** One yes or no: is this byte the same as the last one? In a run the answer is yes almost every time, and it costs around a hundredth of a bit. Six small tables of adaptive estimates say how likely a yes is:
 
 | Table | What it is indexed by |
 |---|---|
-| shape | which of the 5 nearest neighbours equal each other, the pass, and which guess this is |
-| mask | which of the 8 nearest neighbours equal this guess, and the pass |
-| value | the guessed byte itself, with the shape of the 3 nearest |
-| pair | the actual values of the left and right neighbour |
-| count | how many of the 8 nearest and how many of the 16 further neighbours equal this guess, and the pass |
-| side | the guessed byte with the actual value of one neighbour |
+| shape | which of the last 5 bytes equal each other |
+| mask | which of the last 8 bytes equal the last one |
+| value | the last byte itself, with the shape of the last 3 |
+| pair | the last two bytes |
+| count | how many of the last 8, and of the 16 before them, equal the last one |
+| same | the last byte itself, with the mask |
 
-The shape table is where two-sidedness lives. "Left and right agree" and "left and right differ" are different shapes, and pith learns how much each one can be trusted at each stride.
+**Spell it out.** On a no, pith writes the byte one bit at a time, top bit first. Eight tables predict each bit. Six are indexed by the bits so far plus some of the last four bytes: none, the first, the second, the first two, the first and third, the second and fourth. The other two carry most of the news:
 
-**Spell it out.** If all five guesses miss, pith writes the byte one bit at a time, top bit first. Each bit is predicted from six tables indexed by the bits so far plus: nothing, the left neighbour, the right neighbour, both, the two on the left, and the two on the right.
+- *window*: of the last 64 bytes that begin with the bits so far, how many go on with a 1 and how many with a 0
+- *ruled out*: which way the last byte lies from here, because the first step has just said this byte is not that one. If the final bit could only lead to it, that bit is not written at all
 
-By now up to five values are known to be wrong, and pith uses that. A seventh table records which way the ruled-out values lie from the current bit. If the last bit could only lead to a ruled-out value, it is not written at all. This one step takes about 1.6 percent off the corpus.
+**Two speeds.** Every estimate is kept twice, one that settles as it sees more and one that keeps up with change. Their average is used.
 
-**Blend.** In both steps the estimates are combined by a small mixer. It adds them up in the log-odds domain with one weight each, and after every answer it nudges the weights toward the tables that were right. Tables that help on this file end up trusted and the rest fade.
+**Blend.** A small mixer combines the estimates. It adds them up in the log-odds domain with one weight each, and after every answer it nudges the weights toward the tables that were right.
+
+**Correct.** The mixer can be too sure or not sure enough. A last table remembers how often answers given with this much confidence turned out right, and pulls the result halfway toward that.
 
 ### 2.4 Write
 
 Each yes or no goes to a binary arithmetic coder, which spends about `log2(1/p)` bits on an answer the model gave probability `p`. A sure thing costs almost nothing and a surprise costs a lot.
 
-The decoder runs the same walk with the same model. At each position it knows the same neighbours the encoder knew, asks the same questions, and reads the answers back. Then it undoes the sort. All of the model is integer arithmetic, so a file packed on one machine unpacks on any other.
+The decoder runs the same walk with the same model. At each position it knows the same bytes the encoder knew, asks the same questions, and reads the answers back. Then it undoes the sort. All of the model is integer arithmetic, so a file packed on one machine unpacks on any other.
 
 ## 3. File format
 
 ```
-file    "PITH"  version (1 byte, currently 3)
+file    "PITH"  version (1 byte, currently 4)
         block*
         0x00    CRC-32 of the original data (4 bytes, little endian)
 
@@ -105,47 +103,48 @@ Canterbury corpus, sizes in bytes. gzip at level 6, bzip2 at level 9, xz at leve
 
 | File | Size | pith | gzip | bzip2 | xz |
 |---|---:|---:|---:|---:|---:|
-| alice29.txt | 152,089 | 42,476 | 54,428 | 43,202 | 48,500 |
-| asyoulik.txt | 125,179 | 39,361 | 48,922 | 39,569 | 44,544 |
-| cp.html | 24,603 | 7,491 | 7,981 | 7,624 | 7,652 |
-| fields.c | 11,150 | 2,998 | 3,143 | 3,039 | 3,036 |
-| grammar.lsp | 3,721 | 1,225 | 1,246 | 1,283 | 1,300 |
-| kennedy.xls | 1,029,744 | 63,078 | 204,016 | 130,280 | 49,124 |
-| lcet10.txt | 426,754 | 105,103 | 144,927 | 107,706 | 119,508 |
-| plrabn12.txt | 481,861 | 142,903 | 195,286 | 145,577 | 165,420 |
-| ptt5 | 513,216 | 46,786 | 56,482 | 49,759 | 42,000 |
-| sum | 38,240 | 12,061 | 13,006 | 12,909 | 9,460 |
-| xargs.1 | 4,227 | 1,715 | 1,756 | 1,762 | 1,820 |
-| **Total** | 2,810,784 | 465,197 | 731,193 | 542,710 | 492,364 |
-| **Ratio** | | 6.04 | 3.84 | 5.18 | 5.71 |
+| alice29.txt | 152,089 | 40,215 | 54,428 | 43,202 | 48,500 |
+| asyoulik.txt | 125,179 | 37,115 | 48,922 | 39,569 | 44,544 |
+| cp.html | 24,603 | 7,172 | 7,981 | 7,624 | 7,652 |
+| fields.c | 11,150 | 2,886 | 3,143 | 3,039 | 3,036 |
+| grammar.lsp | 3,721 | 1,165 | 1,246 | 1,283 | 1,300 |
+| kennedy.xls | 1,029,744 | 49,600 | 204,016 | 130,280 | 49,124 |
+| lcet10.txt | 426,754 | 98,981 | 144,927 | 107,706 | 119,508 |
+| plrabn12.txt | 481,861 | 134,675 | 195,286 | 145,577 | 165,420 |
+| ptt5 | 513,216 | 44,584 | 56,482 | 49,759 | 42,000 |
+| sum | 38,240 | 11,400 | 13,006 | 12,909 | 9,460 |
+| xargs.1 | 4,227 | 1,635 | 1,756 | 1,762 | 1,820 |
+| **Total** | 2,810,784 | 429,428 | 731,193 | 542,710 | 492,364 |
+| **Ratio** | | 6.55 | 3.84 | 5.18 | 5.71 |
 
 What the table says:
 
 Pith is smaller than gzip on all 11 files and smaller than bzip2 on all 11.
 
-Against xz it wins every `.txt` file by 12 to 14 percent and wins the total. It loses three binary files: `kennedy.xls`, `ptt5` and `sum`. xz finds long repeated records at fixed distances, and a sort does not line those up as well.
+Against xz it wins every `.txt` file by 17 to 19 percent and wins the total. It loses three binary files: `kennedy.xls` by 1 percent, `ptt5` by 6 and `sum` by 21. xz finds long repeated records at fixed distances, and a sort does not line those up as well.
 
-The model was tuned on these files, so here is a set it was not tuned on. On 14 files of the Calgary corpus, 3,141,622 bytes, pith gets about 804,000 bytes, bzip2 -9 gets 828,347 and xz -6 gets 845,952.
+The model was tuned on these files, so here is a set it was not tuned on. On 14 files of the Calgary corpus, 3,141,622 bytes, pith gets about 762,000 bytes, bzip2 -9 gets 828,347 and xz -6 gets 845,952.
 
 ### What the middle costs
 
-This is the part to be honest about. The figures in this part were measured with the version 2 model.
+Nothing, and it saves nothing either. The same model run strictly left to right gives 429,861 bytes for the corpus, against 429,712 middle-out, a difference of 0.03 percent. (Both leave out file headers and come from the last build before release.) Information theory says the order should not matter to a good model, and here it does not.
 
-The last pass is where the idea works. On `alice29.txt` the bytes written in the last pass, with a known neighbour on each side, cost about 2.0 bits each. The same model reading left to right spends about 2.2 bits on those same bytes. That is a 9 percent saving on half the file.
+So the size comes from the model. What the middle gives is a block that opens at its centre, two halves that each start from known ground, and no penalty for it.
 
-The early passes pay it back. A byte written when its nearest neighbours are 64 positions away is nearly a blind guess, and costs 3 to 5 bits. There are few such bytes, but they add up.
+### How it got here
 
-Run strictly left to right, the same model would need about 459,000 bytes for the corpus, roughly 4 percent less than middle-out. Information theory says the order should not matter with a perfect model. With a real one, guessing far from any neighbour is harder to learn than guessing next to one.
+| Version | Order | Bytes | Ratio |
+|---|---|---:|---:|
+| 1 | position lists, middle first | 608,721 | 4.62 |
+| 2 | halving gaps, up to 24 guesses | 476,733 | 5.90 |
+| 3 | halving gaps, up to 5 guesses, wrong ones ruled out | 465,197 | 6.04 |
+| 4 | outward from the middle, 1 guess, window counts, two speeds, correction | 429,428 | 6.55 |
 
-So the win over bzip2 and xz comes from the two-sided model, and the middle-out order costs a few percent of it back. Closing that gap is the open problem in section 6.
-
-### The first version
-
-Version 1 turned the sorted block into one list of positions per byte value and wrote each list middle element first with binary interpolative coding (Moffat and Stuiver, 2000). It had no probability model at all and reached 608,721 bytes, a ratio of 4.62. Version 2 kept the middle-out order and added the model, for 476,733 bytes at about 2.4 MB a second. Version 3 makes at most five guesses instead of up to 24, stops spending bits on values it has ruled out, and lays its tables out to suit the processor's cache. It is smaller on all 11 files and about 40 percent faster.
+Version 1 used binary interpolative coding (Moffat and Stuiver, 2000).
 
 ### Speed
 
-On a 2017 iMac (Core i5-7500, one thread) pith packs about 3.2 MB a second and unpacks about 3.7. Files over 4 MiB hold more than one block and use every core: on that machine's four cores a 24 MB file packs at about 6 MB a second and unpacks at about 8. gzip and bzip2 are several times quicker, and xz unpacks far faster. Pith does nearly the same work in both directions because the decoder has to run the whole model.
+On a 2017 iMac (Core i5-7500, one thread) pith packs about 2.7 MB a second and unpacks about 3. Files over 4 MiB hold more than one block and use every core: on that machine's four cores a 24 MB file packs at about 4.5 MB a second and unpacks at about 5. gzip and bzip2 are several times quicker, and xz unpacks far faster. Pith does nearly the same work in both directions because the decoder has to run the whole model.
 
 ## 5. Limits
 
@@ -161,9 +160,9 @@ It is not state of the art. Context mixing compressors such as PAQ and cmix pack
 
 ## 6. What comes next
 
-1. Make the early passes cheaper, so middle-out stops costing 4 percent against left to right.
-2. A second mixer layer and a final correction stage, the usual next steps for this kind of model.
-3. Models for fixed-width records, which is where xz wins.
+1. Models for fixed-width records and machine code, which is where xz still wins.
+2. A thread for each half of a block, now that the halves barely depend on each other.
+3. More speed on one core.
 4. Stream the input, so a file can be bigger than memory.
 
 ## References

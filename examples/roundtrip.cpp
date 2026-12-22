@@ -7,7 +7,7 @@
 
 int main() {
     std::string text;
-    for (int i = 0; i < 2000; i++) text += "the middle, then the quarters, then the eighths. ";
+    for (int i = 0; i < 2000; i++) text += "from the middle to the end, then back to the start. ";
 
     std::vector<uint8_t> packed =
         pith::compress(reinterpret_cast<const uint8_t*>(text.data()), text.size());
