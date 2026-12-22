@@ -146,7 +146,7 @@ A folder is a list of files, and the same question comes up. What belongs beside
 
 The old way is to run all the files together with `tar` and pack the result. For two hundred small Python files, that is just right: each one teaches the model something about the next. For eleven files with nothing in common, it is a mistake. The eleven files of the Canterbury corpus, the usual test set, come to 378,855 bytes packed one at a time, and 440,563 as one tar. The spreadsheet wants to be columns, the program wants to be left unsorted, and one block can only be one thing.
 
-So pith does both. Small text files go together. Other small files go with their own kind. Anything past 256 KB gets blocks to itself. The eleven files come to 379,782, and that includes their names, dates and permissions.
+So pith does both. Small text files go together. Other small files go with their own kind. Anything past 256 KB gets blocks to itself. The eleven files come to 379,831, and that includes their names, dates and permissions.
 
 ```sh
 pith c photos photos.pith

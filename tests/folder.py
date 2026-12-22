@@ -106,9 +106,11 @@ def main():
 
         pith("d", "photos.pith", "photos.tar")
         os.mkdir("viatar")
-        ok = subprocess.run(["tar", "xf", "photos.tar", "-C", "viatar"], capture_output=True).returncode == 0
+        r = subprocess.run([os.environ.get("TAR", "tar"), "xpf", "photos.tar", "-C", "viatar"], capture_output=True)
         got = tree("viatar/photos")
-        check(ok and {k: v[2] if isinstance(v, tuple) else v for k, v in got.items()} == {k: v[2] if isinstance(v, tuple) else v for k, v in want.items()}, "tar can open what is inside")
+        check(r.returncode == 0 and got == want, "tar can open what is inside, modes and times too")
+        if got != want:
+            print(r.stderr.decode(), {k for k in want if got.get(k) != want[k]})
         check(pith("d", "photos.pith", "-").stdout == open("photos.tar", "rb").read(), "and - gives the same tar")
         pith("c", "photos.tar", "photos.tar.pith")
         pith("d", "photos.tar.pith", "again.tar")
@@ -159,6 +161,7 @@ def main():
             "a link under a link": [("a", D, None), ("a/l", L, top + "/outside"), ("a/l/evil", L, "/tmp")],
             "a link under a link, the other way round": [("a", D, None), ("a/l/evil", L, "/tmp"), ("a/l", L, top + "/outside")],
             "a link under a file": [("a", D, None), ("a/x", F, b"1"), ("a/x/evil", L, "/tmp")],
+            "the same folder twice": [("a", D, None), ("a/b", D, None), ("a/b", D, None)],
             "the same name twice": [("a", D, None), ("a/x", F, b"1"), ("a/x", F, b"2")],
             "a hard link": [("a", D, None), ("a/h", H, "/etc/passwd")],
             "a device": [("a", D, None), ("a/d", tarfile.CHRTYPE, None)],

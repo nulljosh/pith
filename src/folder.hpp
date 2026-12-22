@@ -7,7 +7,8 @@
 // Files are put in an order that helps the codec: small text files first, then
 // small files of each kind, then the big ones, and a new block starts wherever
 // the kind changes. Similar files share what was learned, and different ones
-// do not spoil each other.
+// do not spoil each other. Folders come last, from the inside out, because GNU
+// tar locks a read-only folder as soon as it has moved on to something else.
 #pragma once
 #include <algorithm>
 #include <atomic>
@@ -110,7 +111,8 @@ class FolderInput {
         if (S_ISDIR(s.st_mode)) {
             it.type = '5';
             it.name += "/";
-            it.order = "0" + name;
+            it.group = "4";
+            it.order = "5" + name;
             items.push_back(it);
             for (const auto& e : std::filesystem::directory_iterator(at)) list(e.path(), name + "/" + e.path().filename().string());
         } else if (S_ISLNK(s.st_mode)) {
@@ -124,7 +126,7 @@ class FolderInput {
             for (char& c : kind) c = c >= 'A' && c <= 'Z' ? char(c + 32) : c;
             const std::string sorted = kind + std::string(1, '\0') + at.filename().string() + std::string(1, '\0') + name;
             if (it.size >= kBig) it.group = "3" + name, it.order = "4" + sorted;
-            else if (looks_like_text(at)) it.order = "2" + sorted;  // with the folders and links
+            else if (looks_like_text(at)) it.order = "2" + sorted;  // with the links
             else it.group = "2" + kind, it.order = "3" + sorted;
             items.push_back(it);
         } else {
@@ -151,7 +153,7 @@ public:
         has_output = out != "-" && stat(out.c_str(), &output) == 0;
         const std::filesystem::path root = std::filesystem::canonical(path);
         list(root, root.has_filename() ? root.filename().string() : "files");
-        std::sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.order < b.order; });
+        std::sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.type == '5' && b.type == '5' ? b.order < a.order : a.order < b.order; });
         lead = tar::with_records('g', tar::kMark);
         total = lead.size() + 2 * tar::kUnit;
         for (const Item& it : items) {
@@ -225,7 +227,7 @@ class FolderOutput {
     std::filesystem::path target, part;
     std::string unit, root, records, long_name, long_link;
     std::vector<Later> folders;
-    std::set<std::filesystem::path> made;  // the same, to look up
+    std::set<std::filesystem::path> made, listed;  // every folder so far, and the ones the stream has named
     std::vector<std::pair<std::filesystem::path, std::string>> links;
     uint64_t left = 0, big_size = 0;
     size_t skip = 0;
@@ -261,6 +263,15 @@ class FolderOutput {
             if (end == name.size()) return p;
             at = end + 1;
         }
+    }
+
+    // Make the folder that something goes in, and the ones above it. A name that
+    // is taken by anything but a folder made here is an error.
+    void make(const std::filesystem::path& p) {
+        if (made.count(p)) return;
+        make(p.parent_path());
+        need(mkdir(p.c_str(), 0700) == 0, p);
+        made.insert(p);
     }
 
     void read_records() {
@@ -306,15 +317,14 @@ class FolderOutput {
         if (!long_link.empty()) link = long_link;
         if (has_size) size = big_size;
         long_name.clear(), long_link.clear(), has_size = false;
-        const bool first = root.empty();
         const Later it{place(name), unsigned(octal(h, 100, 8) & 0777), octal(h, 136, 12)};
-        if (first != (it.path == part) || (first && type != '5')) damaged();
-        if (!first && !made.count(it.path.parent_path())) damaged();
+        if (it.path == part && type != '5') damaged();
+        if (it.path != part) make(it.path.parent_path());
         if (type == '5') {
             if (size != 0) damaged();
-            if (!first) need(mkdir(it.path.c_str(), 0700) == 0, it.path);
+            make(it.path);
+            if (!listed.insert(it.path).second) damaged();
             folders.push_back(it);
-            made.insert(it.path);
         } else if (type == '2') {
             if (size != 0 || link.empty()) damaged();
             links.emplace_back(it.path, link);
@@ -358,13 +368,14 @@ public:
         part += ".part" + std::to_string(std::random_device{}());
         done = mkdir(part.c_str(), 0700) != 0;  // if so, it is not ours to remove
         need(!done, target);
+        made.insert(part);
     }
     FolderOutput(const FolderOutput&) = delete;
     FolderOutput& operator=(const FolderOutput&) = delete;
     ~FolderOutput() {
         if (f) fclose(f);
         if (done) return;
-        for (const Later& d : folders) chmod(d.path.c_str(), 0700);
+        for (const std::filesystem::path& d : made) chmod(d.c_str(), 0700);
         std::error_code ec;
         std::filesystem::remove_all(part, ec);
     }
@@ -403,9 +414,10 @@ public:
     }
 
     void finish() {
-        if (!ended || !unit.empty() || root.empty()) damaged();
+        if (!ended || !unit.empty() || folders.size() != made.size()) damaged();
         for (const auto& [at, to] : links) need(symlink(to.c_str(), at.c_str()) == 0, at);
-        for (size_t i = folders.size(); i-- > 0;) stamp(folders[i]);
+        std::sort(folders.begin(), folders.end(), [](const Later& a, const Later& b) { return b.path < a.path; });  // from the inside out
+        for (const Later& d : folders) stamp(d);
         std::error_code ec;
         if (std::filesystem::exists(std::filesystem::symlink_status(target, ec))) throw std::runtime_error(target.string() + " is already there");
         need(rename(part.c_str(), target.c_str()) == 0, target);
