@@ -16,7 +16,7 @@ async function gzip(bytes) {
 onmessage = async (e) => {
   try {
     const bytes = new Uint8Array(await e.data.arrayBuffer());
-    wasm = wasm || fetch('pith.wasm?v=11').then((r) => { if (!r.ok) throw Error('fetch'); return r.arrayBuffer(); }).then((b) => WebAssembly.compile(b));
+    wasm = wasm || fetch('pith.wasm?v=11.0.1').then((r) => { if (!r.ok) throw Error('fetch'); return r.arrayBuffer(); }).then((b) => WebAssembly.compile(b));
     const x = (await WebAssembly.instantiate(await wasm, { wasi_snapshot_preview1: { fd_close: none, fd_seek: none, fd_write: none } })).exports;
     if (x._initialize) x._initialize();
     const start = performance.now();

@@ -303,6 +303,11 @@ int main() {
     const std::vector<uint8_t> prose_small = small(prose, prose.size(), 1);
     check(prose_small[4] == pith::kSmallVersion && (prose_small[kPayload] & 7) == pith::Shape::kDeep &&
               prose_small.size() < pith::compress(prose.data(), prose.size()).size(), "the small mode is smaller");
+    std::vector<uint8_t> mislabelled = prose_small;
+    mislabelled[4] = pith::kVersion;
+    bool turned_away = false;
+    try { pith::decompress(mislabelled.data(), mislabelled.size()); } catch (const std::runtime_error&) { turned_away = true; }
+    check(turned_away, "a small mode block in a version 11 file is refused");
     bool small_ok = true;
     for (int threads : {1, 2, 8}) {
         const std::vector<uint8_t> cut = small(prose, 9000, threads);

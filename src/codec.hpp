@@ -277,11 +277,13 @@ inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare,
     return out;
 }
 
+// Deep blocks belong in version 12 only, where the reader has counted their memory.
 inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n, Spare& spare,
-                                         Progress* progress = nullptr) {
+                                         Progress* progress = nullptr, bool deep = true) {
     Cursor in{p, p + len};
     Shape shape;
     if (!Shape::parse(in.varint(), shape)) throw std::runtime_error("corrupt block");
+    if (shape.kind == Shape::kDeep && !deep) throw std::runtime_error("corrupt block");
     const size_t raw = n;
     if (shape.kind == Shape::kDeep) {
         const size_t width = in.varint();
@@ -405,7 +407,8 @@ void unpack_stream(Read read, Write write, int threads = 0, Progress* progress =
     while (next.type != 0) {
         std::vector<BlockHead> heads;
         std::vector<std::vector<uint8_t>> body, out;
-        const size_t least = head[4] == kSmallVersion ? kDeepWeight : 0;
+        const bool small = head[4] == kSmallVersion;
+        const size_t least = small ? kDeepWeight : 0;
         size_t held = 0;
         // At least one block, and no more than 32 MiB of output at a time.
         while (next.type != 0 && heads.size() < thread_count(threads) && (heads.empty() || held + std::max(next.raw, least) <= kInHand)) {
@@ -420,7 +423,7 @@ void unpack_stream(Read read, Write write, int threads = 0, Progress* progress =
         Spare spare(thread_count(threads) - heads.size());
         run_jobs(heads.size(), heads.size(), spare, [&](size_t i) {
             if (heads[i].type == 1) {
-                out[i] = unpack_block(body[i].data(), body[i].size(), heads[i].raw, spare, progress);
+                out[i] = unpack_block(body[i].data(), body[i].size(), heads[i].raw, spare, progress, small);
             } else {
                 out[i].swap(body[i]);
                 if (progress) progress->add(4 * heads[i].raw);
