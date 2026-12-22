@@ -14,9 +14,6 @@ Every line ends with the Claude model that should do it. Filter with `grep -F '[
 ## Now
 
 - [ ] Speed on one core: 3 to 4 MB a second each way for text, 0.8 for programs. Target 5. A shortcut for long runs was tried and gained only 5 percent `[fable]`
-- [x] `/code-review` on `src/`: 7 found, 7 fixed `[opus]`
-- [x] Benchmarks: `examples/bench.sh`, a script that fetches the corpus, runs pith, gzip, bzip2 and xz, and writes the table the paper uses `[sonnet]`
-- [x] Landing: per-file chart, og.png, version in the footer `[sonnet]`
 
 ## Needs Joshua
 
@@ -25,29 +22,10 @@ Every line ends with the Claude model that should do it. Filter with `grep -F '[
 
 ## The road to 10
 
-- [x] 1. Middle-out lists: sort, one position list per byte, each written middle first. 4.62 on Canterbury
-- [x] 2. Two-sided model: every byte guessed from written neighbours on both sides. 5.90, ahead of xz
-- [x] 3. Rule out wrong guesses: smaller on every file and 40 percent faster. 6.04, ahead of bzip2 on all 11 files
-- [x] 3.1. First tagged release: Mac app, Linux x86-64 and arm64 `[fable]`
-- [x] 4.0. Outward walk and a stronger model. 6.55 on Canterbury, 8 percent smaller than 3.1 `[fable]`
-- [x] 5.0. Both walks at once: two cores on one block, for 0.13 percent in size `[fable]`
-- [x] 6.0. Fixed-width records lined up before the sort: spreadsheets, scans, sound, number tables. 7.37 on Canterbury, ahead of xz on 10 of 11 `[fable]`
-- [x] 7.0. Compiled programs, x86 and ARM: 3 to 8 percent smaller `[fable]`
-- [x] 8.0. Fewer tables and a quicker window: 4.1 MB a second on one core, from 2.7, and a little smaller. 7.39 `[fable]`
-- [x] 9.0. Sorted lists written as changes: words 44 percent smaller, 29 percent under xz `[fable]`
-- [x] 9.5. Programs predicted without a sort: 13 to 16 percent under xz, from level with it. 7.41 `[fable]`
-- [x] 4. Terminal UI: pick files, watch the passes fill in, see the ratio live `[opus]`
-- [x] 5. Threads: one block per core, same bytes out whatever the core count `[opus]`
-- [x] 6. Streaming: pipes and files bigger than memory. Done in 9.6 `[opus]`
-- [x] 7. Outward from the middle in place of halving gaps: middle-out now costs nothing against left to right `[fable]`
-- [x] 8. Mac app: drop a file, watch it shrink. Universal, from GitHub releases `[opus]`
-- [x] 9. Two-speed estimates, window counts and a final correction stage. 429,428 on Canterbury, 6.55 `[fable]`
-- [x] 10. Format frozen. Files made by 10 open in every later version, tested forever `[opus]`
 
 ## The road to 100
 
 - [ ] 12. Silesia and the large Canterbury files in the paper, every number scripted `[sonnet]`
-- [x] 15. Large programs and sorted lists, the files xz used to win. Done in 9.0 and 9.5 `[fable]`
 - [ ] 20. Linux app and packages: Homebrew tap, deb, a static binary `[opus]`
 - [ ] 25. Joshua Tree app: pith as a system archiver on the i386 and Pi builds `[opus]`
 - [ ] 30. Archives: many files and folders in one `.pith`, with names, dates and modes `[opus]`
