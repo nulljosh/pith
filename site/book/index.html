@@ -1072,7 +1072,7 @@ man pith</code></pre>
 <pre class="shell"><code>make          # builds ./pith
 make test     # self-checks, prints PASS or FAIL for each
 sudo make install   # into /usr/local, or PREFIX=somewhere else</code></pre>
-<p>It needs a C++17 compiler. zlib is linked only so <code>pith bench</code> has gzip to compare against.</p>
+<p>It needs a C++17 compiler and zlib (<code>zlib1g-dev</code> on Debian and Ubuntu). zlib is there only so <code>pith bench</code> has gzip to compare against.</p>
 <h2 id="appendix-a-on-screen">On screen</h2>
 <p>Run <code>./pith</code> on its own, or <code>./pith tui &lt;folder&gt;</code>. Move with the arrow keys and press Enter to pack a file, unpack a <code>.pith</code> file or open a folder. Esc stops a job and <code>q</code> quits. The original is always kept, and nothing already there is written over.</p>
 <h2 id="appendix-a-command-line">Command line</h2>
