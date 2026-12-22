@@ -1,6 +1,6 @@
 # Pith: middle-out compression that actually runs
 
-*December 2026, format version 5*
+*December 2026, format version 6*
 
 ## Summary
 
@@ -8,7 +8,7 @@ Most compressors read a file from the front. Pith starts in the middle of each b
 
 Pith is lossless. It sorts a block so similar bytes sit together, walks it middle-out, and predicts each byte from the ones it has just written. A small model that learns as it goes turns those predictions into very few bits.
 
-On the Canterbury corpus it packs 2,810,784 bytes into 429,997, a ratio of 6.54. On the same files gzip gets 3.84, bzip2 gets 5.18 and xz gets 5.71.
+On the Canterbury corpus it packs 2,810,784 bytes into 381,536, a ratio of 7.37. On the same files gzip gets 3.84, bzip2 gets 5.18 and xz gets 5.71.
 
 ## 1. Why the middle
 
@@ -24,17 +24,29 @@ Going outward gives two walks, and each can have its own model and its own outpu
 
 ## 2. The algorithm
 
-Pith works on blocks of up to 4 MiB by default. Each block goes through four steps.
+Pith works on blocks of up to 4 MiB by default. Each block goes through five steps.
 
-### 2.1 Sort
+### 2.1 Line up the records
 
-The first step is the Burrows-Wheeler transform, the one bzip2 uses. It rearranges the bytes so that bytes followed by similar text end up next to each other. English comes out as stretches like `eeeeaeeeeoeee`. Nothing is lost: the output plus one number is enough to undo it.
+Many files are rows of a fixed width: a spreadsheet, a scan, a sound, an array of numbers. A sort groups bytes by what comes after them, so it cannot see that two bytes share a place in their rows. Pith looks for a width first.
+
+It takes 64 KiB from the middle of the block and, for every width up to 1,024, counts the bytes that are close in value to the byte one width on. In prose no width stands out, and the block is left alone. That check takes about 5 milliseconds. If one does stand out, pith packs a small sample from each half of the block in a few ways and keeps the smallest:
+
+- *columns*: the first byte of every record, then the second of every record, and so on
+- *steps*: each byte less the one a record earlier
+- as it was, unless one of the others saves at least 2 percent
+
+Both can be undone exactly. The choice is one number at the head of the block.
+
+### 2.2 Sort
+
+Next is the Burrows-Wheeler transform, the one bzip2 uses. It rearranges the bytes so that bytes followed by similar text end up next to each other. English comes out as stretches like `eeeeaeeeeoeee`. Nothing is lost: the output plus one number is enough to undo it.
 
 After sorting, a byte looks like its neighbours. That is what makes guessing from the last few bytes pay.
 
 Pith builds the transform with SA-IS, a suffix sort that runs in linear time.
 
-### 2.2 Walk the block middle-out
+### 2.3 Walk the block middle-out
 
 Let `m` be the middle byte. One walk goes from `m` to the end, the other from `m-1` back to the start.
 
@@ -47,7 +59,7 @@ Numbers are the order of writing. The second walk moves left, so the bytes behin
 
 At every step the 64 bytes behind the current one are known. The model uses nothing else.
 
-### 2.3 Predict from the bytes just written
+### 2.4 Predict from the bytes just written
 
 Each byte is written in one or two steps.
 
@@ -73,7 +85,7 @@ Each byte is written in one or two steps.
 
 **Correct.** The mixer can be too sure or not sure enough. A last table remembers how often answers given with this much confidence turned out right, and pulls the result halfway toward that.
 
-### 2.4 Write
+### 2.5 Write
 
 Each yes or no goes to a binary arithmetic coder, which spends about `log2(1/p)` bits on an answer the model gave probability `p`. A sure thing costs almost nothing and a surprise costs a lot.
 
@@ -82,14 +94,15 @@ The decoder runs the same walk with the same model. At each position it knows th
 ## 3. File format
 
 ```
-file    "PITH"  version (1 byte, currently 5)
+file    "PITH"  version (1 byte, currently 6)
         block*
         0x00    CRC-32 of the original data (4 bytes, little endian)
 
 block   0x01    raw length (4 bytes)  payload length (4 bytes)  payload
         0x02    raw length (4 bytes)  raw bytes
 
-payload sort index (varint)
+payload record shape (varint): 0 for none, or the width times 2, plus 1 for steps
+        sort index (varint)
         size of the first walk (varint)
         first walk, arithmetic coded: middle to end
         second walk, arithmetic coded: middle back to start
@@ -105,31 +118,33 @@ Canterbury corpus, sizes in bytes. gzip at level 6, bzip2 at level 9, xz at leve
 
 | File | Size | pith | gzip | bzip2 | xz |
 |---|---:|---:|---:|---:|---:|
-| alice29.txt | 152,089 | 40,319 | 54,428 | 43,202 | 48,500 |
-| asyoulik.txt | 125,179 | 37,218 | 48,922 | 39,569 | 44,544 |
-| cp.html | 24,603 | 7,225 | 7,981 | 7,624 | 7,652 |
-| fields.c | 11,150 | 2,913 | 3,143 | 3,039 | 3,036 |
-| grammar.lsp | 3,721 | 1,177 | 1,246 | 1,283 | 1,300 |
-| kennedy.xls | 1,029,744 | 49,418 | 204,016 | 130,280 | 49,124 |
-| lcet10.txt | 426,754 | 99,122 | 144,927 | 107,706 | 119,508 |
-| plrabn12.txt | 481,861 | 134,847 | 195,286 | 145,577 | 165,420 |
-| ptt5 | 513,216 | 44,625 | 56,482 | 49,759 | 42,000 |
-| sum | 38,240 | 11,465 | 13,006 | 12,909 | 9,460 |
-| xargs.1 | 4,227 | 1,668 | 1,756 | 1,762 | 1,820 |
-| **Total** | 2,810,784 | 429,997 | 731,193 | 542,710 | 492,364 |
-| **Ratio** | | 6.54 | 3.84 | 5.18 | 5.71 |
+| alice29.txt | 152,089 | 40,320 | 54,428 | 43,202 | 48,500 |
+| asyoulik.txt | 125,179 | 37,219 | 48,922 | 39,569 | 44,544 |
+| cp.html | 24,603 | 7,226 | 7,981 | 7,624 | 7,652 |
+| fields.c | 11,150 | 2,914 | 3,143 | 3,039 | 3,036 |
+| grammar.lsp | 3,721 | 1,178 | 1,246 | 1,283 | 1,300 |
+| kennedy.xls | 1,029,744 | 16,820 | 204,016 | 130,280 | 49,124 |
+| lcet10.txt | 426,754 | 99,123 | 144,927 | 107,706 | 119,508 |
+| plrabn12.txt | 481,861 | 134,848 | 195,286 | 145,577 | 165,420 |
+| ptt5 | 513,216 | 28,753 | 56,482 | 49,759 | 42,000 |
+| sum | 38,240 | 11,466 | 13,006 | 12,909 | 9,460 |
+| xargs.1 | 4,227 | 1,669 | 1,756 | 1,762 | 1,820 |
+| **Total** | 2,810,784 | 381,536 | 731,193 | 542,710 | 492,364 |
+| **Ratio** | | 7.37 | 3.84 | 5.18 | 5.71 |
 
 What the table says:
 
 Pith is smaller than gzip on all 11 files and smaller than bzip2 on all 11.
 
-Against xz it wins every `.txt` file by 16 to 18 percent and wins the total. It loses three binary files: `kennedy.xls` by less than 1 percent, `ptt5` by 6 and `sum` by 21. xz finds long repeated records at fixed distances, and a sort does not line those up as well.
+Against xz it wins every `.txt` file by 16 to 18 percent and wins the total by 23 percent. The record step decides two files: `kennedy.xls`, a spreadsheet with 13-byte records, goes from 49,418 bytes to 16,820, and `ptt5`, a scan 216 bytes wide, from 44,625 to 28,753. It loses one file, `sum`, a compiled program, by 21 percent.
 
-The model was tuned on these files, so here is a set it was not tuned on. On 14 files of the Calgary corpus, 3,141,622 bytes, pith gets 763,418 bytes, bzip2 -9 gets 828,347 and xz -6 gets 845,952.
+The model was tuned on these files, so here is a set it was not tuned on. On 14 files of the Calgary corpus, 3,141,622 bytes, pith gets 743,957 bytes, bzip2 -9 gets 828,347 and xz -6 gets 845,952. (One of them, `pic`, is the same scan as `ptt5`.)
+
+Compiled programs are where xz is still ahead. On macOS, `bash` packs to 515,388 bytes with pith and 483,368 with xz. A sorted list of words is another: xz is 20 percent smaller on the first 1.5 MB of `/usr/share/dict/words`.
 
 ### What the middle costs
 
-The same model, three ways, on the whole corpus (coded bytes only, no headers):
+The same model, three ways, on the whole corpus (coded bytes only, no headers, before the record step was added):
 
 | Order | Bytes | Cores per block |
 |---|---:|---:|
@@ -148,6 +163,7 @@ One long walk is 0.08 percent smaller, because its model never starts over. But 
 | 3 | halving gaps, up to 5 guesses, wrong ones ruled out | 465,197 | 6.04 |
 | 4 | outward from the middle, 1 guess, window counts, two speeds, correction | 429,428 | 6.55 |
 | 5 | the same, with the two walks independent | 429,997 | 6.54 |
+| 6 | the same, with records lined up before the sort | 381,536 | 7.37 |
 
 Version 1 used binary interpolative coding (Moffat and Stuiver, 2000).
 
@@ -161,7 +177,7 @@ Pith is a study of one idea, not a replacement for zstd or xz.
 
 It holds a whole file in memory and uses about 100 MB more for each core at work.
 
-Threads work on whole blocks, so a file under 4 MiB still uses one core.
+A file under 4 MiB uses two cores at most, and the sort uses only one of them.
 
 It is slow, and as slow to unpack as to pack.
 
@@ -169,7 +185,7 @@ It is not state of the art. Context mixing compressors such as PAQ and cmix pack
 
 ## 6. What comes next
 
-1. Models for fixed-width records and machine code, which is where xz still wins.
+1. A step for machine code, which is where xz still wins.
 2. More speed on one core.
 3. Stream the input, so a file can be bigger than memory.
 

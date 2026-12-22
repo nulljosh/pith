@@ -3,7 +3,7 @@
 // File:  "PITH" version, then blocks, then an end mark and a CRC-32 of the input.
 // Block: type (1 packed, 2 stored), raw length, and for packed blocks the
 //        payload length and payload.
-// Payload: BWT primary index, the size of the first walk, then the two walks
+// Payload: the shape of its records (0 for none), BWT primary index, the size of the first walk, then the two walks
 //        over the sorted block, arithmetic coded: middle to end, and middle
 //        back to start. Neither needs the other, so both can run at once.
 #pragma once
@@ -20,10 +20,11 @@
 #include "bwt.hpp"
 #include "coder.hpp"
 #include "model.hpp"
+#include "records.hpp"
 
 namespace pith {
 
-const uint8_t kVersion = 5;
+const uint8_t kVersion = 6;
 const size_t kMaxBlock = size_t(64) << 20;
 const size_t kDefaultBlock = size_t(4) << 20;
 
@@ -152,10 +153,12 @@ void run_pair(Spare& spare, Job job) {
     if (both) spare.give();
 }
 
-inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare,
-                                       Progress* progress = nullptr) {
+inline std::vector<uint8_t> pack_shaped(const uint8_t* s, size_t n, Shape shape, Spare& spare,
+                                        Progress* progress) {
     uint32_t primary;
-    std::vector<uint8_t> sorted = bwt_forward(s, n, primary);
+    std::vector<uint8_t> sorted;
+    if (shape.kind == Shape::kPlain) sorted = bwt_forward(s, n, primary);
+    else sorted = bwt_forward(arrange(s, n, shape).data(), n, primary);
     if (progress) progress->add(n);
     const size_t mid = n / 2;
     std::vector<uint8_t> walk[2];
@@ -167,15 +170,26 @@ inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare,
         enc.finish();
     });
     std::vector<uint8_t> out;
+    put_varint(out, shape.code());
     put_varint(out, primary);
     put_varint(out, uint32_t(walk[0].size()));
     for (const std::vector<uint8_t>& w : walk) out.insert(out.end(), w.begin(), w.end());
     return out;
 }
 
+inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare,
+                                       Progress* progress = nullptr) {
+    Shape shape = find_shape(s, n, [&](const std::vector<uint8_t>& sample) {
+        return pack_shaped(sample.data(), sample.size(), Shape(), spare, nullptr).size();
+    });
+    return pack_shaped(s, n, shape, spare, progress);
+}
+
 inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n, Spare& spare,
                                          Progress* progress = nullptr) {
     Cursor in{p, p + len};
+    Shape shape;
+    if (!Shape::parse(in.varint(), shape)) throw std::runtime_error("corrupt block");
     uint32_t primary = in.varint();
     size_t first = in.varint();
     if (first > size_t(in.end - in.p)) throw std::runtime_error("corrupt block");
@@ -189,7 +203,7 @@ inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n,
         else model.walk(dec, sorted.data() + mid - 1, -1, mid, progress);
         if (!dec.done()) throw std::runtime_error("corrupt block");
     });
-    std::vector<uint8_t> out = bwt_inverse(sorted, primary);
+    std::vector<uint8_t> out = restore(bwt_inverse(sorted, primary), shape);
     if (progress) progress->add(n);
     return out;
 }

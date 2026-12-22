@@ -1,0 +1,135 @@
+// Fixed-width records: spreadsheets, scans, samples, arrays of numbers.
+//
+// A sort brings together bytes with the same bytes after them, and says nothing
+// about bytes that share a place in their records. Two reversible
+// rearrangements, done before the sort, make that visible:
+//
+//   columns  the first byte of every record, then the second of every record...
+//   steps    each byte less the one a record earlier
+#pragma once
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+namespace pith {
+
+const size_t kMaxWidth = 1024;
+
+struct Shape {
+    enum Kind { kPlain, kColumns, kSteps };
+    Kind kind = kPlain;
+    size_t width = 0;
+    // In the file: 0 for plain, or the width doubled, plus 1 for steps.
+    uint32_t code() const { return kind == kPlain ? 0 : uint32_t(width * 2 + (kind == kSteps)); }
+    // False if the code cannot be real.
+    static bool parse(uint32_t code, Shape& s) {
+        s.kind = code == 0 ? kPlain : code & 1 ? kSteps : kColumns;
+        s.width = code >> 1;
+        return code == 0 || (s.width > 0 && s.width <= kMaxWidth);
+    }
+};
+
+inline std::vector<uint8_t> arrange(const uint8_t* s, size_t n, Shape shape) {
+    std::vector<uint8_t> out(s, s + n);
+    const size_t w = shape.width;
+    if (shape.kind == Shape::kSteps) {
+        for (size_t i = w; i < n; i++) out[i] = uint8_t(s[i] - s[i - w]);
+    } else if (shape.kind == Shape::kColumns) {
+        const size_t rows = n / w;  // a last part record stays where it is
+        for (size_t c = 0, k = 0; c < w; c++)
+            for (size_t r = 0; r < rows; r++) out[k++] = s[r * w + c];
+    }
+    return out;
+}
+
+inline std::vector<uint8_t> restore(std::vector<uint8_t> s, Shape shape) {
+    const size_t n = s.size(), w = shape.width;
+    if (shape.kind == Shape::kSteps) {
+        for (size_t i = w; i < n; i++) s[i] = uint8_t(s[i] + s[i - w]);
+    } else if (shape.kind == Shape::kColumns) {
+        std::vector<uint8_t> out(s);
+        const size_t rows = n / w;
+        for (size_t c = 0, k = 0; c < w; c++)
+            for (size_t r = 0; r < rows; r++) out[r * w + c] = s[k++];
+        return out;
+    }
+    return s;
+}
+
+// How many of n bytes are not within 4 of the byte w places on.
+inline size_t strangers(const uint8_t* s, size_t n, size_t w) {
+    size_t total = 0;
+    for (size_t i = 0; i < n;) {
+        uint8_t few = 0;  // counts in a byte, 255 at a time, so it is quick
+        const size_t end = std::min(n, i + 255);
+        for (; i < end; i++) few = uint8_t(few + (uint8_t(s[i] - s[i + w] + 4) > 8));
+        total += few;
+    }
+    return total;
+}
+
+// Widths at which the data resembles itself far more than it does at others:
+// the best one, and the shortest that divides it and gets halfway there. Seven
+// records in a row can look better than one. Both are 0 if none stands out.
+// Prose has none.
+struct Widths {
+    size_t best = 0, shortest = 0;
+};
+
+inline Widths find_widths(const uint8_t* s, size_t n) {
+    Widths found;
+    const size_t widest = std::min(kMaxWidth, n / 8);
+    if (widest < 16) return found;
+    const size_t look = std::min<size_t>(n - widest, 65536);
+    s += (n - widest - look) / 2;
+    std::vector<size_t> miss(widest);  // miss[w - 1] is for width w
+    for (size_t w = 1; w <= widest; w++) miss[w - 1] = strangers(s, look, w);
+    std::vector<size_t> sorted(miss);
+    std::nth_element(sorted.begin(), sorted.begin() + ptrdiff_t(widest / 2), sorted.end());
+    const size_t usual = sorted[widest / 2];
+    auto least = std::min_element(miss.begin(), miss.end());
+    if (*least * 10 >= usual * 8) return found;
+    found.best = size_t(least - miss.begin()) + 1;
+    const size_t halfway = *least + (usual - *least) / 2;
+    do found.shortest++;
+    while (found.best % found.shortest != 0 || miss[found.shortest - 1] > halfway);
+    return found;
+}
+
+// The best shape for a block. `cost` gives the packed size of some bytes. It is
+// only asked about samples, one from each half, since a file can hold more than
+// one kind of thing. A shape has to save 2 percent of the sample to be used.
+template <class Cost>
+Shape find_shape(const uint8_t* s, size_t n, Cost cost) {
+    Shape best;
+    const Widths widths = find_widths(s, n);
+    if (widths.best == 0) return best;
+    const size_t half = n / 2, sample = std::min<size_t>(half, 32768);
+    const uint8_t* at[2] = {s + (half - sample) / 2, s + half + (half - sample) / 2};
+    auto try_shape = [&](Shape::Kind kind, size_t w) {
+        Shape shape;
+        shape.kind = kind;
+        shape.width = w;
+        return cost(arrange(at[0], sample, shape)) + cost(arrange(at[1], sample, shape));
+    };
+    size_t least = try_shape(Shape::kPlain, 0);
+    least -= least / 50;
+    auto consider = [&](Shape::Kind kind, size_t w) {
+        size_t size = try_shape(kind, w);
+        if (size >= least) return;
+        least = size;
+        best.kind = kind;
+        best.width = w;
+    };
+    for (size_t w : {widths.shortest, widths.best}) {
+        consider(Shape::kColumns, w);
+        consider(Shape::kSteps, w);
+        if (widths.best == widths.shortest) break;
+    }
+    // Numbers often look alike every 4 bytes and pack best as pairs.
+    if (widths.shortest % 2 == 0) consider(Shape::kColumns, widths.shortest / 2);
+    return best;
+}
+
+}  // namespace pith

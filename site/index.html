@@ -60,7 +60,7 @@
   <h2>Smaller than gzip, bzip2 and xz.</h2>
   <p class="sub">The Canterbury corpus, 11 files, 2,810,784 bytes. Shorter is better.</p>
   <div class="bars">
-    <div class="us" style="--w:58.8"><b>pith</b><i></i><span>429,997</span></div>
+    <div class="us" style="--w:52.2"><b>pith</b><i></i><span>381,536</span></div>
     <div style="--w:67.3"><b>xz</b><i></i><span>492,364</span></div>
     <div style="--w:74.2"><b>bzip2</b><i></i><span>542,710</span></div>
     <div style="--w:100"><b>gzip</b><i></i><span>731,193</span></div>
@@ -72,7 +72,7 @@
   <h2>Every number is a real file.</h2>
   <p>Each one was packed, unpacked and compared with the original before it went in the table.</p>
   <dl class="facts">
-    <div><dt>times smaller, whole corpus</dt><dd>6.5<small>x</small></dd></div>
+    <div><dt>times smaller, whole corpus</dt><dd>7.4<small>x</small></dd></div>
     <div><dt>files smaller than gzip and bzip2</dt><dd>11<small>of 11</small></dd></div>
     <div><dt>things it depends on</dt><dd>0</dd></div>
   </dl>
@@ -80,7 +80,7 @@
 
 <section class="sec" id="how">
   <h2>How it works.</h2>
-  <p class="sub">Sort, walk out from the middle, guess, write.</p>
+  <p class="sub">Line up, sort, walk out from the middle, guess, write.</p>
   <div class="grid">
     <div class="tile full"><h3>Both ways at once.</h3><p>One walk goes from the middle byte to the end. The other goes from the middle back to the start. Neither needs the other, so two cores can share one block.</p>
 <pre class="passes">walk 1                               <b>0</b>   <b>1</b>   <b>2</b>   <b>3</b>   <b>4</b>   <b>5</b>   <b>6</b>   <b>7</b>
@@ -89,6 +89,7 @@ walk 2   <b>6</b>   <b>5</b>   <b>4</b>   <b>3</b>   <b>2</b>   <b>1</b>   <b>0<
     <div class="tile big"><h3>Same again?</h3><p>After the sort, equal bytes sit side by side. So the first question is always: is this byte the same as the last one? In a long run the answer costs about a hundredth of a bit.</p></div>
     <div class="tile big"><h3>It learns as it goes.</h3><p>Fourteen small tables each give an estimate. A mixer blends them and trusts the ones that were right on this file. There is nothing to train and nothing to ship.</p></div>
     <div class="tile"><h3>Spell it out.</h3><p>If not, the byte is written a bit at a time, helped by the last 64 bytes and by knowing one value it cannot be.</p></div>
+    <div class="tile full"><h3>Rows lined up.</h3><p>Spreadsheets, scans and sounds are rows of a fixed width. Pith finds the width by itself and lines up the columns before it sorts. One spreadsheet went from 49,418 bytes to 16,820. Prose is left alone.</p></div>
     <div class="tile full"><h3>Honest about the middle.</h3><p>One long walk, left to right, comes out 0.08 percent smaller. It also ties up one core while the others wait. The savings come from the model, and the middle buys time. The paper has the numbers for each order.</p></div>
   </div>
   <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md">The whole algorithm, in the paper</a></p>
@@ -99,7 +100,7 @@ walk 2   <b>6</b>   <b>5</b>   <b>4</b>   <b>3</b>   <b>2</b>   <b>1</b>   <b>0<
   <p class="sub">The Mac app fills the slice from the middle while it works, and always keeps the original.</p>
   <p class="cta gets"><a class="btn solid" href="https://github.com/nulljosh/pith/releases/latest/download/Pith-mac.zip">Download for Mac</a><a class="btn quiet" href="https://github.com/nulljosh/pith/releases/latest">Get it for Linux</a></p>
   <p class="fine2">Free. macOS 13 or later, Apple silicon and Intel.</p>
-  <figure class="window"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><picture><source srcset="app-dark.png" media="(prefers-color-scheme: dark)"><img src="app-light.png" width="440" height="560" loading="lazy" alt="The Pith app packing a file. Above it, a book went from 152,089 to 40,319 bytes and a spreadsheet from 1,029,744 to 49,418."></picture></figure>
+  <figure class="window"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><picture><source srcset="app-dark.png" media="(prefers-color-scheme: dark)"><img src="app-light.png" width="440" height="560" loading="lazy" alt="The Pith app packing a file. Above it, a book went from 152,089 to 40,320 bytes and a spreadsheet from 1,029,744 to 16,820."></picture></figure>
 </section>
 
 <section class="sec" id="build">
@@ -118,7 +119,7 @@ cd pith &amp;&amp; make &amp;&amp; ./pith</pre></div>
   <div class="list">
     <details class="spec" open><summary>Results</summary><dl>
       <div><dt>English text</dt><dd>16 to 18 percent smaller than xz, and smaller than bzip2 on every file.</dd></div>
-      <div><dt>Spreadsheet</dt><dd><code>kennedy.xls</code>: 49,418 bytes. bzip2 needs 130,280, xz needs 49,124.</dd></div>
+      <div><dt>Spreadsheet</dt><dd><code>kennedy.xls</code>: 16,820 bytes. bzip2 needs 130,280, xz needs 49,124.</dd></div>
       <div><dt>Speed</dt><dd>Packs about 2.7 MB a second on one core. Small files use two cores, and files over 4 MiB use them all. gzip is far quicker.</dd></div>
     </dl></details>
     <details class="spec"><summary>How it is built</summary><dl>
@@ -187,7 +188,7 @@ document.getElementById('copy').onclick = function () {
     var t = start + 200 + (N - mid) * gap + 500;
     later(function () {
       for (var i = 0; i < N; i++) show(i, 'done');
-      term.textContent += '\n' + N + ' bytes, each guessed from the ones just written\n\n$ pith c alice29.txt\n152,089 bytes in, 40,319 out\n$ ';
+      term.textContent += '\n' + N + ' bytes, each guessed from the ones just written\n\n$ pith c alice29.txt\n152,089 bytes in, 40,320 out\n$ ';
       term.className = 'cursor';
     }, t);
     if (!still) later(run, t + 6000);

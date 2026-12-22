@@ -5,6 +5,7 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 ## Layout
 - `src/sais.hpp`: suffix array (SA-IS).
 - `src/bwt.hpp`: Burrows-Wheeler transform and its inverse.
+- `src/records.hpp`: finds fixed-width records and lines them up before the sort.
 - `src/model.hpp`: the middle-out walk and the model (same as the last byte? if not, spell it out), blended by a mixer. Integer only.
 - `src/coder.hpp`: binary arithmetic coder.
 - `src/codec.hpp`: block codec, container format, CRC-32.
@@ -18,7 +19,7 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `docs/whitepaper.md`: the design and the measured results.
 
 ## Rules
-- The format is version 5. Any change to the bit stream bumps `kVersion`.
+- The format is version 6. Any change to the bit stream bumps `kVersion`.
 - Numbers in the README and whitepaper are measured on the Canterbury corpus (11 files, 2,810,784 bytes). Re-run `./pith bench` on it and update both when the codec changes.
 - The decoder must refuse damaged input, never crash. Keep the damage test passing.
 - No TV show references anywhere: not in the repo, the site or the GitHub description.

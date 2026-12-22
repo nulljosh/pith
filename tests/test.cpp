@@ -77,6 +77,30 @@ int main() {
         check(ok, "round trip: " + c.first);
     }
 
+    bool shapes_ok = true;
+    for (size_t n : {0, 1, 5, 12, 13, 14, 1000, 20000})
+        for (size_t w : {1, 2, 3, 13, 216, 1024})
+            for (bool steps : {false, true}) {
+                pith::Shape s, back;
+                s.kind = steps ? pith::Shape::kSteps : pith::Shape::kColumns;
+                s.width = w;
+                std::vector<uint8_t> in(noise.begin(), noise.begin() + ptrdiff_t(n));
+                shapes_ok = shapes_ok && pith::Shape::parse(s.code(), back) && back.kind == s.kind && back.width == w;
+                shapes_ok = shapes_ok && pith::restore(pith::arrange(in.data(), n, s), s) == in;
+            }
+    check(shapes_ok, "records of every width go back as they were");
+
+    // A counter, a flag and some padding, like a row of a spreadsheet file.
+    std::vector<uint8_t> rows;
+    for (int i = 0; i < 6000; i++)
+        for (int b : {i & 255, i >> 8, 0, 9, int(rng() % 3), 66, 0, 126, 3, 3, 1}) rows.push_back(uint8_t(b));
+    check(pith::find_widths(rows.data(), rows.size()).shortest == 11, "finds the width of a record");
+    check(pith::find_widths(noise.data(), noise.size()).best == 0, "finds none in noise");
+    pith::Spare none(0);
+    size_t flat_size = pith::pack_shaped(rows.data(), rows.size(), pith::Shape(), none, nullptr).size();
+    std::vector<uint8_t> rows_packed = pith::compress(rows.data(), rows.size());
+    check(rows_packed.size() * 2 < flat_size && round_trip(rows, 10007), "records pack to less than half");
+
     std::vector<uint8_t> one = pith::compress(text.data(), text.size(), 9000, 1);
     bool same = one.size() > 0;
     for (int threads : {2, 3, 8}) {
@@ -121,6 +145,10 @@ int main() {
     uint32_t len = uint32_t(packed.size() - 5 - 9 - 5 + 1);
     for (int i = 0; i < 4; i++) padded[10 + i] = uint8_t(len >> (8 * i));
     check(refused(padded), "padding inside a block is refused");
+
+    std::vector<uint8_t> wide = packed;
+    wide[13] = 0x7F;  // odd records, 63 wide, in a block that has none
+    check(packed[13] == 0 && refused(wide), "the wrong record width is refused");
 
     // A damaged file must be refused or caught by the checksum, never crash.
     int silent = 0;

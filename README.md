@@ -2,13 +2,13 @@
 
 # pith
 
-[![tests](https://img.shields.io/github/actions/workflow/status/nulljosh/pith/test.yml?label=tests)](https://github.com/nulljosh/pith/actions) ![license](https://img.shields.io/badge/license-Apache%202.0-blue) ![ratio](https://img.shields.io/badge/Canterbury%20corpus-6.54x-orange)
+[![tests](https://img.shields.io/github/actions/workflow/status/nulljosh/pith/test.yml?label=tests)](https://github.com/nulljosh/pith/actions) ![license](https://img.shields.io/badge/license-Apache%202.0-blue) ![ratio](https://img.shields.io/badge/Canterbury%20corpus-7.37x-orange)
 
 Middle-out compression. Pith starts at the middle of a file and works outward both ways at once, guessing each byte from the ones it has just written.
 
 | Canterbury corpus | Bytes | Ratio |
 |---|---:|---:|
-| **pith** | 429,997 | 6.54 |
+| **pith** | 381,536 | 7.37 |
 | xz -6 | 492,364 | 5.71 |
 | bzip2 -9 | 542,710 | 5.18 |
 | gzip -6 | 731,193 | 3.84 |
