@@ -34,7 +34,7 @@ make test     # self-checks, prints PASS or FAIL for each
 sudo make install   # into /usr/local, or PREFIX=somewhere else
 ```
 
-It needs a C++17 compiler. zlib is linked only so `pith bench` has gzip to compare against.
+It needs a C++17 compiler and zlib (`zlib1g-dev` on Debian and Ubuntu). zlib is there only so `pith bench` has gzip to compare against.
 
 ## On screen
 

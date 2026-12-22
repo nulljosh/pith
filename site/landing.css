@@ -249,3 +249,7 @@ footer { padding: 72px 0 0; overflow: hidden; color: var(--sub); font-size: 13px
 @keyframes walk { to { background-position: 0 0; } }
 @media (max-width: 640px) { .drop { padding: 32px 20px; } .drop .bars div { grid-template-columns: 64px 1fr 76px; } }
 @media (prefers-reduced-motion: reduce) { .js .drop .bars i, .drop.busy #trysay::after { animation: none; } }
+
+/* a command stays in one piece, and the build lines fit a phone */
+.sub code { white-space: nowrap; }
+@media (max-width: 640px) { #build .install pre { font-size: 12px; letter-spacing: -.02em; padding-left: 16px; padding-right: 16px; } }
