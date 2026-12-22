@@ -11,16 +11,18 @@
 <meta property="og:description" content="Smaller than gzip, bzip2 and xz on the Canterbury corpus.">
 <meta property="og:url" content="https://pith.jaybulb.com/">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://pith.jaybulb.com/og.png?v=2">
+<meta property="og:image" content="https://pith.jaybulb.com/og.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="An orange cut in half over blue hills, with the words Start in the middle.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://pith.jaybulb.com/">
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="tokens.css?v=1">
-<link rel="stylesheet" href="landing.css?v=7">
-<link rel="stylesheet" href="hero.css?v=4">
+<link rel="preload" href="/fonts/PithSans-Display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/PithSans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="tokens.css?v=2">
+<link rel="stylesheet" href="landing.css?v=8">
+<link rel="stylesheet" href="hero.css?v=5">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -115,6 +117,17 @@
   <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md">The whole algorithm, in the paper</a></p>
 </section>
 
+<section class="sec" id="book">
+  <h2>There is a book.</h2>
+  <p class="sub">Thirteen chapters, from what one bit is worth to a compressor you build yourself. Free, on the web and as a PDF.</p>
+  <div class="shelf">
+    <a href="book/#05-starting-in-the-middle"><img src="book/plates/05.jpg" width="1600" height="800" loading="lazy" alt="A ridged orange beside the same fruit cut in half"><small>Chapter 5</small><b>Starting in the middle</b></a>
+    <a href="book/#07-many-guesses"><img src="book/plates/07.jpg" width="1600" height="800" loading="lazy" alt="A citron whose fruit splits into many curling fingers"><small>Chapter 7</small><b>Many guesses, one answer</b></a>
+    <a href="book/#11-trust"><img src="book/plates/11.jpg" width="1600" height="800" loading="lazy" alt="A bright yellow citron with bumpy skin"><small>Chapter 11</small><b>Trust</b></a>
+  </div>
+  <p class="more"><a href="book/pith-book.pdf" download>Download the PDF</a></p>
+</section>
+
 <section class="sec" id="install">
   <h2>Drop a file. Get a smaller one.</h2>
   <p class="sub">The Mac app fills the slice from the middle while it works, and always keeps the original.</p>
@@ -139,7 +152,7 @@ cd pith &amp;&amp; make &amp;&amp; ./pith</pre></div>
   <div class="list">
     <details class="spec" open><summary>Results</summary><dl>
       <div><dt>English text</dt><dd>16 to 19 percent smaller than xz, and smaller than bzip2 on every file.</dd></div>
-      <div><dt>Spreadsheet</dt><dd><code>kennedy.xls</code>: 16,773 bytes. bzip2 needs 130,280, xz needs 49,124.</dd></div>
+      <div><dt>Spreadsheet</dt><dd><code>kennedy.xls</code>: 16,773 bytes. bzip2 needs 130,280, xz needs 49,116.</dd></div>
       <div><dt>Speed</dt><dd>Packs about 4 MB a second on one core. Small files use two cores, and files over 4 MiB use them all. gzip is far quicker.</dd></div>
     </dl></details>
     <details class="spec"><summary>How it is built</summary><dl>

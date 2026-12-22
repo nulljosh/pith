@@ -26,8 +26,8 @@ CHAPTERS = sorted(glob.glob("book/*.md"))
 OUT = "site/book/index.html"
 PDF = "site/book/pith-book.pdf"
 APPENDICES = [("docs/usage.md", "A", "Using pith"), ("docs/whitepaper.md", "B", "The whitepaper")]
-# chapter openers: details of the hero drawing (site/book/art.svg), as zoom, x and y in percent
-ART = [(150, 50, 100), (330, 50, 78), (300, 18, 92), (360, 66, 60), (240, 40, 45), (420, 50, 96), (300, 34, 58), (240, 8, 88), (380, 76, 84), (300, 50, 52)]
+# the picture that opens each chapter, by the start of its file name: CC0 works from museums, cropped by tools/gen-plates.py
+PLATES = json.load(open("book/plates.json"))
 
 KW = {"python": r"\b(def|class|return|if|elif|else|for|in|while|import|from|as|and|or|not|is|lambda|assert|with|try|except|raise|pass|break|continue|True|False|None|self)\b",
       "cpp": r"\b(auto|bool|char|class|const|constexpr|else|enum|false|for|if|inline|int|namespace|nullptr|return|size_t|static|struct|template|true|uint8_t|uint16_t|uint32_t|uint64_t|int32_t|void|while)\b"}
@@ -259,11 +259,18 @@ def render(text, chapter_id, label=None, plain="shell", figs=None):
     return title, number, "\n".join(out)
 
 
-def section(cid, number, title, body, n):
-    """A chapter opener in the No Starch way: a big number, the title, a halftone plate; then the text."""
+def plate(key, eager):
+    art = PLATES[key]
+    esc = lambda t: html.escape(t, quote=True)
+    wait = "" if eager else ' loading="lazy"'
+    return f'''<figure class="plate"><img src="plates/{key}.jpg" width="1600" height="800" alt="{esc(art["alt"])}"{wait}><figcaption>{esc(art["line"])}''' \
+           f'''<small><a href="{esc(art["page"])}">{esc(art["title"])}</a>, {esc(art["by"])}, {esc(art["date"])}. {esc(art["museum"])}, CC0.</small></figcaption></figure>'''
+
+
+def section(cid, number, title, body, key, eager=False):
+    """A chapter opener in the No Starch way: a picture, a big number, the title; then the text."""
     big = number.split()[-1] if number else ""
-    z, x, y = ART[n % len(ART)]
-    head = f'<header class="opener"><div class="plate" style="--z: {z}%; --x: {x}%; --y: {y}%" aria-hidden="true"></div>'
+    head = f'<header class="opener">{plate(key, eager)}'
     head += f'<p class="chap-no"><span>{number or ""}</span><b>{big}</b></p></header>' if number else "</header>"
     edit = f'<a class="edit" href="https://github.com/nulljosh/pith/edit/main/{cid}">Edit this page</a>'
     return f'<section class="chapter" data-src="{cid}">\n{head}\n{body}\n{edit}\n</section>'
@@ -332,19 +339,19 @@ def page(pages=None):
         at = f'<span>{pages.get(cid, "")}</span>' if pages else ""
         toc.append(f'<li><a href="#{cid}"><small>{mark}</small>{title}{at}</a></li>')
 
-    for n, path in enumerate(CHAPTERS):
+    for path in CHAPTERS:
         cid = slug(os.path.basename(path)[:-3])
         title, number, body = render(open(path).read(), cid)
         mark = (number or "").removeprefix("Chapter ")
         entry(cid, mark, inline(title))
-        parts.append((mark or "P", section(path, number, title, body, n)))
-    for n, (path, letter, name) in enumerate(APPENDICES):
+        parts.append((mark or "P", section(path, number, title, body, os.path.basename(path)[:2].replace("00", "preface"), bool(pages))))
+    for path, letter, name in APPENDICES:
         cid = "appendix-" + letter.lower()
         text = re.sub(r"^# .*", "# " + name, open(path).read(), count=1)
         text = text.replace("](whitepaper.md)", "](#appendix-b)").replace("](../", "](https://github.com/nulljosh/pith/blob/main/")
         title, number, body = render(text, cid, label="Appendix " + letter)
         entry(cid, letter, inline(title))
-        parts.append((letter, section(path, number, title, body, n + len(CHAPTERS))))
+        parts.append((letter, section(path, number, title, body, letter.lower(), bool(pages))))
     entry("index", "", "Index")
     chapters, back = index(parts, pages)
     version = re.search(r"ShortVersionString</key>\s*<string>([\d.]+)", open("mac/Info.plist").read()).group(1)

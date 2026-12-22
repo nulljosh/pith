@@ -1,12 +1,12 @@
-/* The Pith Book: a serif reading column, chapter openers with a big number over a detail of the hero drawing, ruled Note
+/* The Pith Book: a reading column in Pith Sans, chapter openers with a picture and a big number, ruled Note
    boxes, shaded Try It Yourself boxes, numbered figures, and a chapter list on the left on wide screens. The same page
    prints to the PDF: 7 x 9.25 inches, one chapter per new page, page numbers at the foot. Colours come from ../tokens.css. */
 :root { --code-bg: var(--card); --code-k: #a84300; --code-s: #2c6b3f; --code-c: #6d7380; --code-t: #1d5b9c; --code-n: #8a4b9a; --rule: var(--border); --bg2: var(--card); --text2: var(--sub);
-        --serif: "Iowan Old Style", "Charter", "Palatino", Georgia, serif; --try: var(--tint); }
+        --try: var(--tint); }
 @media (prefers-color-scheme: dark) { :root { --code-k: #ff9a3d; --code-s: #8fd19e; --code-c: #8b91a0; --code-t: #8cb8f2; --code-n: #d6a3e3; } }
 * { box-sizing: border-box; margin: 0; }
 html { scroll-behavior: smooth; scroll-padding-top: 72px; }
-body { background: var(--bg); color: var(--text); font: 19px/1.6 var(--serif); -webkit-font-smoothing: antialiased; }
+body { background: var(--bg); color: var(--text); font: 18px/1.62 var(--font); -webkit-font-smoothing: antialiased; }
 a { color: var(--accent); text-underline-offset: 3px; }
 code, pre { font-family: var(--mono); }
 button { font: inherit; }
@@ -36,13 +36,17 @@ button { font: inherit; }
 
 .book { max-width: 780px; padding: 48px clamp(16px, 4vw, 48px) 120px; }
 /* a chapter opens on a detail of the drawing */
-.plate { aspect-ratio: 19 / 8; border-radius: 14px; background: var(--night) url(art.svg) var(--x, 50%) var(--y, 50%) / var(--z, 240%) auto no-repeat; }
+.plate { margin: 0; }
+.plate img { display: block; width: 100%; height: auto; aspect-ratio: var(--plate); object-fit: cover; border-radius: 14px; background: var(--card); outline: 1px solid color-mix(in srgb, var(--text) 10%, transparent); outline-offset: -1px; }
+.plate figcaption { margin-top: 12px; font: 15px/1.45 var(--font); color: var(--text); text-wrap: pretty; }
+.plate small { display: block; margin-top: 2px; font-size: 13px; color: var(--text2); }
+.plate a { color: inherit; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
 
 /* the cover is the landing's card */
 .cover { position: relative; isolation: isolate; overflow: hidden; margin: 12px 12px 0; border-radius: 28px; background: var(--night); color: #fff; text-align: center; font-family: var(--font); }
 .cover-in { position: relative; z-index: 1; padding: clamp(104px, 14vh, 136px) 20px 0; }
 .cover .label { color: rgba(255, 255, 255, .78); }
-.cover-h { font: 700 clamp(40px, 6.4vw, 84px)/1.02 var(--display); letter-spacing: -.035em; text-wrap: balance; max-width: 13em; margin: 0 auto; }
+.cover-h { font: 700 clamp(44px, 6.4vw, 84px)/1.02 var(--display); letter-spacing: -.02em; text-wrap: balance; max-width: 13em; margin: 0 auto; }
 .cover-h em { font-style: normal; color: var(--pulp); }
 .cover-sub { margin: 18px auto 0; color: rgba(255, 255, 255, .88); max-width: 46ch; font-size: clamp(17px, 1.6vw, 20px); line-height: 1.5; text-wrap: pretty; }
 .cover-get { margin-top: 28px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
@@ -59,7 +63,7 @@ button { font: inherit; }
 .chap-no { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 30px; border-bottom: 3px solid var(--text); font-family: var(--font); }
 .chap-no span { font: 600 13px/1 var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--text2); padding-bottom: 12px; }
 .chap-no b { font-size: 88px; line-height: .8; font-weight: 800; letter-spacing: -.05em; color: var(--accent); }
-.chapter h1 { font: 700 clamp(32px, 4.4vw, 44px)/1.08 var(--font); letter-spacing: -.03em; margin-bottom: 28px; text-wrap: balance; }
+.chapter h1 { font: 700 clamp(32px, 4.4vw, 44px)/1.08 var(--font); letter-spacing: -.02em; margin-bottom: 28px; text-wrap: balance; }
 .chapter h2 { font: 700 25px/1.2 var(--font); letter-spacing: -.02em; margin: 44px 0 12px; }
 .chapter h3 { font: 700 19px var(--font); margin: 32px 0 8px; }
 .chapter p, .chapter ul, .chapter ol { margin: 0 0 18px; }
@@ -103,7 +107,7 @@ button { font: inherit; }
 @keyframes fig-only { 0% { opacity: 0; } 12%, 88% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes fig-gone { to { opacity: .2; } }
 @keyframes fig-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-.fig figcaption { margin-top: 16px; font: italic 15px/1.45 var(--serif); color: var(--text2); }
+.fig figcaption { margin-top: 16px; font: italic 15px/1.45 var(--font); color: var(--text2); }
 .fig figcaption b { font-style: normal; color: var(--text); }
 
 .table { overflow-x: auto; margin: 0 0 20px; }
@@ -162,17 +166,21 @@ pre.code:focus-within { border-color: var(--accent); }
 :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 2px; }
 
 /* the PDF: a trade paperback page, light ink whatever the reader's theme */
-@page { size: 7in 9.25in; margin: .8in .7in .85in; @bottom-center { content: counter(page); font: 9pt var(--serif); color: #666; } }
+@page { size: 7in 9.25in; margin: .8in .7in .85in; @bottom-center { content: counter(page); font: 9pt "Pith Sans", sans-serif; color: #666; } }
 @page :first { @bottom-center { content: none; } }
 @media print {
   :root { --accent: #a84300; --bg: #fff; --card: #f3f4f6; --text: #16181d; --sub: #555b66; --border: #d9dce2; --code-bg: #f3f4f6; --try: #e6edf8;
           --code-k: #a84300; --code-s: #2c6b3f; --code-c: #6d7380; --code-t: #1d5b9c; --code-n: #8a4b9a; }
-  body { font-size: 10.5pt; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-size: 9.75pt; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .localnav, .progress, .edit, .copy, .run, .cover-get, .quiz { display: none !important; }
   .print-only { display: inline; }
   nav.print-only { display: block; }
   .book { max-width: none; padding: 0; }
-  .cover { height: 7.55in; margin: 0; border-radius: 14pt; break-after: page; }
+  .cover { height: 7.5in; margin: 0; border-radius: 14pt; break-after: page; }
+  .plate { break-inside: avoid; }
+  .plate img { border-radius: 8pt; }
+  .plate figcaption { font-size: 9pt; margin-top: 7pt; }
+  .plate small { font-size: 7.5pt; }
   .cover-in { padding-top: .6in; }
   .cover-h { font-size: 32pt; max-width: 11em; }
   .cover-sub { font-size: 11pt; }
@@ -182,7 +190,7 @@ pre.code:focus-within { border-color: var(--accent); }
   .layout { display: block; max-width: none; }
   .toc { display: none; }
   .contents { display: block; break-after: page; font: 11pt var(--font); }
-  .contents .label { font-size: 20pt; letter-spacing: -.02em; text-transform: none; color: var(--text); margin-bottom: 18pt; font-weight: 700; }
+  .contents .label { padding-top: 8pt; line-height: 1.3; font-size: 20pt; letter-spacing: -.02em; text-transform: none; color: var(--text); margin-bottom: 18pt; font-weight: 700; }
   .contents ol { list-style: none; padding: 0; }
   .contents a { display: grid; grid-template-columns: 28pt 1fr auto; padding: 5pt 0; border-bottom: .5pt solid var(--border); color: var(--text); }
   .contents small { font: 600 9pt/16pt var(--mono); color: var(--accent); }

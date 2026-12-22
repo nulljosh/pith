@@ -1,8 +1,8 @@
 .hero { padding: 12px 12px 0; text-align: center; }
 .card { position: relative; isolation: isolate; overflow: hidden; border-radius: 28px; background: var(--night); color: #fff; }
 .copy { position: relative; z-index: 2; padding: clamp(104px, 15vh, 144px) 20px 0; }
-.hero h1 { font-size: clamp(42px, 7vw, 92px); line-height: 1.02; letter-spacing: -.035em; font-weight: 700; max-width: 12em; margin: 0 auto; text-shadow: 0 2px 24px rgba(6, 14, 38, .4); }
-.hero h1 em { font-style: normal; color: var(--pulp); }
+.hero h1 { font-family: var(--display); font-size: clamp(44px, 7vw, 92px); line-height: 1.02; letter-spacing: -.02em; font-weight: 700; max-width: 12em; margin: 0 auto; text-shadow: 0 2px 24px rgba(6, 14, 38, .4); }
+.hero h1 em { font-style: normal; white-space: nowrap; color: var(--pulp); }
 .lead { text-wrap: balance; max-width: 42ch; margin: 18px auto 0; color: rgba(255, 255, 255, .88); font-size: clamp(17px, 1.6vw, 20px); line-height: 1.5; letter-spacing: 0; }
 .cta { margin: 30px 0 0; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .btn { display: inline-flex; align-items: center; justify-content: center; height: 48px; padding: 0 24px; border-radius: 999px; font-weight: 600; text-decoration: none; }

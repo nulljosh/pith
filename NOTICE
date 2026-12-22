@@ -1,2 +1,8 @@
 Pith
 Copyright 2026 Joshua Trommel
+
+Pith Sans (site/fonts) is made from Figtree, copyright 2022 The Figtree Project Authors
+(https://github.com/erikdkennedy/figtree), under the SIL Open Font License 1.1. See brand/font/OFL.txt.
+
+The pictures that open the chapters of the book (site/book/plates) are cropped from works in The Met,
+the Cleveland Museum of Art and Cooper Hewitt, all released under CC0. book/plates.json has the list.

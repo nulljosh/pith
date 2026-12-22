@@ -1,4 +1,8 @@
-/* Pith tokens. White and cool greys, navy for the hero and terminals, orange as the one colour pith owns. */
+/* Pith tokens. White and cool greys, navy for the hero and terminals, orange as the one colour pith owns.
+   Pith Sans is our own cut of Figtree (tools/gen-font.py). The display cut has halved oranges for dots: 44 px and up only. */
+@font-face { font-family: "Pith Sans"; src: url(/fonts/PithSans.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "Pith Sans"; src: url(/fonts/PithSans-Italic.woff2) format("woff2"); font-weight: 400 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "Pith Sans Display"; src: url(/fonts/PithSans-Display.woff2) format("woff2"); font-weight: 700; font-display: swap; }
 :root {
   color-scheme: light dark;
   --accent: #a84300;          /* links, buttons and focus: the peel taken dark enough to read on white */
@@ -13,8 +17,9 @@
   --pulp: #ffb347;            /* orange that reads on navy */
   --peel: #ff7a00;
   --leaf: #3fbf5f;
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --plate: 2 / 1;             /* the shape of every picture */
+  --font: "Pith Sans", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --display: "Pith Sans Display", "Pith Sans", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) {
