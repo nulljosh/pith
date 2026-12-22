@@ -90,6 +90,21 @@ int main() {
             }
     check(shapes_ok, "records of every width go back as they were");
 
+    // Bytes full of call instructions, near and far, some cut short by the end.
+    bool calls_ok = true;
+    for (int iter = 0; iter < 300; iter++) {
+        std::vector<uint8_t> code(rng() % 3000);
+        for (auto& c : code) c = uint8_t(rng() % 3 ? rng() : rng() % 2 ? 0xE8 : rng() % 2 ? 0xFF : 0);
+        for (size_t i = 3; i < code.size(); i += 4)
+            if (rng() % 2) code[i] = uint8_t(0x94 + rng() % 4);
+        for (auto kind : {pith::Shape::kX86, pith::Shape::kArm}) {
+            pith::Shape s;
+            s.kind = kind;
+            calls_ok = calls_ok && pith::restore(pith::arrange(code.data(), code.size(), s), s) == code;
+        }
+    }
+    check(calls_ok, "program calls go back as they were");
+
     // A counter, a flag and some padding, like a row of a spreadsheet file.
     std::vector<uint8_t> rows;
     for (int i = 0; i < 6000; i++)
@@ -147,7 +162,7 @@ int main() {
     check(refused(padded), "padding inside a block is refused");
 
     std::vector<uint8_t> wide = packed;
-    wide[13] = 0x7F;  // odd records, 63 wide, in a block that has none
+    wide[13] = 0x7A;  // records 15 wide, in a block that has none
     check(packed[13] == 0 && refused(wide), "the wrong record width is refused");
 
     // A damaged file must be refused or caught by the checksum, never crash.

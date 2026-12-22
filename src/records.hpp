@@ -12,21 +12,25 @@
 #include <cstdint>
 #include <vector>
 
+#include "calls.hpp"
+
 namespace pith {
 
 const size_t kMaxWidth = 1024;
 
 struct Shape {
-    enum Kind { kPlain, kColumns, kSteps };
+    enum Kind { kPlain, kColumns, kSteps, kX86, kArm };
     Kind kind = kPlain;
-    size_t width = 0;
-    // In the file: 0 for plain, or the width doubled, plus 1 for steps.
-    uint32_t code() const { return kind == kPlain ? 0 : uint32_t(width * 2 + (kind == kSteps)); }
+    size_t width = 0;  // for columns and steps
+    // In the file: the width times 8, plus the kind.
+    uint32_t code() const { return uint32_t(width * 8 + kind); }
     // False if the code cannot be real.
     static bool parse(uint32_t code, Shape& s) {
-        s.kind = code == 0 ? kPlain : code & 1 ? kSteps : kColumns;
-        s.width = code >> 1;
-        return code == 0 || (s.width > 0 && s.width <= kMaxWidth);
+        const uint32_t kind = code & 7;
+        s.kind = Kind(kind);
+        s.width = code >> 3;
+        if (kind == kColumns || kind == kSteps) return s.width > 0 && s.width <= kMaxWidth;
+        return kind <= kArm && s.width == 0;
     }
 };
 
@@ -39,6 +43,10 @@ inline std::vector<uint8_t> arrange(const uint8_t* s, size_t n, Shape shape) {
         const size_t rows = n / w;  // a last part record stays where it is
         for (size_t c = 0, k = 0; c < w; c++)
             for (size_t r = 0; r < rows; r++) out[k++] = s[r * w + c];
+    } else if (shape.kind == Shape::kX86) {
+        x86_calls(out.data(), n, false);
+    } else if (shape.kind == Shape::kArm) {
+        arm_calls(out.data(), n, false);
     }
     return out;
 }
@@ -53,6 +61,10 @@ inline std::vector<uint8_t> restore(std::vector<uint8_t> s, Shape shape) {
         for (size_t c = 0, k = 0; c < w; c++)
             for (size_t r = 0; r < rows; r++) out[r * w + c] = s[k++];
         return out;
+    } else if (shape.kind == Shape::kX86) {
+        x86_calls(s.data(), n, true);
+    } else if (shape.kind == Shape::kArm) {
+        arm_calls(s.data(), n, true);
     }
     return s;
 }
@@ -104,7 +116,8 @@ template <class Cost>
 Shape find_shape(const uint8_t* s, size_t n, Cost cost) {
     Shape best;
     const Widths widths = find_widths(s, n);
-    if (widths.best == 0) return best;
+    const bool x86 = looks_x86(s, n), arm = looks_arm(s, n);
+    if (widths.best == 0 && !x86 && !arm) return best;
     const size_t half = n / 2, sample = std::min<size_t>(half, 32768);
     const uint8_t* at[2] = {s + (half - sample) / 2, s + half + (half - sample) / 2};
     auto try_shape = [&](Shape::Kind kind, size_t w) {
@@ -122,6 +135,9 @@ Shape find_shape(const uint8_t* s, size_t n, Cost cost) {
         best.kind = kind;
         best.width = w;
     };
+    if (x86) consider(Shape::kX86, 0);
+    if (arm) consider(Shape::kArm, 0);
+    if (widths.best == 0) return best;
     for (size_t w : {widths.shortest, widths.best}) {
         consider(Shape::kColumns, w);
         consider(Shape::kSteps, w);

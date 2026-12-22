@@ -1,6 +1,6 @@
 # Pith: middle-out compression that actually runs
 
-*December 2026, format version 6*
+*December 2026, format version 7*
 
 ## Summary
 
@@ -26,7 +26,7 @@ Going outward gives two walks, and each can have its own model and its own outpu
 
 Pith works on blocks of up to 4 MiB by default. Each block goes through five steps.
 
-### 2.1 Line up the records
+### 2.1 Get ready to sort
 
 Many files are rows of a fixed width: a spreadsheet, a scan, a sound, an array of numbers. A sort groups bytes by what comes after them, so it cannot see that two bytes share a place in their rows. Pith looks for a width first.
 
@@ -36,7 +36,9 @@ It takes 64 KiB from the middle of the block and, for every width up to 1,024, c
 - *steps*: each byte less the one a record earlier
 - as it was, unless one of the others saves at least 2 percent
 
-Both can be undone exactly. The choice is one number at the head of the block.
+Compiled programs get a step of their own. A call instruction says how far away its target is, so two calls to one function hold different bytes. If a block has many calls that land inside it, pith tries turning each distance into a place. Calls to one function then look the same, and the sort brings them together. It knows x86 and 64-bit ARM. The idea is an old one, and xz has it as an option.
+
+All of these can be undone exactly. The choice is one number at the head of the block.
 
 ### 2.2 Sort
 
@@ -94,14 +96,15 @@ The decoder runs the same walk with the same model. At each position it knows th
 ## 3. File format
 
 ```
-file    "PITH"  version (1 byte, currently 6)
+file    "PITH"  version (1 byte, currently 7)
         block*
         0x00    CRC-32 of the original data (4 bytes, little endian)
 
 block   0x01    raw length (4 bytes)  payload length (4 bytes)  payload
         0x02    raw length (4 bytes)  raw bytes
 
-payload record shape (varint): 0 for none, or the width times 2, plus 1 for steps
+payload what was done before the sort (varint): the record width times 8, plus
+        0 nothing, 1 columns, 2 steps, 3 x86 calls, 4 ARM calls
         sort index (varint)
         size of the first walk (varint)
         first walk, arithmetic coded: middle to end
@@ -140,7 +143,18 @@ Against xz it wins every `.txt` file by 16 to 18 percent and wins the total by 2
 
 The model was tuned on these files, so here is a set it was not tuned on. On 14 files of the Calgary corpus, 3,141,622 bytes, pith gets 743,957 bytes, bzip2 -9 gets 828,347 and xz -6 gets 845,952. (One of them, `pic`, is the same scan as `ptt5`.)
 
-Compiled programs are where xz is still ahead. On macOS, `bash` packs to 515,388 bytes with pith and 483,368 with xz. A sorted list of words is another: xz is 20 percent smaller on the first 1.5 MB of `/usr/share/dict/words`.
+Compiled programs, one processor each, taken from macOS 13 and from the Linux build of pith itself. The last column is xz with its own x86 step turned on by hand.
+
+| Program | Size | pith | xz | xz, x86 step |
+|---|---:|---:|---:|---:|
+| bash, x86 | 638,800 | 250,991 | 272,492 | 253,572 |
+| zsh, x86 | 656,768 | 278,910 | 293,956 | 276,104 |
+| ssh, x86 | 774,688 | 267,320 | 279,740 | 259,140 |
+| bash, ARM | 671,392 | 238,219 | 239,000 | |
+| ssh, ARM | 774,352 | 252,611 | 248,608 | |
+| pith, Linux x86 | 2,313,504 | 782,518 | 741,392 | 699,996 |
+
+It is close. Plain xz is ahead on the last two, and with its x86 step on it is ahead on every x86 program here but `bash`. xz is also ahead on a sorted list of words, by 20 percent on the first 1.5 MB of `/usr/share/dict/words`.
 
 ### What the middle costs
 
@@ -164,6 +178,7 @@ One long walk is 0.08 percent smaller, because its model never starts over. But 
 | 4 | outward from the middle, 1 guess, window counts, two speeds, correction | 429,428 | 6.55 |
 | 5 | the same, with the two walks independent | 429,997 | 6.54 |
 | 6 | the same, with records lined up before the sort | 381,536 | 7.37 |
+| 7 | the same, with calls in programs turned into places | 381,536 | 7.37 |
 
 Version 1 used binary interpolative coding (Moffat and Stuiver, 2000).
 
@@ -185,7 +200,7 @@ It is not state of the art. Context mixing compressors such as PAQ and cmix pack
 
 ## 6. What comes next
 
-1. A step for machine code, which is where xz still wins.
+1. Better programs, large ones above all, where xz still wins.
 2. More speed on one core.
 3. Stream the input, so a file can be bigger than memory.
 

@@ -3,7 +3,7 @@
 // File:  "PITH" version, then blocks, then an end mark and a CRC-32 of the input.
 // Block: type (1 packed, 2 stored), raw length, and for packed blocks the
 //        payload length and payload.
-// Payload: the shape of its records (0 for none), BWT primary index, the size of the first walk, then the two walks
+// Payload: what was done before the sort (0 for nothing), BWT primary index, the size of the first walk, then the two walks
 //        over the sorted block, arithmetic coded: middle to end, and middle
 //        back to start. Neither needs the other, so both can run at once.
 #pragma once
@@ -24,7 +24,7 @@
 
 namespace pith {
 
-const uint8_t kVersion = 6;
+const uint8_t kVersion = 7;
 const size_t kMaxBlock = size_t(64) << 20;
 const size_t kDefaultBlock = size_t(4) << 20;
 
