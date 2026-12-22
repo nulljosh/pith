@@ -24,7 +24,7 @@ Going outward gives two walks, and each can have its own model and its own outpu
 
 ## 2. The algorithm
 
-Pith works on blocks of up to 4 MiB by default. Each block goes through five steps.
+Pith works on blocks of up to 16 MiB by default. Each block goes through five steps.
 
 ### 2.1 Get ready to sort
 
@@ -181,6 +181,27 @@ Against xz it wins every `.txt` file by 16 to 19 percent and wins the total by 2
 
 The model was tuned on these files, so here is a set it was not tuned on. On 14 files of the Calgary corpus, 3,141,622 bytes, pith gets 729,866 bytes, bzip2 -9 gets 828,347 and xz -6 gets 845,840. (One of them, `pic`, is the same scan as `ptt5`.)
 
+The Silesia corpus is 12 bigger files, 212 MB in all. `examples/bench.sh silesia` fetches it and makes this table.
+
+| File | Size | pith | gzip | bzip2 | xz |
+|---|---|---|---|---|---|
+| `dickens`, novels | 10,192,446 | 2,248,734 | 3,871,654 | 2,799,520 | 2,831,676 |
+| `mozilla`, a program folder | 51,220,480 | 12,731,377 | 19,089,144 | 17,914,392 | 13,503,600 |
+| `mr`, a medical scan | 9,970,564 | 1,979,750 | 3,675,956 | 2,441,280 | 2,750,228 |
+| `nci`, a chemistry database | 33,553,445 | 1,264,298 | 3,200,204 | 1,812,734 | 1,779,272 |
+| `ooffice`, a Windows library | 6,152,192 | 1,865,847 | 3,097,314 | 2,862,526 | 2,426,816 |
+| `osdb`, a database | 10,085,684 | 2,179,747 | 3,695,187 | 2,802,792 | 2,850,104 |
+| `reymont`, a Polish book, PDF | 6,627,202 | 975,678 | 1,860,891 | 1,246,230 | 1,317,152 |
+| `samba`, source code | 21,606,400 | 3,870,394 | 5,451,423 | 4,549,759 | 3,787,400 |
+| `sao`, a star catalogue | 7,251,944 | 4,665,350 | 5,331,815 | 4,940,524 | 4,415,072 |
+| `webster`, a dictionary | 41,458,703 | 6,758,023 | 12,213,967 | 8,644,714 | 8,628,848 |
+| `x-ray`, an X-ray | 8,474,240 | 3,861,223 | 6,045,135 | 4,051,112 | 4,489,912 |
+| `xml`, XML files | 5,345,280 | 379,078 | 688,013 | 441,186 | 453,260 |
+| **Total** | 211,938,580 | 42,779,499 | 68,220,703 | 54,506,769 | 49,233,340 |
+| **Ratio** | | 4.95 | 3.11 | 3.89 | 4.30 |
+
+Pith is 13 percent smaller than xz here and smaller than gzip and bzip2 on every file. xz wins two: `samba`, where the same code turns up again far away, and `sao`, close to random numbers.
+
 Compiled programs, one processor each, taken from macOS 13 and from the Linux build of pith itself. The last column is xz with its own x86 step turned on by hand.
 
 | Program | Size | pith | xz | xz, x86 step |
@@ -234,15 +255,15 @@ Version 1 used binary interpolative coding (Moffat and Stuiver, 2000).
 
 ### Speed
 
-On a 2017 iMac (Core i5-7500) one core packs the corpus at 3 to 4 MB a second and unpacks it at about 4. With a second core, a 4 MB block of text packs in 1.2 seconds in place of 1.6, and unpacks in 0.9 in place of 1.4. The sort is not shared, so it does not reach twice as fast. Files over 4 MiB hold more than one block and use every core: on that machine's four cores 22 MB of text packs at about 6 MB a second and unpacks at about 8. Programs are much slower, about 0.8 MB a second for each core. gzip and bzip2 are several times quicker, and xz unpacks far faster. Pith does nearly the same work in both directions because the decoder has to run the whole model.
+On a 2017 iMac (Core i5-7500) one core packs the corpus at 3 to 4 MB a second and unpacks it at about 4. With a second core, a 4 MB block of text packs in 1.2 seconds in place of 1.6, and unpacks in 0.9 in place of 1.4. The sort is not shared, so it does not reach twice as fast. Files over 16 MiB hold more than one block and use four cores: a 41 MB dictionary packs at about 3.6 MB a second and unpacks at about 6. Until 10.1 blocks were 4 MiB, which was quicker, 5.3 and 7.3, and 7 percent bigger. `-b 4` still does that. Programs are much slower, about 0.8 MB a second for each core. gzip and bzip2 are several times quicker, and xz unpacks far faster. Pith does nearly the same work in both directions because the decoder has to run the whole model.
 
 ## 5. Limits
 
 Pith is a study of one idea, not a replacement for zstd or xz.
 
-It reads and writes a few blocks at a time, so a file can be bigger than memory. Four cores at work on 4 MiB blocks take about 350 MB in all.
+It reads and writes a few blocks at a time, so a file can be bigger than memory. It has 32 MiB in hand at a time, and that takes about 690 MB to pack and 270 MB to unpack. With `-b 4` packing takes about 340 MB.
 
-A file under 4 MiB uses two cores at most, and the sort uses only one of them.
+A file under 16 MiB uses two cores at most, and the sort uses only one of them.
 
 It is slow, and as slow to unpack as to pack.
 

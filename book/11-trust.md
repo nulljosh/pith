@@ -34,7 +34,7 @@ Pith refused, said so with an exit code that a script can check, and left nothin
 
 <!-- index: blocks; streaming; checksum > for each block -->
 
-Pith works through a big file in **blocks** of 4 MiB, a few at a time, so the file can be bigger than the computer's memory. That raises a question. If the checksum is at the end, you have handed over gigabytes before you find out that something was wrong at the start.
+Pith works through a big file in **blocks** of 16 MiB, a few at a time, so the file can be bigger than the computer's memory. That raises a question. If the checksum is at the end, you have handed over gigabytes before you find out that something was wrong at the start.
 
 So each block carries its own check, and a block is proved right before any of it is let out. There is a small twist. The check does not start over with each block. It carries on from the one before.
 

@@ -52,7 +52,7 @@ static int usage() {
             "       pith c [options] <in> <out>   compress\n"
             "       pith d [options] <in> <out>   decompress\n"
             "       pith bench [options] <files>  compare against gzip -6\n"
-            "options: -b <MiB>  block size, 1 to 64 (default 4)\n"
+            "options: -b <MiB>  block size, 1 to 64 (default 16)\n"
             "         -t <n>    threads, 1 to 256 (default one per core)\n"
             "Use - for stdin or stdout.\n");
     return 2;

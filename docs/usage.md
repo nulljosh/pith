@@ -42,7 +42,7 @@ Options:
 
 | Option | What it does |
 |---|---|
-| `-b <MiB>` | Block size, 1 to 64. Default 4. Bigger blocks pack better and use more memory. For `c` and `bench`. |
+| `-b <MiB>` | Block size, 1 to 64. Default 16. Bigger blocks pack better, take longer and use more memory; 4 is quicker. For `c` and `bench`. |
 | `-t <n>` | Threads, 1 to 256. Default one per core. The output is the same whatever you pick. |
 
 The output is written beside the target and moved into place at the end, so a failed run leaves the old file alone. In a pipe, `pith d` writes a block only after checking it. If it exits with 1, what came out is right but the rest is missing.

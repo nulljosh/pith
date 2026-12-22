@@ -13,7 +13,7 @@ Middle-out compression. Pith starts at the middle of a file and works outward bo
 | bzip2 -9 | 542,710 | 5.18 |
 | gzip -6 | 731,193 | 3.84 |
 
-Lossless, and checked: every file carries a checksum of the original. It packs 3 to 4 MB a second on one core, or 0.8 for programs, which get a deeper model. It uses two for a small file and every core past 4 MiB. gzip is still far quicker.
+Lossless, and checked: every file carries a checksum of the original. It packs 3 to 4 MB a second on one core, or 0.8 for programs, which get a deeper model. It uses two for a small file and four past 16 MiB. gzip is still far quicker.
 
 **[Download](https://github.com/nulljosh/pith/releases/latest)** the Mac app or a Linux build, or make it yourself:
 

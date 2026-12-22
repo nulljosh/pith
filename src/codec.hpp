@@ -31,7 +31,8 @@ namespace pith {
 
 const uint8_t kVersion = 11;  // release 10, frozen: see tests/frozen
 const size_t kMaxBlock = size_t(64) << 20;
-const size_t kDefaultBlock = size_t(4) << 20;
+const size_t kDefaultBlock = size_t(16) << 20;
+const size_t kInHand = size_t(32) << 20;  // input being worked on at once, unless one block is bigger
 
 struct CrcTable {
     uint32_t t[256];
@@ -93,9 +94,9 @@ inline size_t thread_count(int threads) {
 }
 
 // How many blocks to work on at once. Big blocks need a lot of memory each, so
-// at most 64 MiB of input is in hand at a time.
+// at most 32 MiB of input is in hand at a time, or one block if that is more.
 inline size_t worker_count(int threads, size_t block, size_t jobs) {
-    return std::max<size_t>(1, std::min({thread_count(threads), jobs, kMaxBlock / block}));
+    return std::max<size_t>(1, std::min({thread_count(threads), jobs, std::max<size_t>(1, kInHand / block)}));
 }
 
 // Threads that no block is using. A block takes one, if there is one, to run
@@ -337,8 +338,8 @@ void unpack_stream(Read read, Write write, int threads = 0, Progress* progress =
         std::vector<BlockHead> heads;
         std::vector<std::vector<uint8_t>> body, out;
         size_t held = 0;
-        // At least one block, and no more than 64 MiB of output at a time.
-        while (next.type != 0 && heads.size() < thread_count(threads) && (heads.empty() || held + next.raw <= kMaxBlock)) {
+        // At least one block, and no more than 32 MiB of output at a time.
+        while (next.type != 0 && heads.size() < thread_count(threads) && (heads.empty() || held + next.raw <= kInHand)) {
             std::vector<uint8_t> b(next.len);
             if (read(b.data(), next.len) != next.len) throw std::runtime_error("truncated input");
             held += next.raw;
