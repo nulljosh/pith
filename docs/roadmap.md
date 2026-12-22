@@ -29,7 +29,7 @@ Every line ends with the Claude model that should do it. Filter with `grep -F '[
 - [ ] 25. Joshua Tree app: pith as a system archiver on the i386 and Pi builds `[opus]`
 - [ ] 30. Archives: many files and folders in one `.pith`, with names, dates and modes `[opus]`
 - [ ] 35. Real compression in the browser: the codec in WebAssembly on the landing page `[opus]`
-- [ ] 40. The small mode at 1 MB a second, on every core `[fable]`
+- [ ] 40. The small mode at 1 MB a second, on every core. Fetching tables early and AVX2 were tried: 4 and 1.5 percent. Needs fewer lookups, so a new kind of block `[fable]`
 - [ ] 50. Fuzzed: a week of libFuzzer and sanitizers with nothing found `[sonnet]`
 - [ ] 60. Bindings: C, Python, Rust and Swift, one test suite across all four `[opus]`
 - [ ] 70. Levels: a fast mode near bzip2's speed. The small mode came in 11 `[fable]`

@@ -71,6 +71,7 @@ The way pith got here is not clever. Change one thing, pack the same files, look
 | A shortcut for long runs | 5 percent faster, not worth the code |
 | Choosing a shape again for each part of a program | At most 1.7 percent smaller, usually far less |
 | One learning speed and one mixer for programs, in place of two | 10 percent faster, 1 percent bigger |
+| Guessing the next byte in the small mode, to fetch its tables from memory early | The guess was right 78 percent of the time, and it was 4 percent faster at best |
 
 **Then try the numbers.** Just before version 10, the model for programs was found to be learning too slowly. Letting its weights move four times faster made every program about 1 percent smaller, for nothing. It had been sitting there since the day it was written.
 
