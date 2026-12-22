@@ -109,8 +109,8 @@ def main():
         r = subprocess.run([os.environ.get("TAR", "tar"), "xpf", "photos.tar", "-C", "viatar"], capture_output=True)
         got = tree("viatar/photos")
         check(r.returncode == 0 and got == want, "tar can open what is inside, modes and times too")
-        if got != want:
-            print(r.stderr.decode(), {k for k in want if got.get(k) != want[k]})
+        if r.returncode != 0 or got != want:
+            print(r.returncode, r.stderr.decode(errors="replace"), {k for k in want if got.get(k) != want[k]})
         check(pith("d", "photos.pith", "-").stdout == open("photos.tar", "rb").read(), "and - gives the same tar")
         pith("c", "photos.tar", "photos.tar.pith")
         pith("d", "photos.tar.pith", "again.tar")
