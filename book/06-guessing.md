@@ -24,7 +24,8 @@ def price(data, rate):
 licence = open("LICENSE", "rb").read()
 mixed = sort(licence)[0]
 for rate in 0.001, 0.02, 0.05, 0.2, 0.5:
-    print(f"rate {rate:<5}  as written {price(licence, rate):5.0f} bytes  sorted {price(mixed, rate):5.0f} bytes")
+    a, b = price(licence, rate), price(mixed, rate)
+    print(f"rate {rate:<5}  as written {a:5.0f} bytes  sorted {b:5.0f} bytes")
 ```
 
 ```output
@@ -78,17 +79,21 @@ def price(data, context):
     return meter.bits / 8
 
 mixed = sort(open("LICENSE", "rb").read())[0]
-print("nothing             ", round(price(mixed, lambda b: 0)))
-print("the last byte       ", round(price(mixed, lambda b: b[0])))
-print("the last two        ", round(price(mixed, lambda b: b[:2])))
-print("which of 8 are alike", round(price(mixed, lambda b: tuple(x == b[0] for x in b))))
+ways = {
+    "nothing": lambda b: 0,
+    "the last byte": lambda b: b[0],
+    "the last two": lambda b: b[:2],
+    "which of 8 are alike": lambda b: tuple(x == b[0] for x in b),
+}
+for name, context in ways.items():
+    print(f"{name:<22}{price(mixed, context):.0f}")
 ```
 
 ```output
-nothing              1174
-the last byte        1173
-the last two         1209
-which of 8 are alike 1128
+nothing               1174
+the last byte         1173
+the last two          1209
+which of 8 are alike  1128
 ```
 
 `b[0]` is the byte just written, `b[1]` the one before that, and so on. The last line does not care what the bytes are. It only asks which of the last eight equal the newest one, and that turns out to say the most.

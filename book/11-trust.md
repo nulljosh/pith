@@ -10,11 +10,17 @@ Disks fail and downloads stop halfway. A single flipped bit in a packed file is 
 
 So pith keeps a **checksum**: a short number worked out from every byte of the original. The one it uses is called CRC-32. After unpacking, it works the number out again. If even one bit is different, the two numbers will not match.
 
-Let's break something. This flips one bit in the middle of a packed file and tries to open it.
+Let's break something. Save this as `flip.py`. It flips one bit in the middle of a packed file.
+
+```python flip.py
+data = bytearray(open("LICENSE.pith", "rb").read())
+data[1700] ^= 1
+open("bad.pith", "wb").write(data)
+```
 
 ```session
 $ pith c LICENSE LICENSE.pith
-$ python3 -c "b = bytearray(open('LICENSE.pith', 'rb').read()); b[1700] ^= 1; open('bad.pith', 'wb').write(b)"
+$ python3 flip.py
 $ pith d bad.pith out.txt; echo "exit code $?"
 pith: corrupt block
 exit code 1

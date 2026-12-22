@@ -12,7 +12,8 @@ If something repeats, say it once and say how many times. That is **run-length c
 from itertools import groupby
 
 def runs(text):
-    return " ".join(f"{len(list(same))}{letter}" for letter, same in groupby(text))
+    return " ".join(f"{len(list(same))}{letter}"
+                    for letter, same in groupby(text))
 
 print(runs("aaaaaaaabbbbbbbbbbbbbaaa"))
 print(runs("compression"))

@@ -42,7 +42,8 @@ class Mixer:
 
     def mix(self, chances):
         self.x = [stretch(p) for p in chances]
-        self.p = keep(squash(sum(w * x for w, x in zip(self.weights, self.x))))
+        score = sum(w * x for w, x in zip(self.weights, self.x))
+        self.p = keep(squash(score))
         return self.p
 
     def learn(self, bit):
@@ -103,8 +104,10 @@ def price(contexts):
     mixer.weights = [1 / len(contexts)] * len(contexts)
     for i in range(8, len(mixed)):
         behind = mixed[i - 8:i][::-1]
-        spots = [seen.setdefault((k, c(behind)), [0.5, 0]) for k, c in enumerate(contexts)]
-        bit = meter.code(int(mixed[i] == mixed[i - 1]), mixer.mix([p for p, n in spots]))
+        spots = [seen.setdefault((k, context(behind)), [0.5, 0])
+                 for k, context in enumerate(contexts)]
+        same = int(mixed[i] == mixed[i - 1])
+        bit = meter.code(same, mixer.mix([p for p, n in spots]))
         mixer.learn(bit)
         for s in spots:
             s[1] = min(s[1] + 1, 30)
@@ -159,12 +162,14 @@ class Model:
         """last holds the six bytes just written, the newest first."""
         alike = tuple(b == last[0] for b in last)
         clues = [last[0], last[:2], alike]
-        if self.answer(coder, int(byte == last[0]), 0, self.same, clues):
+        same = int(byte == last[0])
+        if self.answer(coder, same, 0, self.same, clues):
             return last[0]
         node = 1
         for shift in range(7, -1, -1):
             clues = [0, last[0], last[1], last[:2]]
-            bit = self.answer(coder, byte >> shift & 1, node, self.spell, clues)
+            bit = byte >> shift & 1
+            bit = self.answer(coder, bit, node, self.spell, clues)
             node = node * 2 + bit
         return node - 256
 

@@ -23,7 +23,8 @@ def columns(data, width):
     return b"".join(data[i::width] for i in range(width))
 
 def steps(data, width):
-    return data[:width] + bytes((b - a) & 255 for a, b in zip(data, data[width:]))
+    pairs = zip(data, data[width:])
+    return data[:width] + bytes((b - a) & 255 for a, b in pairs)
 
 def unsteps(data, width):
     out = bytearray(data)
@@ -31,7 +32,8 @@ def unsteps(data, width):
         out[i] = (out[i] + out[i - width]) & 255
     return bytes(out)
 
-table = b"".join(struct.pack("<IHBB", 1000 + i, 200 + i * i % 37, 7, i // 100) for i in range(1000))
+table = b"".join(struct.pack("<IHBB", 1000 + i, 200 + i * i % 37, 7, i // 100)
+                 for i in range(1000))
 print("as it is  ", len(table))
 print("sorted    ", price(table))
 print("columns   ", price(columns(table, 8)))
@@ -73,8 +75,8 @@ A dictionary, a list of file paths, a column of rising numbers. Every line start
 def lines_out(text):
     out, above = [], ""
     for line in text.split("\n"):
-        shared = 0
-        while shared < min(len(line), len(above)) and line[shared] == above[shared]:
+        shared, most = 0, min(len(line), len(above))
+        while shared < most and line[shared] == above[shared]:
             shared += 1
         out.append((len(above) - shared, line[shared:]))
         above = line
@@ -115,8 +117,8 @@ from model import price
 def lines_out(text):
     out, above = bytearray(), b""
     for line in text.split(b"\n"):
-        shared = 0
-        while shared < min(len(line), len(above)) and line[shared] == above[shared]:
+        shared, most = 0, min(len(line), len(above))
+        while shared < most and line[shared] == above[shared]:
             shared += 1
         out += bytes([len(above) - shared]) + line[shared:] + b"\n"
         above = line

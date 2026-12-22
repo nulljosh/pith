@@ -27,7 +27,7 @@ OUT = "site/book/index.html"
 PDF = "site/book/pith-book.pdf"
 APPENDICES = [("docs/usage.md", "A", "Using pith"), ("docs/whitepaper.md", "B", "The whitepaper")]
 # chapter openers: details of the hero drawing (site/book/art.svg), as zoom, x and y in percent
-ART = [(150, 50, 100), (330, 50, 78), (300, 18, 92), (360, 66, 60), (260, 84, 96), (420, 50, 96), (300, 34, 58), (240, 8, 88), (380, 76, 84), (300, 50, 52)]
+ART = [(150, 50, 100), (330, 50, 78), (300, 18, 92), (360, 66, 60), (240, 40, 45), (420, 50, 96), (300, 34, 58), (240, 8, 88), (380, 76, 84), (300, 50, 52)]
 
 KW = {"python": r"\b(def|class|return|if|elif|else|for|in|while|import|from|as|and|or|not|is|lambda|assert|with|try|except|raise|pass|break|continue|True|False|None|self)\b",
       "cpp": r"\b(auto|bool|char|class|const|constexpr|else|enum|false|for|if|inline|int|namespace|nullptr|return|size_t|static|struct|template|true|uint8_t|uint16_t|uint32_t|uint64_t|int32_t|void|while)\b"}
@@ -47,7 +47,7 @@ def programs():
             want = bs[i + 1][2] if i + 1 < len(bs) and bs[i + 1][0] == "output" else None
             if lang == "python":
                 if want is not None or name:
-                    # a file with no output under it is there for others to import, so it only has to load
+                    # a file with no output under it is there for others to import, so it only has to compile
                     found.append((path, i, "program" if want is not None else "listing", name or "prog.py", body, dict(files), want or ""))
                 if name:
                     files[name] = body
@@ -75,7 +75,7 @@ def run_one(job):
             open(os.path.join(d, f), "w").write(text)
         if kind == "session":
             return run_session(body, d), ""
-        ask = [sys.executable, name] if kind == "program" else [sys.executable, "-c", "import " + name[:-3]]
+        ask = [sys.executable, name] if kind == "program" else [sys.executable, "-m", "py_compile", name]
         got = subprocess.run(ask, capture_output=True, text=True, cwd=d, stdin=subprocess.DEVNULL)
         return got.stdout, got.stderr if got.returncode else ""
 
@@ -182,7 +182,7 @@ def render(text, chapter_id, label=None, plain="shell", figs=None):
             body = "\n".join(lines[i + 1:j])
             if lang in KW:
                 file = f' data-file="{html.escape(name)}"' if name else ""
-                out.append(f'<pre class="code"{file}><code>{highlight(body, lang)}</code></pre>')
+                out.append(f'<pre class="code{' long' if j - i > 26 else ''}"{file}><code>{highlight(body, lang)}</code></pre>')
             elif lang == "session":
                 typed = "\n".join(f'<b>{html.escape(l, quote=False)}</b>' if l.startswith("$ ") else html.escape(l, quote=False) for l in body.split("\n"))
                 out.append(f'<pre class="shell session"><code>{typed}</code></pre>')
@@ -213,7 +213,12 @@ def render(text, chapter_id, label=None, plain="shell", figs=None):
             out.append(figure(f.group(1), f.group(2), f"{figs[0] or chapter_id[-1].upper()}-{len(figs) - 1}"))
         elif ix:
             flush()
-            out.append(f'<a class="ix" data-ix="{html.escape(ix.group(1))}"></a>')
+            mark = f'<a class="ix" data-ix="{html.escape(ix.group(1))}"></a>'
+            # inside the heading above it, if there is one: between the two it would let a page end on the heading
+            if out and re.search(r"</h\d>$", out[-1]):
+                out[-1] = out[-1][:-5] + mark + out[-1][-5:]
+            else:
+                out.append(mark)
         elif line.startswith(">"):
             flush()
             quote = []
@@ -378,6 +383,7 @@ def pdf():
             # its own profile each time: a second Chrome on the same one quits, and that left the first pass, all question marks, as the book
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
                 ask = [chrome, "--headless", "--disable-gpu", "--no-pdf-header-footer", "--virtual-time-budget=4000", f"--user-data-dir={profile}",
+                       "--use-mock-keychain", "--no-first-run", "--disable-background-networking",  # without these a new profile can wait for ever on a Mac
                        f"--print-to-pdf={os.path.join(ROOT, PDF)}", f"http://127.0.0.1:{srv.server_port}/book/print.html"]
                 if all(subprocess.run(ask, capture_output=True).returncode for _ in range(3)):  # it quits now and then on a busy machine
                     sys.exit("Chrome would not print the book")

@@ -1,6 +1,6 @@
 # 10. Programs
 
-Pith's first nine versions lost to xz on one kind of file: compiled programs, the kind the processor runs. This chapter is how that was turned around.
+For nine versions there was one kind of file on which pith could not beat xz: compiled programs, the kind the processor runs. This chapter is how that was turned around.
 
 ## A call is a moving target
 
@@ -22,7 +22,8 @@ def calls(code, sign):
     while i + 5 <= len(out):
         if out[i] == 0xE8:
             number = struct.unpack_from("<I", out, i + 1)[0]
-            struct.pack_into("<I", out, i + 1, number + sign * (i + 5) & 0xFFFFFFFF)
+            number = number + sign * (i + 5) & 0xFFFFFFFF
+            struct.pack_into("<I", out, i + 1, number)
             i += 5
         else:
             i += 1
@@ -33,7 +34,8 @@ functions = [random.randrange(0, 60000, 16) for _ in range(20)]
 code = bytearray()
 for _ in range(1500):
     code += b"\x48\x89" + bytes([random.choice(b"\xc7\xd8\xe5")])
-    code += b"\xe8" + struct.pack("<i", random.choice(functions) - len(code) - 5)
+    distance = random.choice(functions) - len(code) - 5
+    code += b"\xe8" + struct.pack("<i", distance)
 
 print("as it is  ", len(code))
 print("distances ", price(code))
@@ -56,7 +58,7 @@ It is an old trick, and xz has it too, though you have to ask for it. Pith tries
 
 <!-- index: programs > why they are not sorted -->
 
-That made programs smaller, and xz was still level. The rest took a while to see. The trouble was the sort.
+That made programs smaller, and still only level with xz. The rest took a while to see. The trouble was the sort.
 
 Sorting puts together bytes that come before the same thing, and forgets where they were. In English, that is a fine trade. In a program, position is half the meaning. On ARM every instruction is four bytes, and the third byte of one is best guessed from the third byte of the last, and from whether we are at a third byte at all. After the sort, nobody knows.
 

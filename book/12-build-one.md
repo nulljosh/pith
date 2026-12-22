@@ -23,11 +23,13 @@ def pack(s):
     walk(right, bytearray(mixed), range(middle, n))
     walk(left, bytearray(mixed), range(middle - 1, -1, -1))
     right, left = right.finish(), left.finish()
-    head = b"".join(x.to_bytes(4, "big") for x in (n, first, len(right)))
+    head = n, first, len(right)
+    head = b"".join(x.to_bytes(4, "big") for x in head)
     return head + right + left
 
 def unpack(packed):
-    n, first, size = (int.from_bytes(packed[i:i + 4], "big") for i in (0, 4, 8))
+    n, first, size = (int.from_bytes(packed[i:i + 4], "big")
+                      for i in (0, 4, 8))
     mixed, middle = bytearray(n), n // 2
     walk(Reader(packed[12:12 + size]), mixed, range(middle, n))
     walk(Reader(packed[12 + size:]), mixed, range(middle - 1, -1, -1))
@@ -48,8 +50,9 @@ $ cmp LICENSE back.txt && echo "exactly the same"
 exactly the same
 $ wc -c < LICENSE.mid | tr -d ' '
 3617
-$ cat bits.py sorting.py mixing.py model.py coder.py middle.py | wc -l | tr -d ' '
-164
+$ cat bits.py sorting.py mixing.py model.py > first.txt
+$ cat first.txt coder.py middle.py | wc -l | tr -d ' '
+171
 ```
 
 Here is the table from Chapter 1 again, with a new row.

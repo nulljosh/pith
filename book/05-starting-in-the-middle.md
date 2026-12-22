@@ -40,7 +40,7 @@ def outward(n):
     return [i for i in order if i >= 0]
 
 def nearest(order):
-    """The distance to the nearest byte already written, for each byte after the first."""
+    """How far each byte is from the nearest one already written."""
     known, found = {order[0]}, []
     for i in order[1:]:
         d = 1
@@ -50,14 +50,15 @@ def nearest(order):
         known.add(i)
     return found
 
-for name, order in ("halving", halving(1000)), ("outward", outward(1000)):
-    d = nearest(order)
-    print(f"{name}  neighbour known {d.count(1):4}  average distance {sum(d) / len(d):.2f}")
+for name, way in ("halving", halving), ("outward", outward):
+    d = nearest(way(1000))
+    average = sum(d) / len(d)
+    print(f"{name}  next door {d.count(1):4}  average {average:.2f} away")
 ```
 
 ```output
-halving  neighbour known  511  average distance 4.45
-outward  neighbour known  999  average distance 1.00
+halving  next door  511  average 4.45 away
+outward  next door  999  average 1.00 away
 ```
 
 With halving, about half of the bytes have a neighbour. Going outward, all of them do.

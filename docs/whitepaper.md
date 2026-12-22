@@ -133,8 +133,11 @@ block   0x01    raw length  payload length  check  payload
 
 check   CRC-32 of all the original data up to the end of this block
 
-payload what was done before the sort (varint): the record width times 8, plus
-        0 nothing, 1 columns, 2 steps, 3 x86 calls, 4 ARM calls, 5 sorted lines, 6 no sort. 3 and 4 are not sorted either
+payload what was done before the sort (varint):
+        the record width times 8, plus
+          0 nothing    1 columns    2 steps
+          3 x86 calls  4 ARM calls  5 sorted lines  6 nothing
+        3, 4 and 6 are not sorted
         length after that step (varint), for sorted lines only
         sort index (varint), if it was sorted
         size of the first walk (varint)

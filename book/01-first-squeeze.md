@@ -61,7 +61,7 @@ One number means little on its own, so here is the same file through the three c
 
 People often give the **ratio**, the old size over the new one. Pith's is 3.25 here. A bigger file gives a model more to learn from, so most files do better than this one.
 
-By the end of Chapter 12 you will have written a compressor in Python that beats every row of this table but the last. It is about 160 lines long.
+By the end of Chapter 12 you will have written a compressor in Python that beats every row of this table but the last. It is about 170 lines long.
 
 > **Try it yourself**
 > 1. Pack a photo or a song you have. How much smaller does it get? Chapter 2 says why.

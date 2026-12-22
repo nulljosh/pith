@@ -62,7 +62,8 @@ class Meter:
 
 def letters_only(data):
     """Bytes needed if all you know is how common each byte is."""
-    return sum(n * math.log2(len(data) / n) for n in Counter(data).values()) / 8
+    counts = Counter(data).values()
+    return sum(n * math.log2(len(data) / n) for n in counts) / 8
 ```
 
 `Meter` prices yes or no answers. `letters_only` prices a whole file for a compressor that knows how common each letter is and nothing more. It does not know that `u` comes after `q`, or that `the` is a word.

@@ -18,7 +18,8 @@ At the end you have a tiny piece of the line, and any number inside it stands fo
 from fractions import Fraction
 from math import log2
 
-answers = [(1, Fraction(8, 10)), (1, Fraction(9, 10)), (0, Fraction(3, 4)), (1, Fraction(1, 2))]
+answers = [(1, Fraction(8, 10)), (1, Fraction(9, 10)),
+           (0, Fraction(3, 4)), (1, Fraction(1, 2))]
 low, width = Fraction(0), Fraction(1)
 for bit, p in answers:
     if bit:
@@ -26,7 +27,8 @@ for bit, p in answers:
     else:
         low += width * p
         width *= 1 - p
-    print(f"{'yes' if bit else 'no ':<4} from {float(low):.4f}  width {float(width):.4f}")
+    said = "yes" if bit else "no"
+    print(f"{said:<4} from {float(low):.4f}  width {float(width):.4f}")
 print(f"{log2(1 / width):.2f} bits to name a piece this wide")
 ```
 
@@ -85,7 +87,8 @@ class Reader:
         while self.low >> 24 == self.high >> 24:
             self.low = self.low << 8 & 0xFFFFFFFF
             self.high = self.high << 8 & 0xFFFFFFFF | 255
-            self.value = self.value << 8 & 0xFFFFFFFF | self.data[self.at]
+            self.value = self.value << 8 & 0xFFFFFFFF
+            self.value |= self.data[self.at]
             self.at += 1
         return bit
 ```
@@ -109,7 +112,8 @@ print("fair price     ", round(meter.bits / 8), "bytes")
 print("really written ", len(packed), "bytes")
 
 reader = Reader(packed)
-print("read back      ", [reader.code(None, 0.99) for _ in answers] == answers)
+back = [reader.code(None, 0.99) for _ in answers]
+print("read back      ", back == answers)
 ```
 
 ```output

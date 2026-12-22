@@ -29,8 +29,7 @@ Here is a chance held at two speeds, as in Chapter 6. Both fit in four bytes, an
 
 ```cpp src/model.hpp
 struct Prob {
-    uint16_t slow;  // the probability of a 1, with the top bit flipped
-    uint16_t fast;  // the same in the top 11 bits, times seen (up to 31) below
+    ...
     ...
         a += ((target - a) * kTables.rate[n < 28 ? n : 28]) >> 16;
         b += ((target - b) * kTables.rate[n < 4 ? n : 4]) >> 16;
