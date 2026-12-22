@@ -3,9 +3,10 @@
 // File:  "PITH" version, then blocks, then an end mark and a CRC-32 of the input.
 // Block: type (1 packed, 2 stored), raw length, and for packed blocks the
 //        payload length and payload.
-// Payload: what was done before the sort (0 for nothing), BWT primary index, the size of the first walk, then the two walks
-//        over the sorted block, arithmetic coded: middle to end, and middle
-//        back to start. Neither needs the other, so both can run at once.
+// Payload: what was done to the block first (0 for nothing), the sort index if
+//        it was sorted, the size of the first walk, then the two walks,
+//        arithmetic coded: middle to end, and middle back to start. Neither
+//        needs the other, so both can run at once.
 #pragma once
 #include <algorithm>
 #include <atomic>
@@ -241,98 +242,163 @@ inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n,
     return out;
 }
 
+// Pack everything `read` has to give and hand the result to `write`, a few
+// blocks at a time, so the input can be bigger than memory.
+//   size_t read(uint8_t* to, size_t n)   fills all n unless the input ends
+//   void write(const uint8_t* from, size_t n)
 // The output is the same whatever the number of threads.
+template <class Read, class Write>
+void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threads = 0, Progress* progress = nullptr) {
+    if (block == 0 || block > kMaxBlock) throw std::runtime_error("bad block size");
+    const size_t workers = worker_count(threads, block, size_t(-1));
+    const uint8_t head[5] = {'P', 'I', 'T', 'H', kVersion};
+    write(head, sizeof head);
+    uint32_t crc = 0;
+    for (bool more = true; more;) {
+        std::vector<std::vector<uint8_t>> raw, packed;
+        while (more && raw.size() < workers) {
+            std::vector<uint8_t> b(block);
+            const size_t got = read(b.data(), block);
+            more = got == block;
+            if (got == 0) break;
+            b.resize(got);
+            crc = crc32(b.data(), got, crc);
+            raw.push_back(std::move(b));
+        }
+        if (raw.empty()) break;
+        packed.resize(raw.size());
+        Spare spare(thread_count(threads) - raw.size());
+        run_jobs(raw.size(), workers, spare, [&](size_t i) { packed[i] = pack_block(raw[i].data(), raw[i].size(), spare, progress); });
+        for (size_t i = 0; i < raw.size(); i++) {
+            const bool shrank = packed[i].size() + 4 < raw[i].size();
+            const std::vector<uint8_t>& body = shrank ? packed[i] : raw[i];
+            std::vector<uint8_t> lead = {uint8_t(shrank ? 1 : 2)};
+            put_u32(lead, uint32_t(raw[i].size()));
+            if (shrank) put_u32(lead, uint32_t(body.size()));
+            write(lead.data(), lead.size());
+            write(body.data(), body.size());
+        }
+    }
+    std::vector<uint8_t> tail = {0};
+    put_u32(tail, crc);
+    write(tail.data(), tail.size());
+}
+
+// The start of a block: type, raw length and the length of what follows.
+struct BlockHead {
+    uint8_t type = 0;  // 0 is the end mark
+    size_t raw = 0, len = 0;
+    template <class Read>
+    static BlockHead from(Read read) {
+        auto need = [&](uint8_t* to, size_t n) {
+            if (read(to, n) != n) throw std::runtime_error("truncated input");
+        };
+        auto u32 = [&] {
+            uint8_t b[4];
+            need(b, 4);
+            return size_t(b[0]) | size_t(b[1]) << 8 | size_t(b[2]) << 16 | size_t(b[3]) << 24;
+        };
+        BlockHead h;
+        need(&h.type, 1);
+        if (h.type == 0) return h;
+        if (h.type > 2) throw std::runtime_error("corrupt block");
+        h.raw = u32();
+        h.len = h.type == 1 ? u32() : h.raw;
+        // A packed block is always smaller than what it holds, though not
+        // unbelievably so.
+        if (h.raw == 0 || h.raw > kMaxBlock || h.len > h.raw || h.raw / kMostBytes > h.len)
+            throw std::runtime_error("corrupt block");
+        return h;
+    }
+};
+
+// The way back. Blocks are written out before the checksum at the end has been
+// read, so if this throws, whatever was written must be thrown away.
+template <class Read, class Write>
+void unpack_stream(Read read, Write write, int threads = 0, Progress* progress = nullptr) {
+    uint8_t head[5];
+    if (read(head, 5) != 5 || memcmp(head, "PITH", 4) != 0) throw std::runtime_error("not a pith file");
+    if (head[4] != kVersion) throw std::runtime_error("packed by a different version of pith");
+    uint32_t crc = 0;
+    BlockHead next = BlockHead::from(read);
+    while (next.type != 0) {
+        std::vector<BlockHead> heads;
+        std::vector<std::vector<uint8_t>> body, out;
+        size_t held = 0;
+        // At least one block, and no more than 64 MiB of output at a time.
+        while (next.type != 0 && heads.size() < thread_count(threads) && (heads.empty() || held + next.raw <= kMaxBlock)) {
+            std::vector<uint8_t> b(next.len);
+            if (read(b.data(), next.len) != next.len) throw std::runtime_error("truncated input");
+            held += next.raw;
+            heads.push_back(next);
+            body.push_back(std::move(b));
+            next = BlockHead::from(read);
+        }
+        out.resize(heads.size());
+        Spare spare(thread_count(threads) - heads.size());
+        run_jobs(heads.size(), heads.size(), spare, [&](size_t i) {
+            if (heads[i].type == 1) {
+                out[i] = unpack_block(body[i].data(), body[i].size(), heads[i].raw, spare, progress);
+            } else {
+                out[i].swap(body[i]);
+                if (progress) progress->add(4 * heads[i].raw);
+            }
+        });
+        for (const std::vector<uint8_t>& b : out) {
+            crc = crc32(b.data(), b.size(), crc);
+            write(b.data(), b.size());
+        }
+    }
+    uint8_t sum[4], extra;
+    if (read(sum, 4) != 4) throw std::runtime_error("truncated input");
+    if (read(&extra, 1) != 0) throw std::runtime_error("extra bytes after the end");
+    if (crc != (uint32_t(sum[0]) | uint32_t(sum[1]) << 8 | uint32_t(sum[2]) << 16 | uint32_t(sum[3]) << 24))
+        throw std::runtime_error("checksum mismatch");
+}
+
+// The same two for data already in memory.
+struct FromMemory {
+    const uint8_t* p;
+    size_t left;
+    size_t operator()(uint8_t* to, size_t n) {
+        n = std::min(n, left);
+        if (n) memcpy(to, p, n);
+        p += n;
+        left -= n;
+        return n;
+    }
+};
+
 inline std::vector<uint8_t> compress(const uint8_t* s, size_t n, size_t block = kDefaultBlock,
                                      int threads = 0, Progress* progress = nullptr) {
-    if (block == 0 || block > kMaxBlock) throw std::runtime_error("bad block size");
-    size_t count = n / block + (n % block != 0);
-    std::vector<std::vector<uint8_t>> packed(count);
-    size_t workers = worker_count(threads, block, count);
-    Spare spare(thread_count(threads) - workers);
-    run_jobs(count, workers, spare, [&](size_t i) {
-        packed[i] = pack_block(s + i * block, std::min(block, n - i * block), spare, progress);
-    });
-    std::vector<uint8_t> out = {'P', 'I', 'T', 'H', kVersion};
-    for (size_t i = 0; i < count; i++) {
-        const uint8_t* raw = s + i * block;
-        size_t len = std::min(block, n - i * block);
-        if (packed[i].size() + 4 < len) {
-            out.push_back(1);
-            put_u32(out, uint32_t(len));
-            put_u32(out, uint32_t(packed[i].size()));
-            out.insert(out.end(), packed[i].begin(), packed[i].end());
-        } else {
-            out.push_back(2);
-            put_u32(out, uint32_t(len));
-            out.insert(out.end(), raw, raw + len);
-        }
-        std::vector<uint8_t>().swap(packed[i]);
-    }
-    out.push_back(0);
-    put_u32(out, crc32(s, n));
+    if (block > n) block = std::max<size_t>(1, std::min(n, kMaxBlock));  // no need for more
+    std::vector<uint8_t> out;
+    FromMemory in{s, n};
+    pack_stream([&](uint8_t* to, size_t k) { return in(to, k); },
+                [&](const uint8_t* p, size_t k) { out.insert(out.end(), p, p + k); }, block, threads, progress);
     return out;
 }
 
 inline std::vector<uint8_t> decompress(const uint8_t* p, size_t n, int threads = 0,
                                        Progress* progress = nullptr) {
-    if (n < 5 || memcmp(p, "PITH", 4) != 0) throw std::runtime_error("not a pith file");
-    Cursor in{p + 4, p + n};
-    if (in.byte() != kVersion) throw std::runtime_error("packed by a different version of pith");
-
-    // Read every block header first, so a damaged one is refused before any
-    // work is done.
-    struct Block {
-        const uint8_t* p;
-        size_t len, raw;
-        bool packed;
-    };
-    std::vector<Block> blocks;
-    size_t largest = 1;
-    while (uint8_t type = in.byte()) {
-        if (type > 2) throw std::runtime_error("corrupt block");
-        size_t raw = in.u32(), len = type == 1 ? in.u32() : raw;
-        if (raw == 0 || raw > kMaxBlock) throw std::runtime_error("corrupt block");
-        if (raw / kMostBytes > len) throw std::runtime_error("corrupt block");
-        if (size_t(in.end - in.p) < len) throw std::runtime_error("truncated input");
-        blocks.push_back({in.p, len, raw, type == 1});
-        in.p += len;
-        largest = std::max(largest, raw);
-    }
-    uint32_t want = in.u32();
-    if (in.p != in.end) throw std::runtime_error("extra bytes after the end");
-
     std::vector<uint8_t> out;
-    size_t workers = worker_count(threads, largest, std::max<size_t>(1, blocks.size()));
-    for (size_t from = 0; from < blocks.size(); from += workers) {
-        size_t count = std::min(workers, blocks.size() - from);
-        std::vector<std::vector<uint8_t>> part(count);
-        Spare spare(thread_count(threads) - count);
-        run_jobs(count, workers, spare, [&](size_t i) {
-            const Block& b = blocks[from + i];
-            if (b.packed) part[i] = unpack_block(b.p, b.len, b.raw, spare, progress);
-            else {
-                part[i].assign(b.p, b.p + b.raw);
-                if (progress) progress->add(4 * b.raw);
-            }
-        });
-        for (std::vector<uint8_t>& b : part) out.insert(out.end(), b.begin(), b.end());
-    }
-    if (want != crc32(out.data(), out.size())) throw std::runtime_error("checksum mismatch");
+    FromMemory in{p, n};
+    unpack_stream([&](uint8_t* to, size_t k) { return in(to, k); },
+                  [&](const uint8_t* b, size_t k) { out.insert(out.end(), b, b + k); }, threads, progress);
     return out;
 }
 
 // The size a pith file will unpack to, from its block headers alone. 0 if
-// they do not add up.
-inline uint64_t unpacked_size(const uint8_t* p, size_t n) {
-    if (n < 5 || memcmp(p, "PITH", 4) != 0) return 0;
-    Cursor in{p + 5, p + n};
+// they do not add up. skip(n) passes over n bytes.
+template <class Read, class Skip>
+uint64_t unpacked_size(Read read, Skip skip) {
+    uint8_t head[5];
     uint64_t total = 0;
     try {
-        while (uint8_t type = in.byte()) {
-            size_t raw = in.u32(), len = type == 1 ? in.u32() : raw;
-            if (size_t(in.end - in.p) < len) return 0;
-            in.p += len;
-            total += raw;
+        if (read(head, 5) != 5 || memcmp(head, "PITH", 4) != 0 || head[4] != kVersion) return 0;
+        for (BlockHead h = BlockHead::from(read); h.type != 0; h = BlockHead::from(read)) {
+            skip(h.len);
+            total += h.raw;
         }
     } catch (const std::exception&) {
         return 0;

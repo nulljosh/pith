@@ -61,15 +61,23 @@ struct Job {
         started = clock_now();
         thread = std::thread([this, path] {
             try {
-                Bytes in = read_all(path.string().c_str());
-                in_size = in.size();
-                total = 4 * (unpack ? pith::unpacked_size(in.data(), in.size()) : in.size());
-                Bytes out = unpack ? pith::decompress(in.data(), in.size(), 0, &progress)
-                                   : pith::compress(in.data(), in.size(), pith::kDefaultBlock, 0, &progress);
+                Input in(path.string());
+                auto read = [&](uint8_t* to, size_t n) { return in.read(to, n); };
+                if (unpack) {
+                    total = 4 * pith::unpacked_size(read, [&](size_t n) { in.skip(n); });
+                    in.rewind();
+                } else {
+                    total = 4 * uint64_t(std::filesystem::file_size(path));
+                }
+                const std::filesystem::path to = free_name(path, unpack);
+                Output out(to.string(), path.string());
+                auto write = [&](const uint8_t* from, size_t n) { out.write(from, n); };
+                if (unpack) pith::unpack_stream(read, write, 0, &progress);
+                else pith::pack_stream(read, write, pith::kDefaultBlock, 0, &progress);
                 if (progress.stop) throw std::runtime_error("stopped");
-                out_size = out.size();
-                std::filesystem::path to = free_name(path, unpack);
-                write_all(to.string().c_str(), out);
+                in_size = in.count;
+                out_size = out.count;
+                out.finish();
                 saved_path = to;
                 saved_as = to.filename().string();
             } catch (const std::exception& e) {

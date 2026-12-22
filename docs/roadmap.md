@@ -1,6 +1,6 @@
 # Roadmap
 
-Pith is at 9.5. Each number below is one idea finished, not a date. The direction: the smallest files a block-sorting compressor can make, at a speed people will wait for, on every machine Joshua uses. Always lossless: what goes in comes back byte for byte.
+Pith is at 9.6. Each number below is one idea finished, not a date. The direction: the smallest files a block-sorting compressor can make, at a speed people will wait for, on every machine Joshua uses. Always lossless: what goes in comes back byte for byte.
 
 ## Who does what
 
@@ -38,7 +38,7 @@ Every line ends with the Claude model that should do it. Filter with `grep -F '[
 - [x] 9.5. Programs predicted without a sort: 13 to 16 percent under xz, from level with it. 7.41 `[fable]`
 - [x] 4. Terminal UI: pick files, watch the passes fill in, see the ratio live `[opus]`
 - [x] 5. Threads: one block per core, same bytes out whatever the core count `[opus]`
-- [ ] 6. Streaming: pipes and files bigger than memory `[opus]`
+- [x] 6. Streaming: pipes and files bigger than memory. Done in 9.6 `[opus]`
 - [x] 7. Outward from the middle in place of halving gaps: middle-out now costs nothing against left to right `[fable]`
 - [x] 8. Mac app: drop a file, watch it shrink. Universal, from GitHub releases `[opus]`
 - [x] 9. Two-speed estimates, window counts and a final correction stage. 429,428 on Canterbury, 6.55 `[fable]`

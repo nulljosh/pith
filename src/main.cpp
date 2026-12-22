@@ -86,10 +86,14 @@ int main(int argc, char** argv) {
     try {
         if (cmd == "bench" && a < argc) return bench(argc - a, argv + a, block, threads);
         if (argc - a != 2) return usage();
-        Bytes in = read_all(argv[a]);
-        if (cmd == "c") write_all(argv[a + 1], pith::compress(in.data(), in.size(), block, threads));
-        else if (cmd == "d") write_all(argv[a + 1], pith::decompress(in.data(), in.size(), threads));
-        else return usage();
+        if (cmd != "c" && cmd != "d") return usage();
+        Input in(argv[a]);
+        Output out(argv[a + 1], argv[a]);
+        auto read = [&](uint8_t* to, size_t n) { return in.read(to, n); };
+        auto write = [&](const uint8_t* from, size_t n) { out.write(from, n); };
+        if (cmd == "c") pith::pack_stream(read, write, block, threads);
+        else pith::unpack_stream(read, write, threads);
+        out.finish();
     } catch (const std::exception& e) {
         fprintf(stderr, "pith: %s\n", e.what());
         return 1;

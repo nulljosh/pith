@@ -10,6 +10,23 @@ cmp "$dir/in" "$dir/out"
 ./pith c -b 1 - - < "$dir/in" | ./pith d - - | cmp - "$dir/in"
 if ./pith d "$dir/in" "$dir/nope" 2>/dev/null; then echo "FAIL accepted a non-pith file"; exit 1; fi
 if ./pith c src "$dir/nope" 2>/dev/null; then echo "FAIL packed a folder as an empty file"; exit 1; fi
+[ ! -e "$dir/nope" ] || { echo "FAIL left something behind"; exit 1; }
+# Cut short or changed near the end: found out late, and still nothing is written.
+size=$(wc -c < "$dir/packed")
+head -c $((size - 3)) "$dir/packed" > "$dir/short"
+if ./pith d "$dir/short" "$dir/nope" 2>/dev/null; then echo "FAIL accepted a short file"; exit 1; fi
+{ head -c $((size - 1)) "$dir/packed"; printf '\377\377'; } > "$dir/long"
+if ./pith d "$dir/long" "$dir/nope" 2>/dev/null; then echo "FAIL accepted a wrong checksum"; exit 1; fi
+[ ! -e "$dir/nope" ] || { echo "FAIL left something behind"; exit 1; }
+cp "$dir/in" "$dir/keep"
+./pith d "$dir/short" "$dir/keep" 2>/dev/null || cmp "$dir/in" "$dir/keep"
+# A pipe that hands over a little at a time gives the same bytes as a file.
+i=0; while [ $i -lt 200 ]; do cat "$dir/in"; i=$((i + 1)); done > "$dir/big"
+dd if="$dir/big" bs=1000 2>/dev/null | ./pith c -b 1 -t 3 - "$dir/a"
+./pith c -b 1 "$dir/big" "$dir/b"
+cmp "$dir/a" "$dir/b"
+./pith d - - < "$dir/a" | cmp - "$dir/big"
+: > "$dir/empty"; ./pith c "$dir/empty" - | ./pith d - - | cmp - "$dir/empty"
 cp "$dir/in" "$dir/self"
 chmod 600 "$dir/self"
 ln -s self "$dir/link"

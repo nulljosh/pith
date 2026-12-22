@@ -141,7 +141,7 @@ payload what was done before the sort (varint): the record width times 8, plus
 
 A block that will not shrink is stored as is (type 2), so the worst case is 5 bytes of overhead per block plus 10 for the file. Blocks share nothing, so each one can be unpacked alone.
 
-The decoder reads every block header before it does any work. It refuses a length that cannot be real, a block that does not end exactly where it should, extra bytes after the end, and data that fails the CRC. The test suite damages a file 400 different ways and confirms each one is refused.
+The decoder checks each block header before it unpacks the block. It refuses a length that cannot be real, a block that does not end exactly where it should, extra bytes after the end, and data that fails the CRC. The test suite damages a file 400 different ways and confirms each one is refused.
 
 ## 4. Results
 
@@ -229,7 +229,7 @@ On a 2017 iMac (Core i5-7500, one thread) pith packs the corpus at about 4.1 MB 
 
 Pith is a study of one idea, not a replacement for zstd or xz.
 
-It holds a whole file in memory and uses about 60 MB more for each core at work.
+It reads and writes a few blocks at a time, so a file can be bigger than memory. Four cores at work on 4 MiB blocks take about 350 MB in all.
 
 A file under 4 MiB uses two cores at most, and the sort uses only one of them.
 
@@ -241,7 +241,6 @@ It is not state of the art. Context mixing compressors such as PAQ and cmix pack
 
 1. More speed on one core, for programs above all.
 2. The same unsorted model for text, which would be smaller still but five times slower, as a choice.
-3. Stream the input, so a file can be bigger than memory.
 
 ## References
 

@@ -16,7 +16,7 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `examples/`, `docs/usage.md`, `icon.svg`, `brand/`.
 - `mac/`: the Mac app, SwiftUI over `src/job.hpp`. `mac/build.sh` builds it, `mac/qa.sh` tests it offscreen and leaves pictures in `build/qa`.
 - `src/job.hpp`: one file packed or unpacked on its own thread, shared by the terminal screen and the Mac app.
-- `src/tui.hpp`: the terminal screen, plain ANSI. `src/files.hpp`: whole-file reads and safe writes.
+- `src/tui.hpp`: the terminal screen, plain ANSI. `src/files.hpp`: reads a piece at a time, and writes that only land when they are complete.
 - `src/main.cpp`: the `pith` command (`c`, `d`, `bench`, `tui`). Only `bench` uses zlib.
 - `tests/test.cpp`, `tests/cli.sh`, `tests/tui.py` (drives the screen through a pty): run with `make test`, print PASS or FAIL.
 - `docs/whitepaper.md`: the design and the measured results.

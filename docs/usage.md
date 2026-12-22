@@ -45,13 +45,15 @@ Options:
 | `-b <MiB>` | Block size, 1 to 64. Default 4. Bigger blocks pack better and use more memory. For `c` and `bench`. |
 | `-t <n>` | Threads, 1 to 256. Default one per core. The output is the same whatever you pick. |
 
-The output is written beside the target and moved into place at the end, so a failed run leaves the old file alone.
+The output is written beside the target and moved into place at the end, so a failed run leaves the old file alone. In a pipe there is no taking it back: if `pith d` exits with 1, throw away what it wrote.
+
+Files are read and written a few blocks at a time, so they can be bigger than memory.
 
 Pith exits with 0 on success, 1 on a bad or damaged file, 2 on bad arguments.
 
 ## As a library
 
-The codec is header only. Compile with `-pthread`. Include `src/codec.hpp` and call two functions. Both take a thread count as an optional last argument.
+The codec is header only. Compile with `-pthread`. Include `src/codec.hpp` and call two functions. Both take a thread count as an optional last argument. For data that does not fit in memory, `pack_stream` and `unpack_stream` take a function that reads and one that writes.
 
 ```cpp
 #include "src/codec.hpp"
