@@ -10,10 +10,16 @@
 <meta property="og:title" content="Pith. Compression that starts in the middle.">
 <meta property="og:description" content="Smaller than gzip, bzip2 and xz on the Canterbury corpus.">
 <meta property="og:url" content="https://pith.jaybulb.com/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://pith.jaybulb.com/og.png?v=1">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="An orange cut in half over blue hills, with the words Start in the middle.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://pith.jaybulb.com/">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="tokens.css?v=1">
-<link rel="stylesheet" href="landing.css?v=6">
+<link rel="stylesheet" href="landing.css?v=7">
 <link rel="stylesheet" href="hero.css?v=4">
 </head>
 <body>
@@ -65,26 +71,40 @@
     <div style="--w:74.2"><b>bzip2</b><i></i><span>542,710</span></div>
     <div style="--w:100"><b>gzip</b><i></i><span>731,193</span></div>
   </div>
-  <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md#4-results">Every file, in the paper</a></p>
+  <h3 class="vs">File by file, next to xz.</h3>
+  <p class="sub">The line is xz. Ten files beat it, one does not.</p>
+  <div class="bars files" role="group" aria-label="Pith's size as a share of xz's, for each file">
+      <div tabindex="0" style="--w:34.1" data-tip="16,760 bytes with pith, 49,124 with xz"><b>a spreadsheet<small>kennedy.xls</small></b><i></i><span>66% smaller</span></div>
+      <div tabindex="0" style="--w:68.3" data-tip="28,702 bytes with pith, 42,000 with xz"><b>a fax scan<small>ptt5</small></b><i></i><span>32% smaller</span></div>
+      <div tabindex="0" style="--w:81.3" data-tip="134,519 bytes with pith, 165,420 with xz"><b>a poem<small>plrabn12.txt</small></b><i></i><span>19% smaller</span></div>
+      <div tabindex="0" style="--w:82.7" data-tip="98,834 bytes with pith, 119,508 with xz"><b>a report<small>lcet10.txt</small></b><i></i><span>17% smaller</span></div>
+      <div tabindex="0" style="--w:82.8" data-tip="40,157 bytes with pith, 48,500 with xz"><b>a novel<small>alice29.txt</small></b><i></i><span>17% smaller</span></div>
+      <div tabindex="0" style="--w:83.3" data-tip="37,096 bytes with pith, 44,544 with xz"><b>a play<small>asyoulik.txt</small></b><i></i><span>17% smaller</span></div>
+      <div tabindex="0" style="--w:89.9" data-tip="1,169 bytes with pith, 1,300 with xz"><b>Lisp source<small>grammar.lsp</small></b><i></i><span>10% smaller</span></div>
+      <div tabindex="0" style="--w:90.8" data-tip="1,653 bytes with pith, 1,820 with xz"><b>a manual page<small>xargs.1</small></b><i></i><span>9% smaller</span></div>
+      <div tabindex="0" style="--w:94.0" data-tip="7,196 bytes with pith, 7,652 with xz"><b>a web page<small>cp.html</small></b><i></i><span>6% smaller</span></div>
+      <div tabindex="0" style="--w:94.9" data-tip="2,880 bytes with pith, 3,036 with xz"><b>C source<small>fields.c</small></b><i></i><span>5% smaller</span></div>
+      <div tabindex="0" style="--w:120.7" data-tip="11,422 bytes with pith, 9,460 with xz"><b>a program<small>sum</small></b><i></i><span>21% larger</span></div>
+  </div>
+  <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md#4-results">Every number, in the paper</a></p>
 </section>
 
 <section class="say own" aria-label="Numbers">
   <h2>Every number is a real file.</h2>
-  <p>Each one was packed, unpacked and compared with the original before it went in the table.</p>
+  <p>Each one was packed, unpacked and checked against the original.</p>
   <dl class="facts">
     <div><dt>times smaller, whole corpus</dt><dd>7.4<small>x</small></dd></div>
     <div><dt>files smaller than gzip and bzip2</dt><dd>11<small>of 11</small></dd></div>
-    <div><dt>things it depends on</dt><dd>0</dd></div>
+    <div><dt>dependencies</dt><dd>0</dd></div>
   </dl>
 </section>
 
 <section class="sec" id="how">
   <h2>How it works.</h2>
-  <p class="sub">Line up, sort, walk out from the middle, guess, write.</p>
+  <p class="sub">Line up, sort, walk out, guess, write.</p>
   <div class="grid">
     <div class="tile full"><h3>Both ways at once.</h3><p>One walk goes from the middle byte to the end. The other goes from the middle back to the start. Neither needs the other, so two cores can share one block.</p>
-<pre class="passes">walk 1                               <b>0</b>   <b>1</b>   <b>2</b>   <b>3</b>   <b>4</b>   <b>5</b>   <b>6</b>   <b>7</b>
-walk 2   <b>6</b>   <b>5</b>   <b>4</b>   <b>3</b>   <b>2</b>   <b>1</b>   <b>0</b></pre></div>
+<div class="passes" role="img" aria-label="Fifteen bytes. One walk goes from the middle to the start, the other from the middle to the end."><span>To the start</span><span>To the end</span><i>6</i><i>5</i><i>4</i><i>3</i><i>2</i><i>1</i><i class=mid>0</i><i class=mid>0</i><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i><i>6</i><i>7</i></div></div>
     <div class="tile"><h3>Sort.</h3><p>A block is rearranged so bytes that are followed by similar text sit together. Nothing is lost.</p></div>
     <div class="tile big"><h3>Same again?</h3><p>After the sort, equal bytes sit side by side. So the first question is always: is this byte the same as the last one? In a long run the answer costs about a hundredth of a bit.</p></div>
     <div class="tile big"><h3>It learns as it goes.</h3><p>Eleven small tables each give an estimate. A mixer blends them and trusts the ones that were right on this file. There is nothing to train and nothing to ship.</p></div>
@@ -152,7 +172,7 @@ cd pith &amp;&amp; make &amp;&amp; ./pith</pre></div>
     <div><h3>Source</h3><ul><li><a href="https://github.com/nulljosh/pith">GitHub</a></li><li><a href="https://github.com/nulljosh/pith/tree/main/examples">Examples</a></li></ul></div>
     <div><h3>Project</h3><ul><li><a href="brand/">Brand kit</a></li><li><a href="mailto:info@jaybulb.com?subject=Pith">Feedback</a></li></ul></div>
   </nav>
-  <p class="fine">Pith &middot; &copy; 2026 Joshua Trommel &middot; Apache 2.0</p>
+  <p class="fine">Pith 8.0 &middot; &copy; 2026 Joshua Trommel &middot; Apache 2.0</p>
   <div class="word-band" aria-hidden="true"><canvas class="word-canvas"></canvas></div>
 </footer>
 <script src="motion.js?v=1" defer></script>

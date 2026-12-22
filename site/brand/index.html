@@ -7,14 +7,14 @@
 <meta name="description" content="Pith's mark, colour, type, space and components, in one page.">
 <link rel="icon" href="../icon.svg">
 <link rel="stylesheet" href="../tokens.css?v=1">
-<link rel="stylesheet" href="../landing.css?v=1">
+<link rel="stylesheet" href="../landing.css?v=7">
 <style>
 .kit { max-width: 1020px; margin: 0 auto; padding: 120px 20px 24px; }
 .kit h1 { font-size: clamp(44px, 7vw, 92px); line-height: 1; letter-spacing: -.035em; }
 .kit > p { color: var(--sub); max-width: 54ch; margin-top: 16px; }
 .kit h2 { font-size: 32px; line-height: 40px; letter-spacing: -.02em; margin: 72px 0 24px; }
 .marks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.marks div { display: grid; place-items: center; aspect-ratio: 1; border-radius: 14px; border: 1px solid var(--border); background: var(--card); }
+.marks div { display: grid; place-items: center; place-content: center; grid-template-columns: 100%; aspect-ratio: 1; border-radius: 14px; border: 1px solid var(--border); background: var(--card); }
 .marks img { width: 56%; } .marks .n { background: var(--night); color: #fff; border-color: transparent; } .marks .o { background: var(--peel); color: #fff; border-color: transparent; }
 .marks i { width: 56%; aspect-ratio: 1; background: currentColor; -webkit-mask: url(../mark.svg) center / contain no-repeat; mask: url(../mark.svg) center / contain no-repeat; }
 .sw { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }

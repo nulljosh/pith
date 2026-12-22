@@ -26,7 +26,7 @@ pre { margin: 0; }
 /* sections */
 .sec { max-width: 1020px; margin: 0 auto; padding: 72px 20px 48px; }
 .sec > h2, .say h2, .specs > h2 { font-size: 40px; line-height: 48px; font-weight: 600; letter-spacing: -.022em; text-align: center; }
-.sub { color: var(--sub); text-align: center; max-width: 520px; margin: 12px auto 40px; }
+.sub { text-wrap: balance; color: var(--sub); text-align: center; max-width: 520px; margin: 12px auto 40px; }
 .say { max-width: 680px; margin: 0 auto; padding: 48px 20px; text-align: center; }
 .say p { color: var(--sub); margin: 12px auto 0; max-width: 54ch; }
 .more { text-align: center; margin-top: 12px; }
@@ -168,9 +168,21 @@ footer { padding: 72px 0 0; overflow: hidden; color: var(--sub); font-size: 13px
 .bars .us i { background: var(--peel); }
 .bars span { color: var(--sub); font-variant-numeric: tabular-nums; text-align: right; }
 .bars .us span { color: var(--text); font-weight: 600; }
-.passes { color: var(--sub); } .passes b { color: var(--accent); }
+.passes { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 4px; margin-top: 20px; padding: 16px; border-radius: 10px; background: var(--bg); }
+.passes span { grid-column: span 7; color: var(--sub); font-size: 13px; line-height: 20px; } .passes span + span { grid-column: span 8; text-align: right; }
+.passes i { display: grid; place-items: center; height: 36px; border-radius: 6px; background: var(--card); color: var(--text); font: 600 14px/1 var(--mono); }
+.passes .mid { background: var(--peel); color: #16181d; }
+/* pith as a share of xz: the axis runs to 125 percent, with xz's line at 100 */
+.vs { margin-top: 72px; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -.02em; text-align: center; }
+.files { position: relative; gap: 4px; }
+.bars.files div { grid-template-columns: 150px 1fr 96px; min-height: 40px; position: relative; border-radius: 8px; outline-offset: 2px; }
+.files b { line-height: 18px; } .files small { display: block; color: var(--sub); font: 400 12px/16px var(--mono); }
+.files i { height: 16px; border-radius: 0 4px 4px 0; background: var(--peel); width: calc(var(--w) * .8%); }
+.files div::before { content: ""; position: absolute; top: -2px; bottom: -2px; left: calc(162px + (100% - 270px) * .8); width: 2px; margin-left: -1px; background: var(--text); opacity: .55; z-index: 1; }
+.files div::after { content: attr(data-tip); position: absolute; left: 162px; bottom: calc(100% - 4px); padding: 6px 10px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; line-height: 18px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 2; }
+.files div:hover::after, .files div:focus-visible::after { opacity: 1; }
 @media (prefers-reduced-transparency: reduce) { .pill { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--bg); } }
-@media (max-width: 640px) { .bars div { grid-template-columns: 52px 1fr 76px; gap: 8px; } }
+@media (max-width: 640px) { .bars div { grid-template-columns: 52px 1fr 76px; gap: 8px; } .bars.files div { grid-template-columns: 104px 1fr 88px; } .files div::before { left: calc(112px + (100% - 208px) * .8); } .files div::after { left: 0; } .files span { font-size: 13px; } .passes { gap: 2px; padding: 10px; } .passes i { height: 28px; border-radius: 4px; font-size: 11px; } }
 
 /* the walk: 63 cells, three rows of 21, filled in pith's order */
 .walk .panes { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
