@@ -20,7 +20,7 @@ namespace pith {
 const size_t kMaxWidth = 1024;
 
 struct Shape {
-    enum Kind { kPlain, kColumns, kSteps, kX86, kArm, kLines };
+    enum Kind { kPlain, kColumns, kSteps, kX86, kArm, kLines, kDirect };
     Kind kind = kPlain;
     size_t width = 0;  // for columns and steps
     // In the file: the width times 8, plus the kind.
@@ -31,8 +31,10 @@ struct Shape {
         s.kind = Kind(kind);
         s.width = code >> 3;
         if (kind == kColumns || kind == kSteps) return s.width > 0 && s.width <= kMaxWidth;
-        return kind <= kLines && s.width == 0;
+        return kind <= kDirect && s.width == 0;
     }
+    // Sorted before it is modelled? Programs and the like are not.
+    bool sorts() const { return kind != kX86 && kind != kArm && kind != kDirect; }
 };
 
 // Every shape but kLines keeps the length.
@@ -114,49 +116,76 @@ inline Widths find_widths(const uint8_t* s, size_t n) {
     return found;
 }
 
-// The best shape for a block. `cost` gives the packed size of some bytes. It is
-// only asked about samples, one from each half, since a file can hold more than
-// one kind of thing. A shape has to save 2 percent of the sample to be used.
+// Text has almost no control characters. Programs and packed numbers do.
+inline bool looks_binary(const uint8_t* s, size_t n) {
+    size_t odd = 0;
+    for (size_t i = 0; i < n; i++) odd += s[i] < 32 && (s[i] < 9 || s[i] > 13);
+    return odd > n / 32;
+}
+
+// The best shape for a block. cost(s, n, shape) gives a packed size. It is
+// asked about samples, one from each half, since a file can hold more than one
+// kind of thing. A shape has to save 2 percent of the sample to be used.
 template <class Cost>
 Shape find_shape(const uint8_t* s, size_t n, Cost cost) {
     Shape best;
-    const Widths widths = find_widths(s, n);
-    const bool x86 = looks_x86(s, n), arm = looks_arm(s, n);
     const size_t half = n / 2, sample = std::min<size_t>(half, 32768);
     const uint8_t* at[2] = {s + (half - sample) / 2, s + half + (half - sample) / 2};
-    const bool sorted = looks_sorted(at[0], sample) || looks_sorted(at[1], sample);
-    if (widths.best == 0 && !x86 && !arm && !sorted) return best;
-    auto try_shape = [&](Shape::Kind kind, size_t w) {
+    const Widths widths = find_widths(s, n);
+    const bool lines = looks_sorted(at[0], sample) || looks_sorted(at[1], sample);
+    const bool binary = looks_binary(at[0], sample) || looks_binary(at[1], sample);
+    if (widths.best == 0 && !lines && !binary) return best;
+    auto try_shape = [&](Shape shape) { return cost(at[0], sample, shape) + cost(at[1], sample, shape); };
+    size_t least = try_shape(best);
+    least -= least / 50;
+    auto consider = [&](Shape::Kind kind, size_t w) {
         Shape shape;
         shape.kind = kind;
         shape.width = w;
-        return cost(arrange(at[0], sample, shape)) + cost(arrange(at[1], sample, shape));
-    };
-    size_t least = try_shape(Shape::kPlain, 0);
-    least -= least / 50;
-    auto consider = [&](Shape::Kind kind, size_t w) {
-        size_t size = try_shape(kind, w);
+        const size_t size = try_shape(shape);
         if (size >= least) return;
         least = size;
-        best.kind = kind;
-        best.width = w;
+        best = shape;
     };
-    if (sorted) consider(Shape::kLines, 0);
-    if (x86) consider(Shape::kX86, 0);
-    if (arm) consider(Shape::kArm, 0);
-    if (widths.best == 0) return best;
-    for (size_t w : {widths.shortest, widths.best}) {
-        consider(Shape::kColumns, w);
-        consider(Shape::kSteps, w);
-        if (widths.best == widths.shortest) break;
+    if (lines) consider(Shape::kLines, 0);
+    if (widths.best) {
+        for (size_t w : {widths.shortest, widths.best}) {
+            consider(Shape::kColumns, w);
+            consider(Shape::kSteps, w);
+            if (widths.best == widths.shortest) break;
+        }
+        // Numbers often look alike every 4 bytes and pack best as pairs.
+        if (widths.shortest % 2 == 0) consider(Shape::kColumns, widths.shortest / 2);
     }
-    // Numbers often look alike every 4 bytes and pack best as pairs.
-    if (widths.shortest % 2 == 0) consider(Shape::kColumns, widths.shortest / 2);
     // The numbers in a list have one width until they gain a digit, and a sample
     // cannot tell. It is rare for both to look good, so then try them in full.
-    if (sorted && best.width > 0 && cost(lines_out(s, n)) < cost(arrange(s, n, best))) {
-        best.kind = Shape::kLines;
-        best.width = 0;
+    if (lines && best.width > 0) {
+        Shape listed;
+        listed.kind = Shape::kLines;
+        if (cost(s, n, listed) < cost(s, n, best)) best = listed;
+    }
+    if (!binary || best.kind != Shape::kPlain) return best;
+
+    // Would it do better unsorted? That takes several times as long, so it has
+    // to save 5 percent, and its model learns slowly, so it needs a longer look:
+    // all of a small block, or 64 KiB from each half and a point of leeway.
+    const bool all = n <= 131072;
+    const size_t look = all ? n : 65536;
+    auto longer = [&](Shape shape) {
+        if (all) return cost(s, n, shape);
+        return cost(s + (half - look) / 2, look, shape) + cost(s + half + (half - look) / 2, look, shape);
+    };
+    least = longer(best);
+    least -= least / (all ? 20 : 25);
+    const bool x86 = looks_x86(s, n), arm = looks_arm(s, n);
+    for (Shape::Kind kind : {Shape::kX86, Shape::kArm, Shape::kDirect}) {
+        if (kind == Shape::kX86 ? !x86 : kind == Shape::kArm ? !arm : x86 || arm) continue;
+        Shape shape;
+        shape.kind = kind;
+        const size_t size = longer(shape);
+        if (size >= least) continue;
+        least = size;
+        best = shape;
     }
     return best;
 }

@@ -2,7 +2,7 @@
 
 ## Download
 
-Files packed by an older version open only with that version. The format last changed in 9.0.
+Files packed by an older version open only with that version. The format last changed in 9.5.
 
 The [latest release](https://github.com/nulljosh/pith/releases/latest) has the Mac app (macOS 13 or later, Apple silicon and Intel) and a Linux program for x86-64 and arm64 that needs nothing installed.
 

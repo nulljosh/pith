@@ -19,12 +19,13 @@
 
 #include "bwt.hpp"
 #include "coder.hpp"
+#include "direct.hpp"
 #include "model.hpp"
 #include "records.hpp"
 
 namespace pith {
 
-const uint8_t kVersion = 9;
+const uint8_t kVersion = 10;
 const size_t kMaxBlock = size_t(64) << 20;
 const size_t kDefaultBlock = size_t(4) << 20;
 
@@ -153,30 +154,49 @@ void run_pair(Spare& spare, Job job) {
     if (both) spare.give();
 }
 
-inline std::vector<uint8_t> pack_shaped(const uint8_t* s, size_t n, Shape shape, Spare& spare,
-                                        Progress* progress) {
-    std::vector<uint8_t> arranged;
-    if (shape.kind != Shape::kPlain) arranged = arrange(s, n, shape);
-    if (arranged.size() > n) shape = Shape();  // lines with nothing in common
-    const size_t raw = n;
-    if (shape.kind != Shape::kPlain) s = arranged.data(), n = arranged.size();
-    uint32_t primary;
-    std::vector<uint8_t> sorted = bwt_forward(s, n, primary);
-    std::vector<uint8_t>().swap(arranged);
-    if (progress) progress->add(raw + 3 * (raw - n));
+// The two walks, out from the middle, each with its own model and output.
+template <class M>
+void pack_walks(uint8_t* b, size_t n, std::vector<uint8_t> (&walk)[2], Spare& spare, Progress* progress) {
     const size_t mid = n / 2;
-    std::vector<uint8_t> walk[2];
     run_pair(spare, [&](size_t i) {
         Encoder enc(walk[i]);
-        Model model(n - mid);
-        if (i == 0) model.walk(enc, sorted.data() + mid, 1, n - mid, progress);
-        else model.walk(enc, sorted.data() + mid - 1, -1, mid, progress);
+        M model(n - mid);
+        if (i == 0) model.walk(enc, b + mid, 1, n - mid, progress);
+        else model.walk(enc, b + mid - 1, -1, mid, progress);
         enc.finish();
     });
+}
+
+template <class M>
+void unpack_walks(uint8_t* b, size_t n, const uint8_t* p, const uint8_t* cut, const uint8_t* end, Spare& spare,
+                  Progress* progress) {
+    const size_t mid = n / 2;
+    run_pair(spare, [&](size_t i) {
+        Decoder dec(i == 0 ? p : cut, i == 0 ? cut : end);
+        M model(n - mid);
+        if (i == 0) model.walk(dec, b + mid, 1, n - mid, progress);
+        else model.walk(dec, b + mid - 1, -1, mid, progress);
+        if (!dec.done()) throw std::runtime_error("corrupt block");
+    });
+}
+
+inline std::vector<uint8_t> pack_shaped(const uint8_t* s, size_t n, Shape shape, Spare& spare,
+                                        Progress* progress) {
+    const size_t raw = n;
+    std::vector<uint8_t> block;
+    if (shape.kind != Shape::kPlain) block = arrange(s, n, shape);
+    if (block.size() > n) shape = Shape();  // lines with nothing in common
+    if (shape.kind != Shape::kPlain) s = block.data(), n = block.size();
+    uint32_t primary = 0;
+    if (shape.sorts()) block = bwt_forward(s, n, primary);
+    if (progress) progress->add(raw + 3 * (raw - n));
+    std::vector<uint8_t> walk[2];
+    if (shape.sorts()) pack_walks<Model>(block.data(), n, walk, spare, progress);
+    else pack_walks<DirectModel>(block.data(), n, walk, spare, progress);
     std::vector<uint8_t> out;
     put_varint(out, shape.code());
     if (shape.kind == Shape::kLines) put_varint(out, uint32_t(n));
-    put_varint(out, primary);
+    if (shape.sorts()) put_varint(out, primary);
     put_varint(out, uint32_t(walk[0].size()));
     for (const std::vector<uint8_t>& w : walk) out.insert(out.end(), w.begin(), w.end());
     return out;
@@ -188,8 +208,8 @@ const size_t kMostBytes = 12000;
 
 inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare,
                                        Progress* progress = nullptr) {
-    Shape shape = find_shape(s, n, [&](const std::vector<uint8_t>& sample) {
-        return pack_shaped(sample.data(), sample.size(), Shape(), spare, nullptr).size();
+    Shape shape = find_shape(s, n, [&](const uint8_t* part, size_t size, Shape as) {
+        return pack_shaped(part, size, as, spare, nullptr).size();
     });
     std::vector<uint8_t> out = pack_shaped(s, n, shape, spare, progress);
     // A long line over and over can shrink past what a reader will believe.
@@ -205,20 +225,18 @@ inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n,
     const size_t raw = n;
     if (shape.kind == Shape::kLines) n = in.varint();
     if (n == 0 || n > raw) throw std::runtime_error("corrupt block");
-    uint32_t primary = in.varint();
-    size_t first = in.varint();
+    const uint32_t primary = shape.sorts() ? in.varint() : 0;
+    const size_t first = in.varint();
     if (first > size_t(in.end - in.p)) throw std::runtime_error("corrupt block");
     const uint8_t* cut = in.p + first;
-    const size_t mid = n / 2;
-    std::vector<uint8_t> sorted(n);
-    run_pair(spare, [&](size_t i) {
-        Decoder dec(i == 0 ? in.p : cut, i == 0 ? cut : in.end);
-        Model model(n - mid);
-        if (i == 0) model.walk(dec, sorted.data() + mid, 1, n - mid, progress);
-        else model.walk(dec, sorted.data() + mid - 1, -1, mid, progress);
-        if (!dec.done()) throw std::runtime_error("corrupt block");
-    });
-    std::vector<uint8_t> out = restore(bwt_inverse(sorted, primary), shape, raw);
+    std::vector<uint8_t> out(n);
+    if (shape.sorts()) {
+        unpack_walks<Model>(out.data(), n, in.p, cut, in.end, spare, progress);
+        out = bwt_inverse(out, primary);
+    } else {
+        unpack_walks<DirectModel>(out.data(), n, in.p, cut, in.end, spare, progress);
+    }
+    out = restore(std::move(out), shape, raw);
     if (progress) progress->add(raw + 3 * (raw - n));
     return out;
 }

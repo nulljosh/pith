@@ -51,7 +51,8 @@ inline int stretch(int p) { return kTables.t[p >> 4]; }
 // One adaptive yes/no estimate, held at two speeds. The slow one settles as it
 // sees more, the fast one keeps up with change, and their average is used.
 // All zero bytes mean even odds and never seen, so a table of these needs no
-// setting up.
+// setting up. An estimate that has moved must keep a count of 1 or more: the
+// first step is so big that it only fits in 32 bits from even odds.
 struct Prob {
     uint16_t slow;  // the probability of a 1, with the top bit flipped
     uint16_t fast;  // the same in the top 11 bits, times seen (up to 31) below
@@ -113,12 +114,14 @@ struct Mixer {
         pr = squash(int(dot >> 16));
         return pr;
     }
+    // Move the weights toward the inputs that were right.
+    void lean(int bit) {
+        const int err = (bit << 16) - pr;
+        for (int i = 0; i < N; i++) w[i] += (x[i] * err) >> kRate;
+    }
     void learn(int bit) {
-        int err = (bit << 16) - pr;
-        for (int i = 0; i < N; i++) {
-            w[i] += (x[i] * err) >> kRate;
-            src[i]->update(bit);
-        }
+        lean(bit);
+        for (int i = 0; i < N; i++) src[i]->update(bit);
     }
 };
 

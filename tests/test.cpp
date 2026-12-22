@@ -218,6 +218,63 @@ int main() {
     }
     check(silent == 0, "damaged files are always refused");
 
+    // Something like a program: a few dozen instructions with changing operands,
+    // and calls to a few functions from everywhere.
+    std::vector<uint8_t> program;
+    std::vector<std::vector<uint8_t>> ops(40);
+    for (auto& op : ops)
+        for (size_t k = 1 + rng() % 5; k > 0; k--) op.push_back(uint8_t(rng()));
+    size_t op_at = 0;
+    while (program.size() < 140000) {
+        op_at = (op_at * 5 + rng() % 3) % ops.size();
+        program.insert(program.end(), ops[op_at].begin(), ops[op_at].end());
+        if (rng() % 2) program.push_back(uint8_t(rng() % 16));
+        if (rng() % 8 == 0) {
+            const uint32_t to = uint32_t(rng() % 30 * 4096) - uint32_t(program.size() + 5);
+            program.push_back(0xE8);
+            for (int k = 0; k < 4; k++) program.push_back(uint8_t(to >> (8 * k)));
+        }
+    }
+    std::vector<uint8_t> program_packed = pith::compress(program.data(), program.size());
+    pith::Shape chosen;
+    check(pith::Shape::parse(program_packed[14], chosen) && !chosen.sorts(), "a program is not sorted");
+    bool program_ok = true;
+    for (int threads : {1, 2, 8}) {
+        program_ok = program_ok && pith::compress(program.data(), program.size(), pith::kDefaultBlock, threads) == program_packed;
+        program_ok = program_ok && pith::decompress(program_packed.data(), program_packed.size(), threads) == program;
+    }
+    check(program_ok, "a program goes back as it was, on any number of threads");
+    bool direct_ok = true;
+    for (auto kind : {pith::Shape::kDirect, pith::Shape::kX86, pith::Shape::kArm})
+        for (size_t n : {1, 2, 3, 5, 6, 11, 100, 5000}) {
+            pith::Shape as;
+            as.kind = kind;
+            std::vector<uint8_t> block = pith::pack_shaped(program.data(), n, as, none, nullptr);
+            std::vector<uint8_t> back = pith::unpack_block(block.data(), block.size(), n, none);
+            direct_ok = direct_ok && back.size() == n && std::equal(back.begin(), back.end(), program.begin());
+        }
+    check(direct_ok, "unsorted blocks of every size");
+    silent = 0;
+    for (int iter = 0; iter < 20; iter++) {
+        std::vector<uint8_t> bad = program_packed;
+        bad[rng() % bad.size()] ^= uint8_t(1 << (rng() % 8));
+        try {
+            if (pith::decompress(bad.data(), bad.size()) != program) silent++;
+        } catch (const std::exception&) {
+        }
+    }
+    check(silent == 0, "damaged programs are always refused");
+
+    // Every machine must write the same bytes, or a file packed on one would not
+    // open on another. These were made on an Intel Mac. They change only when
+    // the format does.
+    std::vector<uint8_t> list_packed = pith::compress(sorted_list.data(), sorted_list.size());
+    const uint32_t made[4] = {pith::crc32(packed.data(), packed.size()), pith::crc32(rows_packed.data(), rows_packed.size()),
+                              pith::crc32(list_packed.data(), list_packed.size()), pith::crc32(program_packed.data(), program_packed.size())};
+    const uint32_t known[4] = {0xeeb9abda, 0x8fe46225, 0x83679e3b, 0x267c49e0};
+    check(std::equal(made, made + 4, known), "the same bytes as on every other machine");
+    if (!std::equal(made, made + 4, known)) printf("made %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3]);
+
     printf("%s\n", failures ? "FAILED" : "all checks passed");
     return failures ? 1 : 0;
 }
