@@ -28,7 +28,7 @@
 <nav class="localnav" aria-label="Pith">
   <div class="pill">
     <a class="brand" href="#main" aria-label="Pith, top of the page"><i></i><span>Pith</span></a>
-    <a class="link" href="#demo">Demo</a><a class="link" href="#results">Results</a><a class="link" href="#how">How it works</a><a class="link" href="#specs">Specs</a><a class="link" href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md">Paper</a>
+    <a class="link" href="#demo">Demo</a><a class="link" href="#results">Results</a><a class="link" href="#how">How it works</a><a class="link" href="#specs">Specs</a><a class="link" href="book/">Book</a>
     <a class="get" href="#install">Get it</a>
   </div>
 </nav>
@@ -40,7 +40,7 @@
     <div class="copy">
       <h1>Compression that starts <em>in the middle.</em></h1>
       <p class="lead">Pith starts at the middle byte and works outward, both ways at once. It guesses each byte from the last few.</p>
-      <p class="cta"><a class="btn solid" href="#install">Get it</a><a class="btn ghost" href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md">Read the paper</a></p>
+      <p class="cta"><a class="btn solid" href="#install">Get it</a><a class="btn ghost" href="book/">Read the book</a></p>
       <div class="demo walk" id="demo">
     <div class="bar"><div class="tabs"><span id="passname">two walks at once</span></div><div class="mode"><button type="button" id="replay" aria-pressed="true">Replay</button></div></div>
     <div class="panes"><div id="cells" aria-label="The line filling in from the middle outward"></div><pre id="term" tabindex="0" aria-label="What pith is doing"></pre></div>
@@ -66,7 +66,7 @@
   <h2>Smaller than gzip, bzip2 and xz.</h2>
   <p class="sub">The Canterbury corpus, 11 files, 2,810,784 bytes. Shorter is better.</p>
   <div class="bars">
-    <div class="us" style="--w:51.9"><b>pith</b><i></i><span>378,811</span></div>
+    <div class="us" style="--w:51.9"><b>pith</b><i></i><span>378,855</span></div>
     <div style="--w:67.3"><b>xz</b><i></i><span>492,364</span></div>
     <div style="--w:74.2"><b>bzip2</b><i></i><span>542,710</span></div>
     <div style="--w:100"><b>gzip</b><i></i><span>731,193</span></div>
@@ -74,17 +74,17 @@
   <h3 class="vs">File by file, next to xz.</h3>
   <p class="sub">The line is xz. Ten files beat it, one does not.</p>
   <div class="bars files" role="group" aria-label="Pith's size as a share of xz's, for each file">
-      <div tabindex="0" style="--w:34.1" data-tip="16,769 bytes with pith, 49,124 with xz"><b>a spreadsheet<small>kennedy.xls</small></b><i></i><span>66% smaller</span></div>
-      <div tabindex="0" style="--w:68.3" data-tip="28,685 bytes with pith, 42,000 with xz"><b>a fax scan<small>ptt5</small></b><i></i><span>32% smaller</span></div>
-      <div tabindex="0" style="--w:81.3" data-tip="134,505 bytes with pith, 165,420 with xz"><b>a poem<small>plrabn12.txt</small></b><i></i><span>19% smaller</span></div>
-      <div tabindex="0" style="--w:82.7" data-tip="98,825 bytes with pith, 119,508 with xz"><b>a report<small>lcet10.txt</small></b><i></i><span>17% smaller</span></div>
-      <div tabindex="0" style="--w:82.8" data-tip="40,161 bytes with pith, 48,500 with xz"><b>a novel<small>alice29.txt</small></b><i></i><span>17% smaller</span></div>
-      <div tabindex="0" style="--w:83.3" data-tip="37,098 bytes with pith, 44,544 with xz"><b>a play<small>asyoulik.txt</small></b><i></i><span>17% smaller</span></div>
-      <div tabindex="0" style="--w:90.2" data-tip="1,173 bytes with pith, 1,300 with xz"><b>Lisp source<small>grammar.lsp</small></b><i></i><span>10% smaller</span></div>
-      <div tabindex="0" style="--w:91.0" data-tip="1,657 bytes with pith, 1,820 with xz"><b>a manual page<small>xargs.1</small></b><i></i><span>9% smaller</span></div>
-      <div tabindex="0" style="--w:94.1" data-tip="7,198 bytes with pith, 7,652 with xz"><b>a web page<small>cp.html</small></b><i></i><span>6% smaller</span></div>
-      <div tabindex="0" style="--w:95.0" data-tip="2,883 bytes with pith, 3,036 with xz"><b>C source<small>fields.c</small></b><i></i><span>5% smaller</span></div>
-      <div tabindex="0" style="--w:104.2" data-tip="9,857 bytes with pith, 9,460 with xz"><b>a program<small>sum</small></b><i></i><span>4% larger</span></div>
+      <div tabindex="0" style="--w:34.1" data-tip="16,773 bytes with pith, 49,124 with xz"><b>a spreadsheet<small>kennedy.xls</small></b><i></i><span>66% smaller</span></div>
+      <div tabindex="0" style="--w:68.3" data-tip="28,689 bytes with pith, 42,000 with xz"><b>a fax scan<small>ptt5</small></b><i></i><span>32% smaller</span></div>
+      <div tabindex="0" style="--w:81.3" data-tip="134,509 bytes with pith, 165,420 with xz"><b>a poem<small>plrabn12.txt</small></b><i></i><span>19% smaller</span></div>
+      <div tabindex="0" style="--w:82.7" data-tip="98,829 bytes with pith, 119,508 with xz"><b>a report<small>lcet10.txt</small></b><i></i><span>17% smaller</span></div>
+      <div tabindex="0" style="--w:82.8" data-tip="40,165 bytes with pith, 48,500 with xz"><b>a novel<small>alice29.txt</small></b><i></i><span>17% smaller</span></div>
+      <div tabindex="0" style="--w:83.3" data-tip="37,102 bytes with pith, 44,544 with xz"><b>a play<small>asyoulik.txt</small></b><i></i><span>17% smaller</span></div>
+      <div tabindex="0" style="--w:90.2" data-tip="1,177 bytes with pith, 1,300 with xz"><b>Lisp source<small>grammar.lsp</small></b><i></i><span>10% smaller</span></div>
+      <div tabindex="0" style="--w:91.0" data-tip="1,661 bytes with pith, 1,820 with xz"><b>a manual page<small>xargs.1</small></b><i></i><span>9% smaller</span></div>
+      <div tabindex="0" style="--w:94.1" data-tip="7,202 bytes with pith, 7,652 with xz"><b>a web page<small>cp.html</small></b><i></i><span>6% smaller</span></div>
+      <div tabindex="0" style="--w:95.0" data-tip="2,887 bytes with pith, 3,036 with xz"><b>C source<small>fields.c</small></b><i></i><span>5% smaller</span></div>
+      <div tabindex="0" style="--w:104.2" data-tip="9,861 bytes with pith, 9,460 with xz"><b>a program<small>sum</small></b><i></i><span>4% larger</span></div>
   </div>
   <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md#4-results">Every number, in the paper</a></p>
 </section>
@@ -121,7 +121,7 @@
   <p class="sub">The Mac app fills the slice from the middle while it works, and always keeps the original.</p>
   <p class="cta gets"><a class="btn solid" href="https://github.com/nulljosh/pith/releases/latest/download/Pith-mac.zip">Download for Mac</a><a class="btn quiet" href="https://github.com/nulljosh/pith/releases/latest">Get it for Linux</a></p>
   <p class="fine2">Free. macOS 13 or later, Apple silicon and Intel.</p>
-  <figure class="window"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><picture><source srcset="app-dark.png" media="(prefers-color-scheme: dark)"><img src="app-light.png" width="440" height="560" loading="lazy" alt="The Pith app packing a file. Above it, a book went from 152,089 to 40,161 bytes and a spreadsheet from 1,029,744 to 16,769."></picture></figure>
+  <figure class="window"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><picture><source srcset="app-dark.png" media="(prefers-color-scheme: dark)"><img src="app-light.png" width="440" height="560" loading="lazy" alt="The Pith app packing a file. Above it, a book went from 152,089 to 40,165 bytes and a spreadsheet from 1,029,744 to 16,773."></picture></figure>
 </section>
 
 <section class="sec" id="build">
@@ -140,7 +140,7 @@ cd pith &amp;&amp; make &amp;&amp; ./pith</pre></div>
   <div class="list">
     <details class="spec" open><summary>Results</summary><dl>
       <div><dt>English text</dt><dd>16 to 19 percent smaller than xz, and smaller than bzip2 on every file.</dd></div>
-      <div><dt>Spreadsheet</dt><dd><code>kennedy.xls</code>: 16,769 bytes. bzip2 needs 130,280, xz needs 49,124.</dd></div>
+      <div><dt>Spreadsheet</dt><dd><code>kennedy.xls</code>: 16,773 bytes. bzip2 needs 130,280, xz needs 49,124.</dd></div>
       <div><dt>Speed</dt><dd>Packs about 4 MB a second on one core. Small files use two cores, and files over 4 MiB use them all. gzip is far quicker.</dd></div>
     </dl></details>
     <details class="spec"><summary>How it is built</summary><dl>
@@ -169,7 +169,7 @@ cd pith &amp;&amp; make &amp;&amp; ./pith</pre></div>
   </div>
   <nav class="dir" aria-label="Footer">
     <div><h3>Pith</h3><ul><li><a href="#install">Get it</a></li><li><a href="#results">Results</a></li></ul></div>
-    <div><h3>Learn</h3><ul><li><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md">The paper</a></li><li><a href="https://github.com/nulljosh/pith/blob/main/docs/usage.md">Usage</a></li></ul></div>
+    <div><h3>Learn</h3><ul><li><a href="book/">The book</a></li><li><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md">The paper</a></li><li><a href="https://github.com/nulljosh/pith/blob/main/docs/usage.md">Usage</a></li></ul></div>
     <div><h3>Source</h3><ul><li><a href="https://github.com/nulljosh/pith">GitHub</a></li><li><a href="https://github.com/nulljosh/pith/tree/main/examples">Examples</a></li></ul></div>
     <div><h3>Project</h3><ul><li><a href="brand/">Brand kit</a></li><li><a href="mailto:info@jaybulb.com?subject=Pith">Feedback</a></li></ul></div>
   </nav>
@@ -209,7 +209,7 @@ document.getElementById('copy').onclick = function () {
     var t = start + 200 + (N - mid) * gap + 500;
     later(function () {
       for (var i = 0; i < N; i++) show(i, 'done');
-      term.textContent += '\n' + N + ' bytes, each guessed from the ones just written\n\n$ pith c alice29.txt\n152,089 bytes in, 40,161 out\n$ ';
+      term.textContent += '\n' + N + ' bytes, each guessed from the ones just written\n\n$ pith c alice29.txt\n152,089 bytes in, 40,165 out\n$ ';
       term.className = 'cursor';
     }, t);
     if (!still) later(run, t + 6000);

@@ -8,7 +8,7 @@ Most compressors read a file from the front. Pith starts in the middle of each b
 
 Pith is lossless. It sorts a block so similar bytes sit together, walks it middle-out, and predicts each byte from the ones it has just written. A small model that learns as it goes turns those predictions into very few bits. Programs are walked the same way but not sorted (2.6).
 
-On the Canterbury corpus it packs 2,810,784 bytes into 378,811, a ratio of 7.42. On the same files gzip gets 3.84, bzip2 gets 5.18 and xz gets 5.71.
+On the Canterbury corpus it packs 2,810,784 bytes into 378,855, a ratio of 7.42. On the same files gzip gets 3.84, bzip2 gets 5.18 and xz gets 5.71.
 
 ## 1. Why the middle
 
@@ -125,7 +125,7 @@ This takes about five times as long as sorting, so it has to earn its place. If 
 ```
 file    "PITH"  version (1 byte, 11)
         block*
-        0x00
+        0x00    check of the whole file
 
 block   0x01    raw length  payload length  check  payload
         0x02    raw length  check  raw bytes
@@ -142,9 +142,9 @@ payload what was done before the sort (varint): the record width times 8, plus
         second walk, arithmetic coded: middle back to start
 ```
 
-A block that will not shrink is stored as is (type 2), so the worst case is 9 bytes of overhead per block plus 6 for the file. Blocks share nothing but the check, so each one can be unpacked alone.
+A block that will not shrink is stored as is (type 2), so the worst case is 9 bytes of overhead per block plus 10 for the file. Blocks share nothing but the check, so each one can be unpacked alone.
 
-The check runs on from block to block. That way each block is proved right before a byte of it is written out, and a block that is missing or out of place does not fit the one after it.
+The check runs on from block to block. That way each block is proved right before a byte of it is written out, and a block that is missing or out of place does not fit the one after it. The end mark carries the last check again, which gives away a block missing from the end.
 
 **This format is frozen.** Files made by pith 10 will open in every later version. The repository keeps 13 of them, one for each kind of block, and the tests open them all. Later versions may add new kinds of block, never change these.
 
@@ -156,18 +156,18 @@ Canterbury corpus, sizes in bytes. gzip at level 6, bzip2 at level 9, xz at leve
 
 | File | Size | pith | gzip | bzip2 | xz |
 |---|---:|---:|---:|---:|---:|
-| alice29.txt | 152,089 | 40,161 | 54,428 | 43,202 | 48,500 |
-| asyoulik.txt | 125,179 | 37,098 | 48,922 | 39,569 | 44,544 |
-| cp.html | 24,603 | 7,198 | 7,981 | 7,624 | 7,652 |
-| fields.c | 11,150 | 2,883 | 3,143 | 3,039 | 3,036 |
-| grammar.lsp | 3,721 | 1,173 | 1,246 | 1,283 | 1,300 |
-| kennedy.xls | 1,029,744 | 16,769 | 204,016 | 130,280 | 49,124 |
-| lcet10.txt | 426,754 | 98,825 | 144,927 | 107,706 | 119,508 |
-| plrabn12.txt | 481,861 | 134,505 | 195,286 | 145,577 | 165,420 |
-| ptt5 | 513,216 | 28,685 | 56,482 | 49,759 | 42,000 |
-| sum | 38,240 | 9,857 | 13,006 | 12,909 | 9,460 |
-| xargs.1 | 4,227 | 1,657 | 1,756 | 1,762 | 1,820 |
-| **Total** | 2,810,784 | 378,811 | 731,193 | 542,710 | 492,364 |
+| alice29.txt | 152,089 | 40,165 | 54,428 | 43,202 | 48,500 |
+| asyoulik.txt | 125,179 | 37,102 | 48,922 | 39,569 | 44,544 |
+| cp.html | 24,603 | 7,202 | 7,981 | 7,624 | 7,652 |
+| fields.c | 11,150 | 2,887 | 3,143 | 3,039 | 3,036 |
+| grammar.lsp | 3,721 | 1,177 | 1,246 | 1,283 | 1,300 |
+| kennedy.xls | 1,029,744 | 16,773 | 204,016 | 130,280 | 49,124 |
+| lcet10.txt | 426,754 | 98,829 | 144,927 | 107,706 | 119,508 |
+| plrabn12.txt | 481,861 | 134,509 | 195,286 | 145,577 | 165,420 |
+| ptt5 | 513,216 | 28,689 | 56,482 | 49,759 | 42,000 |
+| sum | 38,240 | 9,861 | 13,006 | 12,909 | 9,460 |
+| xargs.1 | 4,227 | 1,661 | 1,756 | 1,762 | 1,820 |
+| **Total** | 2,810,784 | 378,855 | 731,193 | 542,710 | 492,364 |
 | **Ratio** | | 7.42 | 3.84 | 5.18 | 5.71 |
 
 What the table says:
@@ -176,18 +176,18 @@ Pith is smaller than gzip on all 11 files and smaller than bzip2 on all 11.
 
 Against xz it wins every `.txt` file by 16 to 19 percent and wins the total by 23 percent. The record step decides two files: `kennedy.xls`, a spreadsheet with 13-byte records, went from 49,418 bytes in version 5 to 16,820 in version 6, and `ptt5`, a scan 216 bytes wide, from 44,625 to 28,753. It loses one file, `sum`, a small SPARC program, by 4 percent. With version 9 that was 21.
 
-The model was tuned on these files, so here is a set it was not tuned on. On 14 files of the Calgary corpus, 3,141,622 bytes, pith gets 729,810 bytes, bzip2 -9 gets 828,347 and xz -6 gets 845,952. (One of them, `pic`, is the same scan as `ptt5`.)
+The model was tuned on these files, so here is a set it was not tuned on. On 14 files of the Calgary corpus, 3,141,622 bytes, pith gets 729,866 bytes, bzip2 -9 gets 828,347 and xz -6 gets 845,952. (One of them, `pic`, is the same scan as `ptt5`.)
 
 Compiled programs, one processor each, taken from macOS 13 and from the Linux build of pith itself. The last column is xz with its own x86 step turned on by hand.
 
 | Program | Size | pith | xz | xz, x86 step |
 |---|---:|---:|---:|---:|
-| bash, x86 | 638,800 | 225,089 | 272,492 | 253,572 |
-| zsh, x86 | 656,768 | 245,336 | 293,956 | 276,104 |
-| ssh, x86 | 774,688 | 231,396 | 279,740 | 259,140 |
-| bash, ARM | 671,392 | 206,065 | 239,000 | |
-| ssh, ARM | 774,352 | 209,700 | 248,608 | |
-| pith, Linux x86 | 2,313,504 | 637,483 | 741,392 | 699,996 |
+| bash, x86 | 638,800 | 225,093 | 272,492 | 253,572 |
+| zsh, x86 | 656,768 | 245,340 | 293,956 | 276,104 |
+| ssh, x86 | 774,688 | 231,400 | 279,740 | 259,140 |
+| bash, ARM | 671,392 | 206,069 | 239,000 | |
+| ssh, ARM | 774,352 | 209,704 | 248,608 | |
+| pith, Linux x86 | 2,313,504 | 637,487 | 741,392 | 699,996 |
 
 Version 9 sorted these files too, and lost most of the table to xz with its x86 step on. Without the sort, pith is 9 to 11 percent ahead of that, and 14 to 17 percent ahead of plain xz.
 
@@ -195,9 +195,9 @@ Sorted lists were the other thing xz did better, until version 9:
 
 | List | Size | pith 8 | pith 9 | xz |
 |---|---:|---:|---:|---:|
-| the first 1.5 MB of `/usr/share/dict/words` | 1,500,000 | 489,537 | 275,741 | 390,680 |
-| 60,000 numbers, counting up by 7 | 404,570 | 21,538 | 584 | 26,508 |
-| 38,432 file paths from macOS | 3,486,889 | 180,354 | 133,506 | 205,400 |
+| the first 1.5 MB of `/usr/share/dict/words` | 1,500,000 | 489,537 | 275,745 | 390,680 |
+| 60,000 numbers, counting up by 7 | 404,570 | 21,538 | 588 | 26,508 |
+| 38,432 file paths from macOS | 3,486,889 | 180,354 | 133,510 | 205,400 |
 
 ### What the middle costs
 
@@ -225,7 +225,7 @@ One long walk is 0.08 percent smaller, because its model never starts over. But 
 | 8 | fewer tables, one new one, a third less time | 380,388 | 7.39 |
 | 9 | the same, with sorted lists written as changes | 380,388 | 7.39 |
 | 9.5 | the same, with programs predicted unsorted | 379,148 | 7.41 |
-| 10 | the same, frozen, with quicker learning on programs | 378,811 | 7.42 |
+| 10 | the same, frozen, with quicker learning on programs | 378,855 | 7.42 |
 
 Version 1 used binary interpolative coding (Moffat and Stuiver, 2000).
 

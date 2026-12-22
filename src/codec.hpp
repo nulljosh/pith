@@ -1,6 +1,7 @@
 // The pith container and block codec.
 //
-// File:  "PITH" version, then blocks, then an end mark.
+// File:  "PITH" version, then blocks, then an end mark with a CRC-32 of
+//        the whole input, so a block missing at the end shows.
 // Block: type (1 packed, 2 stored), raw length, for packed blocks the payload
 //        length, a CRC-32 of all the input up to the end of this block, and
 //        the payload. So each block can be checked before it is let out, and
@@ -284,8 +285,9 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
             write(body.data(), body.size());
         }
     }
-    const uint8_t end = 0;
-    write(&end, 1);
+    std::vector<uint8_t> tail = {0};
+    put_u32(tail, crc);
+    write(tail.data(), tail.size());
 }
 
 // The start of a block: type, raw length, the length of what follows and the
@@ -306,7 +308,10 @@ struct BlockHead {
         };
         BlockHead h;
         need(&h.type, 1);
-        if (h.type == 0) return h;
+        if (h.type == 0) {
+            h.check = u32();
+            return h;
+        }
         if (h.type > 2) throw std::runtime_error("corrupt block");
         h.raw = u32();
         h.len = h.type == 1 ? u32() : h.raw;
@@ -357,6 +362,7 @@ void unpack_stream(Read read, Write write, int threads = 0, Progress* progress =
             write(out[i].data(), out[i].size());
         }
     }
+    if (crc != next.check) throw std::runtime_error("blocks missing at the end");
     uint8_t extra;
     if (read(&extra, 1) != 0) throw std::runtime_error("extra bytes after the end");
 }

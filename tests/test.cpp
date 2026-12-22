@@ -193,12 +193,13 @@ int main() {
         bomb.insert(bomb.end(), 6, 0);
     }
     bomb.push_back(0);
+    pith::put_u32(bomb, 0);
     check(refused(bomb), "a tiny file claiming gigabytes is refused");
 
     // One padding byte inside a block, with its length changed to match.
     std::vector<uint8_t> padded = packed;
-    padded.insert(padded.end() - 1, 0);
-    uint32_t len = uint32_t(packed.size() - 1 - kPayload + 1);
+    padded.insert(padded.end() - 5, 0);
+    uint32_t len = uint32_t(packed.size() - 5 - kPayload + 1);
     for (int i = 0; i < 4; i++) padded[10 + i] = uint8_t(len >> (8 * i));
     check(refused(padded), "padding inside a block is refused");
 
@@ -208,10 +209,11 @@ int main() {
 
     // Three stored blocks of noise. Swap two, or drop one, and it shows.
     const size_t each = 1000, whole = 1 + 4 + 4 + each;
-    std::vector<uint8_t> three = pith::compress(noise.data(), 3 * each, each), swapped = three, dropped = three;
+    std::vector<uint8_t> three = pith::compress(noise.data(), 3 * each, each), swapped = three, dropped = three, shorter = three;
     std::swap_ranges(swapped.begin() + 5, swapped.begin() + 5 + ptrdiff_t(whole), swapped.begin() + 5 + ptrdiff_t(whole));
     dropped.erase(dropped.begin() + 5, dropped.begin() + 5 + ptrdiff_t(whole));
-    check(three.size() == 5 + 3 * whole + 1 && refused(swapped) && refused(dropped), "blocks out of order or missing are refused");
+    shorter.erase(shorter.end() - 5 - ptrdiff_t(whole), shorter.end() - 5);
+    check(three.size() == 5 + 3 * whole + 5 && refused(swapped) && refused(dropped) && refused(shorter), "blocks out of order or missing are refused");
 
     // Whatever comes out before an error is right.
     bool clean = true;
@@ -295,7 +297,7 @@ int main() {
     std::vector<uint8_t> list_packed = pith::compress(sorted_list.data(), sorted_list.size());
     const uint32_t made[4] = {pith::crc32(packed.data(), packed.size()), pith::crc32(rows_packed.data(), rows_packed.size()),
                               pith::crc32(list_packed.data(), list_packed.size()), pith::crc32(program_packed.data(), program_packed.size())};
-    const uint32_t known[4] = {0xc91c72e6, 0xc5951d5b, 0xc4b4d4b2, 0x10a4db24};
+    const uint32_t known[4] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7};
     check(std::equal(made, made + 4, known), "the same bytes as on every other machine");
     if (!std::equal(made, made + 4, known)) printf("made %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3]);
 
