@@ -9,7 +9,7 @@ Middle-out compression. Pith starts at the middle of a file and works outward bo
 | Canterbury corpus | Bytes | Ratio |
 |---|---:|---:|
 | **pith** | 378,855 | 7.42 |
-| xz -6 | 492,364 | 5.71 |
+| xz -6 | 492,276 | 5.71 |
 | bzip2 -9 | 542,710 | 5.18 |
 | gzip -6 | 731,193 | 3.84 |
 

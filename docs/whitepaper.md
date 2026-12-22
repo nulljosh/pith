@@ -155,22 +155,22 @@ The decoder checks each block header before it unpacks the block. It refuses a l
 
 ## 4. Results
 
-Canterbury corpus, sizes in bytes. gzip at level 6, bzip2 at level 9, xz at level 6. Pith with default settings. Every pith number here is a real file that was unpacked and compared with the original.
+Canterbury corpus, sizes in bytes. gzip at level 6, bzip2 at level 9, xz at level 6 on one thread. Pith with default settings. Every pith number here is a real file that was unpacked and compared with the original.
 
 | File | Size | pith | gzip | bzip2 | xz |
 |---|---:|---:|---:|---:|---:|
-| alice29.txt | 152,089 | 40,165 | 54,428 | 43,202 | 48,500 |
-| asyoulik.txt | 125,179 | 37,102 | 48,922 | 39,569 | 44,544 |
-| cp.html | 24,603 | 7,202 | 7,981 | 7,624 | 7,652 |
-| fields.c | 11,150 | 2,887 | 3,143 | 3,039 | 3,036 |
-| grammar.lsp | 3,721 | 1,177 | 1,246 | 1,283 | 1,300 |
-| kennedy.xls | 1,029,744 | 16,773 | 204,016 | 130,280 | 49,124 |
-| lcet10.txt | 426,754 | 98,829 | 144,927 | 107,706 | 119,508 |
-| plrabn12.txt | 481,861 | 134,509 | 195,286 | 145,577 | 165,420 |
-| ptt5 | 513,216 | 28,689 | 56,482 | 49,759 | 42,000 |
-| sum | 38,240 | 9,861 | 13,006 | 12,909 | 9,460 |
-| xargs.1 | 4,227 | 1,661 | 1,756 | 1,762 | 1,820 |
-| **Total** | 2,810,784 | 378,855 | 731,193 | 542,710 | 492,364 |
+| alice29.txt | 152,089 | 40,165 | 54,428 | 43,202 | 48,492 |
+| asyoulik.txt | 125,179 | 37,102 | 48,922 | 39,569 | 44,536 |
+| cp.html | 24,603 | 7,202 | 7,981 | 7,624 | 7,644 |
+| fields.c | 11,150 | 2,887 | 3,143 | 3,039 | 3,028 |
+| grammar.lsp | 3,721 | 1,177 | 1,246 | 1,283 | 1,292 |
+| kennedy.xls | 1,029,744 | 16,773 | 204,016 | 130,280 | 49,116 |
+| lcet10.txt | 426,754 | 98,829 | 144,927 | 107,706 | 119,500 |
+| plrabn12.txt | 481,861 | 134,509 | 195,286 | 145,577 | 165,412 |
+| ptt5 | 513,216 | 28,689 | 56,482 | 49,759 | 41,992 |
+| sum | 38,240 | 9,861 | 13,006 | 12,909 | 9,452 |
+| xargs.1 | 4,227 | 1,661 | 1,756 | 1,762 | 1,812 |
+| **Total** | 2,810,784 | 378,855 | 731,193 | 542,710 | 492,276 |
 | **Ratio** | | 7.42 | 3.84 | 5.18 | 5.71 |
 
 What the table says:
@@ -179,7 +179,7 @@ Pith is smaller than gzip on all 11 files and smaller than bzip2 on all 11.
 
 Against xz it wins every `.txt` file by 16 to 19 percent and wins the total by 23 percent. The record step decides two files: `kennedy.xls`, a spreadsheet with 13-byte records, went from 49,418 bytes in version 5 to 16,820 in version 6, and `ptt5`, a scan 216 bytes wide, from 44,625 to 28,753. It loses one file, `sum`, a small SPARC program, by 4 percent. With version 9 that was 21.
 
-The model was tuned on these files, so here is a set it was not tuned on. On 14 files of the Calgary corpus, 3,141,622 bytes, pith gets 729,866 bytes, bzip2 -9 gets 828,347 and xz -6 gets 845,952. (One of them, `pic`, is the same scan as `ptt5`.)
+The model was tuned on these files, so here is a set it was not tuned on. On 14 files of the Calgary corpus, 3,141,622 bytes, pith gets 729,866 bytes, bzip2 -9 gets 828,347 and xz -6 gets 845,840. (One of them, `pic`, is the same scan as `ptt5`.)
 
 Compiled programs, one processor each, taken from macOS 13 and from the Linux build of pith itself. The last column is xz with its own x86 step turned on by hand.
 
@@ -198,9 +198,9 @@ Sorted lists were the other thing xz did better, until version 9:
 
 | List | Size | pith 8 | pith 9 | xz |
 |---|---:|---:|---:|---:|
-| the first 1.5 MB of `/usr/share/dict/words` | 1,500,000 | 489,537 | 275,745 | 390,680 |
-| 60,000 numbers, counting up by 7 | 404,570 | 21,538 | 588 | 26,508 |
-| 38,432 file paths from macOS | 3,486,889 | 180,354 | 133,510 | 205,400 |
+| the first 1.5 MB of `/usr/share/dict/words` | 1,500,000 | 489,537 | 275,745 | 390,672 |
+| 60,000 numbers, counting up by 7 | 404,570 | 21,538 | 588 | 26,500 |
+| 38,432 file paths from macOS | 3,486,889 | 180,354 | 133,510 | 205,392 |
 
 ### What the middle costs
 

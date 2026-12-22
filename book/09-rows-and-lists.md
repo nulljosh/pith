@@ -136,7 +136,7 @@ sorted     1097
 as changes 228
 ```
 
-The real pith takes 60,000 such numbers, 404,570 bytes of them, down to 588. xz needs 26,508. The numbers were hardly information at all. "Count up by 7" says it.
+The real pith takes 60,000 such numbers, 404,570 bytes of them, down to 588. xz needs 26,500. The numbers were hardly information at all. "Count up by 7" says it.
 
 > **Try it yourself**
 > 1. Use the wrong width for `steps`, 7 in place of 8. What does the table cost then?

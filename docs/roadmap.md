@@ -13,7 +13,7 @@ Every line ends with the Claude model that should do it. Filter with `grep -F '[
 
 ## Now
 
-- [ ] Speed on one core: 4.1 MB a second packing, 4.6 unpacking. Target 5. A shortcut for long runs was tried and gained only 5 percent `[fable]`
+- [ ] Speed on one core: 3 to 4 MB a second each way for text, 0.8 for programs. Target 5. A shortcut for long runs was tried and gained only 5 percent `[fable]`
 - [x] `/code-review` on `src/`: 7 found, 7 fixed `[opus]`
 - [x] Benchmarks: `examples/bench.sh`, a script that fetches the corpus, runs pith, gzip, bzip2 and xz, and writes the table the paper uses `[sonnet]`
 - [x] Landing: per-file chart, og.png, version in the footer `[sonnet]`

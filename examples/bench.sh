@@ -1,6 +1,8 @@
 #!/bin/sh
-# Fetch the Canterbury corpus and compare pith with gzip, bzip2 and xz.
-# Usage: examples/bench.sh [folder of your own files]
+# Compare pith with gzip, bzip2 and xz.
+# Usage: examples/bench.sh                fetch the Canterbury corpus, 2.8 MB
+#        examples/bench.sh silesia        fetch the Silesia corpus, 212 MB (takes minutes)
+#        examples/bench.sh <folder>       your own files
 # Every pith file is unpacked again and compared with the original.
 set -eu
 cd "$(dirname "$0")/.."
@@ -15,6 +17,14 @@ if [ -z "$dir" ]; then
              lcet10.txt plrabn12.txt ptt5 sum xargs.1; do
         [ -s "$dir/$f" ] || curl -fsS -o "$dir/$f" "$base/$f"
     done
+elif [ "$dir" = silesia ]; then
+    dir=${TMPDIR:-/tmp}/pith-silesia
+    if [ ! -s "$dir/xml" ]; then
+        mkdir -p "$dir"
+        curl -fsSL -o "$dir.zip" https://mattmahoney.net/dc/silesia.zip
+        unzip -qo "$dir.zip" -d "$dir"
+        rm -f "$dir.zip"
+    fi
 fi
 
 work=$(mktemp -d)
@@ -27,10 +37,13 @@ raw=0 gz=0 bz=0 x=0 pi=0
 printf '%-14s %10s %10s %10s %10s %10s\n' file bytes gzip bzip2 xz pith
 for f in "$dir"/*; do
     [ -f "$f" ] || continue
-    a=$(size "$f") b=0 c=0 d=0
-    have gzip  && b=$(gzip -6 -c "$f" | wc -c | tr -d ' ')
-    have bzip2 && c=$(bzip2 -9 -c "$f" | wc -c | tr -d ' ')
-    have xz    && d=$(xz -6 -c "$f" | wc -c | tr -d ' ')
+    # the other three at once, a core each, then pith with the machine to itself
+    : > "$work/gzip"; : > "$work/bzip2"; : > "$work/xz"
+    have gzip  && gzip -6 -c "$f" > "$work/gzip" &
+    have bzip2 && bzip2 -9 -c "$f" > "$work/bzip2" &
+    have xz    && xz -6 -T1 -c "$f" > "$work/xz" &
+    wait
+    a=$(size "$f") b=$(size "$work/gzip") c=$(size "$work/bzip2") d=$(size "$work/xz")
     ./pith c "$f" "$work/packed" >/dev/null
     ./pith d "$work/packed" "$work/back" >/dev/null
     cmp -s "$f" "$work/back" || { echo "FAIL $f did not come back the same" >&2; exit 1; }
