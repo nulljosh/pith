@@ -77,7 +77,7 @@ def main():
         with open(os.path.join(root, "evil\x1b[2Jname"), "wb") as f:
             f.write(b"x")
         with open(os.path.join(root, "broken.pith"), "wb") as f:
-            f.write(b"PITH\x08\x01nonsense")
+            f.write(b"PITH\x09\x01nonsense")
         with open(os.path.join(root, "zbig.bin"), "wb") as f:
             f.write(os.urandom(1 << 20) * 12)
 

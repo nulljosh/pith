@@ -1,6 +1,6 @@
 # Pith: middle-out compression that actually runs
 
-*December 2026, format version 8*
+*December 2026, format version 9*
 
 ## Summary
 
@@ -37,6 +37,16 @@ It takes 64 KiB from the middle of the block and, for every width up to 1,024, c
 - as it was, unless one of the others saves at least 2 percent
 
 Compiled programs get a step of their own. A call instruction says how far away its target is, so two calls to one function hold different bytes. If a block has many calls that land inside it, pith tries turning each distance into a place. Calls to one function then look the same, and the sort brings them together. It knows x86 and 64-bit ARM. The idea is an old one, and xz has it as an option.
+
+Sorted lists get one too. In a list of words, file paths or rising numbers, each line begins like the one above it. So pith writes how many letters to drop from the end of the line above, and then only the letters that are new:
+
+```
+apple     0 apple
+apply     1 y
+apt       3 t
+```
+
+It is tried when it would take at least an eighth off a sample. Dropping is counted, not sharing, because in a list that goes up in order the number dropped is nearly always small, whatever the length of the line.
 
 All of these can be undone exactly. The choice is one number at the head of the block.
 
@@ -99,7 +109,7 @@ The decoder runs the same walk with the same model. At each position it knows th
 ## 3. File format
 
 ```
-file    "PITH"  version (1 byte, currently 8)
+file    "PITH"  version (1 byte, currently 9)
         block*
         0x00    CRC-32 of the original data (4 bytes, little endian)
 
@@ -107,7 +117,8 @@ block   0x01    raw length (4 bytes)  payload length (4 bytes)  payload
         0x02    raw length (4 bytes)  raw bytes
 
 payload what was done before the sort (varint): the record width times 8, plus
-        0 nothing, 1 columns, 2 steps, 3 x86 calls, 4 ARM calls
+        0 nothing, 1 columns, 2 steps, 3 x86 calls, 4 ARM calls, 5 sorted lines
+        length after that step (varint), for sorted lines only
         sort index (varint)
         size of the first walk (varint)
         first walk, arithmetic coded: middle to end
@@ -157,7 +168,15 @@ Compiled programs, one processor each, taken from macOS 13 and from the Linux bu
 | ssh, ARM | 774,352 | 252,361 | 248,608 | |
 | pith, Linux x86 | 2,313,504 | 781,821 | 741,392 | 699,996 |
 
-It is close. Plain xz is ahead on the last two, and with its x86 step on it is ahead on every x86 program here but `bash`. xz is also ahead on a sorted list of words, by 20 percent on the first 1.5 MB of `/usr/share/dict/words`.
+It is close. Plain xz is ahead on the last two, and with its x86 step on it is ahead on every x86 program here but `bash`.
+
+Sorted lists were the other thing xz did better, until version 9:
+
+| List | Size | pith 8 | pith 9 | xz |
+|---|---:|---:|---:|---:|
+| the first 1.5 MB of `/usr/share/dict/words` | 1,500,000 | 489,537 | 275,846 | 390,680 |
+| 60,000 numbers, counting up by 7 | 404,570 | 21,538 | 585 | 26,508 |
+| 38,432 file paths from macOS | 3,486,889 | 180,354 | 133,516 | 205,400 |
 
 ### What the middle costs
 
@@ -183,6 +202,7 @@ One long walk is 0.08 percent smaller, because its model never starts over. But 
 | 6 | the same, with records lined up before the sort | 381,536 | 7.37 |
 | 7 | the same, with calls in programs turned into places | 381,536 | 7.37 |
 | 8 | fewer tables, one new one, a third less time | 380,388 | 7.39 |
+| 9 | the same, with sorted lists written as changes | 380,388 | 7.39 |
 
 Version 1 used binary interpolative coding (Moffat and Stuiver, 2000).
 

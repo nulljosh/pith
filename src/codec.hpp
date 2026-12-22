@@ -24,7 +24,7 @@
 
 namespace pith {
 
-const uint8_t kVersion = 8;
+const uint8_t kVersion = 9;
 const size_t kMaxBlock = size_t(64) << 20;
 const size_t kDefaultBlock = size_t(4) << 20;
 
@@ -155,11 +155,15 @@ void run_pair(Spare& spare, Job job) {
 
 inline std::vector<uint8_t> pack_shaped(const uint8_t* s, size_t n, Shape shape, Spare& spare,
                                         Progress* progress) {
+    std::vector<uint8_t> arranged;
+    if (shape.kind != Shape::kPlain) arranged = arrange(s, n, shape);
+    if (arranged.size() > n) shape = Shape();  // lines with nothing in common
+    const size_t raw = n;
+    if (shape.kind != Shape::kPlain) s = arranged.data(), n = arranged.size();
     uint32_t primary;
-    std::vector<uint8_t> sorted;
-    if (shape.kind == Shape::kPlain) sorted = bwt_forward(s, n, primary);
-    else sorted = bwt_forward(arrange(s, n, shape).data(), n, primary);
-    if (progress) progress->add(n);
+    std::vector<uint8_t> sorted = bwt_forward(s, n, primary);
+    std::vector<uint8_t>().swap(arranged);
+    if (progress) progress->add(raw + 3 * (raw - n));
     const size_t mid = n / 2;
     std::vector<uint8_t> walk[2];
     run_pair(spare, [&](size_t i) {
@@ -171,18 +175,26 @@ inline std::vector<uint8_t> pack_shaped(const uint8_t* s, size_t n, Shape shape,
     });
     std::vector<uint8_t> out;
     put_varint(out, shape.code());
+    if (shape.kind == Shape::kLines) put_varint(out, uint32_t(n));
     put_varint(out, primary);
     put_varint(out, uint32_t(walk[0].size()));
     for (const std::vector<uint8_t>& w : walk) out.insert(out.end(), w.begin(), w.end());
     return out;
 }
 
+// The surest guess costs 1/1376 of a bit, so a packed byte cannot stand for
+// more than about 11,000 bytes. A block that says so is damaged.
+const size_t kMostBytes = 12000;
+
 inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare,
                                        Progress* progress = nullptr) {
     Shape shape = find_shape(s, n, [&](const std::vector<uint8_t>& sample) {
         return pack_shaped(sample.data(), sample.size(), Shape(), spare, nullptr).size();
     });
-    return pack_shaped(s, n, shape, spare, progress);
+    std::vector<uint8_t> out = pack_shaped(s, n, shape, spare, progress);
+    // A long line over and over can shrink past what a reader will believe.
+    if (n / kMostBytes > out.size()) out = pack_shaped(s, n, Shape(), spare, nullptr);
+    return out;
 }
 
 inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n, Spare& spare,
@@ -190,6 +202,9 @@ inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n,
     Cursor in{p, p + len};
     Shape shape;
     if (!Shape::parse(in.varint(), shape)) throw std::runtime_error("corrupt block");
+    const size_t raw = n;
+    if (shape.kind == Shape::kLines) n = in.varint();
+    if (n == 0 || n > raw) throw std::runtime_error("corrupt block");
     uint32_t primary = in.varint();
     size_t first = in.varint();
     if (first > size_t(in.end - in.p)) throw std::runtime_error("corrupt block");
@@ -203,8 +218,8 @@ inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n,
         else model.walk(dec, sorted.data() + mid - 1, -1, mid, progress);
         if (!dec.done()) throw std::runtime_error("corrupt block");
     });
-    std::vector<uint8_t> out = restore(bwt_inverse(sorted, primary), shape);
-    if (progress) progress->add(n);
+    std::vector<uint8_t> out = restore(bwt_inverse(sorted, primary), shape, raw);
+    if (progress) progress->add(raw + 3 * (raw - n));
     return out;
 }
 
@@ -259,9 +274,7 @@ inline std::vector<uint8_t> decompress(const uint8_t* p, size_t n, int threads =
         if (type > 2) throw std::runtime_error("corrupt block");
         size_t raw = in.u32(), len = type == 1 ? in.u32() : raw;
         if (raw == 0 || raw > kMaxBlock) throw std::runtime_error("corrupt block");
-        // The surest guess costs 1/1376 of a bit, so a packed byte cannot
-        // stand for more than about 11,000 bytes.
-        if (raw / 12000 > len) throw std::runtime_error("corrupt block");
+        if (raw / kMostBytes > len) throw std::runtime_error("corrupt block");
         if (size_t(in.end - in.p) < len) throw std::runtime_error("truncated input");
         blocks.push_back({in.p, len, raw, type == 1});
         in.p += len;

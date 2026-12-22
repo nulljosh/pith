@@ -13,13 +13,14 @@
 #include <vector>
 
 #include "calls.hpp"
+#include "lines.hpp"
 
 namespace pith {
 
 const size_t kMaxWidth = 1024;
 
 struct Shape {
-    enum Kind { kPlain, kColumns, kSteps, kX86, kArm };
+    enum Kind { kPlain, kColumns, kSteps, kX86, kArm, kLines };
     Kind kind = kPlain;
     size_t width = 0;  // for columns and steps
     // In the file: the width times 8, plus the kind.
@@ -30,11 +31,13 @@ struct Shape {
         s.kind = Kind(kind);
         s.width = code >> 3;
         if (kind == kColumns || kind == kSteps) return s.width > 0 && s.width <= kMaxWidth;
-        return kind <= kArm && s.width == 0;
+        return kind <= kLines && s.width == 0;
     }
 };
 
+// Every shape but kLines keeps the length.
 inline std::vector<uint8_t> arrange(const uint8_t* s, size_t n, Shape shape) {
+    if (shape.kind == Shape::kLines) return lines_out(s, n);
     std::vector<uint8_t> out(s, s + n);
     const size_t w = shape.width;
     if (shape.kind == Shape::kSteps) {
@@ -51,8 +54,10 @@ inline std::vector<uint8_t> arrange(const uint8_t* s, size_t n, Shape shape) {
     return out;
 }
 
-inline std::vector<uint8_t> restore(std::vector<uint8_t> s, Shape shape) {
-    const size_t n = s.size(), w = shape.width;
+// n is the length before arrange.
+inline std::vector<uint8_t> restore(std::vector<uint8_t> s, Shape shape, size_t n) {
+    if (shape.kind == Shape::kLines) return lines_back(s, n);
+    const size_t w = shape.width;
     if (shape.kind == Shape::kSteps) {
         for (size_t i = w; i < n; i++) s[i] = uint8_t(s[i] + s[i - w]);
     } else if (shape.kind == Shape::kColumns) {
@@ -117,9 +122,10 @@ Shape find_shape(const uint8_t* s, size_t n, Cost cost) {
     Shape best;
     const Widths widths = find_widths(s, n);
     const bool x86 = looks_x86(s, n), arm = looks_arm(s, n);
-    if (widths.best == 0 && !x86 && !arm) return best;
     const size_t half = n / 2, sample = std::min<size_t>(half, 32768);
     const uint8_t* at[2] = {s + (half - sample) / 2, s + half + (half - sample) / 2};
+    const bool sorted = looks_sorted(at[0], sample) || looks_sorted(at[1], sample);
+    if (widths.best == 0 && !x86 && !arm && !sorted) return best;
     auto try_shape = [&](Shape::Kind kind, size_t w) {
         Shape shape;
         shape.kind = kind;
@@ -135,6 +141,7 @@ Shape find_shape(const uint8_t* s, size_t n, Cost cost) {
         best.kind = kind;
         best.width = w;
     };
+    if (sorted) consider(Shape::kLines, 0);
     if (x86) consider(Shape::kX86, 0);
     if (arm) consider(Shape::kArm, 0);
     if (widths.best == 0) return best;
@@ -145,6 +152,12 @@ Shape find_shape(const uint8_t* s, size_t n, Cost cost) {
     }
     // Numbers often look alike every 4 bytes and pack best as pairs.
     if (widths.shortest % 2 == 0) consider(Shape::kColumns, widths.shortest / 2);
+    // The numbers in a list have one width until they gain a digit, and a sample
+    // cannot tell. It is rare for both to look good, so then try them in full.
+    if (sorted && best.width > 0 && cost(lines_out(s, n)) < cost(arrange(s, n, best))) {
+        best.kind = Shape::kLines;
+        best.width = 0;
+    }
     return best;
 }
 

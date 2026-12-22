@@ -86,7 +86,7 @@ int main() {
                 s.width = w;
                 std::vector<uint8_t> in(noise.begin(), noise.begin() + ptrdiff_t(n));
                 shapes_ok = shapes_ok && pith::Shape::parse(s.code(), back) && back.kind == s.kind && back.width == w;
-                shapes_ok = shapes_ok && pith::restore(pith::arrange(in.data(), n, s), s) == in;
+                shapes_ok = shapes_ok && pith::restore(pith::arrange(in.data(), n, s), s, n) == in;
             }
     check(shapes_ok, "records of every width go back as they were");
 
@@ -100,10 +100,50 @@ int main() {
         for (auto kind : {pith::Shape::kX86, pith::Shape::kArm}) {
             pith::Shape s;
             s.kind = kind;
-            calls_ok = calls_ok && pith::restore(pith::arrange(code.data(), code.size(), s), s) == code;
+            calls_ok = calls_ok && pith::restore(pith::arrange(code.data(), code.size(), s), s, code.size()) == code;
         }
     }
     check(calls_ok, "program calls go back as they were");
+
+    // Lists with empty lines, repeated lines, long lines and no last newline.
+    pith::Shape lines;
+    lines.kind = pith::Shape::kLines;
+    bool lines_ok = true, lines_safe = true;
+    for (int iter = 0; iter < 2000; iter++) {
+        std::vector<uint8_t> list;
+        std::vector<uint8_t> line;
+        for (size_t want = rng() % 1500; list.size() < want;) {
+            line.resize(rng() % 4 ? line.size() - line.size() % 7 : rng() % 700);
+            for (size_t k = rng() % 6; k > 0; k--) line.push_back(uint8_t(rng() % 3 ? 'a' + rng() % 3 : rng()));
+            list.insert(list.end(), line.begin(), line.end());
+            list.push_back('\n');
+        }
+        if (list.size() > 1 && rng() % 2) list.resize(1 + rng() % list.size());
+        std::vector<uint8_t> out = pith::arrange(list.data(), list.size(), lines);
+        lines_ok = lines_ok && pith::restore(out, lines, list.size()) == list;
+        // Damaged, it must either give the right length or refuse.
+        if (out.empty()) continue;
+        out[rng() % out.size()] = uint8_t(rng());
+        try {
+            lines_safe = lines_safe && pith::restore(out, lines, list.size()).size() == list.size();
+        } catch (const std::runtime_error&) {
+        }
+    }
+    check(lines_ok, "sorted lines go back as they were");
+    check(lines_safe, "damaged lines are refused");
+
+    std::vector<uint8_t> sorted_list;
+    for (int i = 0; i < 30000; i++)
+        for (char c : std::to_string(1000000 + i * 7) + "\n") sorted_list.push_back(uint8_t(c));
+    check(pith::compress(sorted_list.data(), sorted_list.size()).size() < 1000 && round_trip(sorted_list, 50021), "a sorted list packs to almost nothing");
+
+    // One long line over and over, more than a reader would believe if it all shrank.
+    std::vector<uint8_t> echo;
+    for (int i = 0; i < 40000; i++) {
+        for (int k = 0; k < 200; k++) echo.push_back(uint8_t('a' + k % 26));
+        echo.push_back('\n');
+    }
+    check(round_trip(echo, size_t(64) << 20), "one line 40,000 times over");
 
     // A counter, a flag and some padding, like a row of a spreadsheet file.
     std::vector<uint8_t> rows;

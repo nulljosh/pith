@@ -15,7 +15,7 @@ for f in alice29.txt kennedy.xls; do
 done
 mkdir "$work/folder"
 : > "$work/empty.txt"
-printf 'PITH\010\001nonsense' > "$work/broken.pith"
+printf 'PITH\011\001nonsense' > "$work/broken.pith"
 head -c 200000 /dev/urandom > "$work/noise.bin"
 head -c 40000000 /dev/urandom > "$work/photos.bin"
 ./build/qa/qa "$work" build/qa
