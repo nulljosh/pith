@@ -178,6 +178,7 @@ int main() {
         }
         return false;
     };
+    const size_t kPayload = 5 + 1 + 4 + 4 + 4;  // where the first block's payload starts
     std::vector<uint8_t> longer = packed;
     longer.push_back(0);
     check(refused(longer), "extra bytes after the end are refused");
@@ -188,22 +189,45 @@ int main() {
         bomb.push_back(1);
         pith::put_u32(bomb, uint32_t(pith::kMaxBlock));
         pith::put_u32(bomb, 6);
+        pith::put_u32(bomb, 0);
         bomb.insert(bomb.end(), 6, 0);
     }
     bomb.push_back(0);
-    pith::put_u32(bomb, 0);
     check(refused(bomb), "a tiny file claiming gigabytes is refused");
 
     // One padding byte inside a block, with its length changed to match.
     std::vector<uint8_t> padded = packed;
-    padded.insert(padded.end() - 5, 0);
-    uint32_t len = uint32_t(packed.size() - 5 - 9 - 5 + 1);
+    padded.insert(padded.end() - 1, 0);
+    uint32_t len = uint32_t(packed.size() - 1 - kPayload + 1);
     for (int i = 0; i < 4; i++) padded[10 + i] = uint8_t(len >> (8 * i));
     check(refused(padded), "padding inside a block is refused");
 
     std::vector<uint8_t> wide = packed;
-    wide[13] = 0x7A;  // records 15 wide, in a block that has none
-    check(packed[13] == 0 && refused(wide), "the wrong record width is refused");
+    wide[kPayload] = 0x7A;  // records 15 wide, in a block that has none
+    check(packed[kPayload] == 0 && refused(wide), "the wrong record width is refused");
+
+    // Three stored blocks of noise. Swap two, or drop one, and it shows.
+    const size_t each = 1000, whole = 1 + 4 + 4 + each;
+    std::vector<uint8_t> three = pith::compress(noise.data(), 3 * each, each), swapped = three, dropped = three;
+    std::swap_ranges(swapped.begin() + 5, swapped.begin() + 5 + ptrdiff_t(whole), swapped.begin() + 5 + ptrdiff_t(whole));
+    dropped.erase(dropped.begin() + 5, dropped.begin() + 5 + ptrdiff_t(whole));
+    check(three.size() == 5 + 3 * whole + 1 && refused(swapped) && refused(dropped), "blocks out of order or missing are refused");
+
+    // Whatever comes out before an error is right.
+    bool clean = true;
+    std::vector<uint8_t> many = pith::compress(text.data(), text.size(), 3000);
+    for (int iter = 0; iter < 200; iter++) {
+        std::vector<uint8_t> bad = many, got;
+        bad[5 + rng() % (bad.size() - 5)] ^= uint8_t(1 << (rng() % 8));
+        pith::FromMemory in{bad.data(), bad.size()};
+        try {
+            pith::unpack_stream([&](uint8_t* to, size_t n) { return in(to, n); },
+                                [&](const uint8_t* from, size_t n) { got.insert(got.end(), from, from + n); }, 1 + iter % 3);
+        } catch (const std::exception&) {
+        }
+        clean = clean && got.size() <= text.size() && std::equal(got.begin(), got.end(), text.begin());
+    }
+    check(clean, "a damaged file never gives out a wrong byte");
 
     // A damaged file must be refused or caught by the checksum, never crash.
     int silent = 0;
@@ -237,7 +261,7 @@ int main() {
     }
     std::vector<uint8_t> program_packed = pith::compress(program.data(), program.size());
     pith::Shape chosen;
-    check(pith::Shape::parse(program_packed[14], chosen) && !chosen.sorts(), "a program is not sorted");
+    check(pith::Shape::parse(program_packed[kPayload], chosen) && !chosen.sorts(), "a program is not sorted");
     bool program_ok = true;
     for (int threads : {1, 2, 8}) {
         program_ok = program_ok && pith::compress(program.data(), program.size(), pith::kDefaultBlock, threads) == program_packed;
@@ -271,7 +295,7 @@ int main() {
     std::vector<uint8_t> list_packed = pith::compress(sorted_list.data(), sorted_list.size());
     const uint32_t made[4] = {pith::crc32(packed.data(), packed.size()), pith::crc32(rows_packed.data(), rows_packed.size()),
                               pith::crc32(list_packed.data(), list_packed.size()), pith::crc32(program_packed.data(), program_packed.size())};
-    const uint32_t known[4] = {0xeeb9abda, 0x8fe46225, 0x83679e3b, 0x267c49e0};
+    const uint32_t known[4] = {0xc91c72e6, 0xc5951d5b, 0xc4b4d4b2, 0x10a4db24};
     check(std::equal(made, made + 4, known), "the same bytes as on every other machine");
     if (!std::equal(made, made + 4, known)) printf("made %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3]);
 

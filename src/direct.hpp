@@ -21,22 +21,40 @@ struct DirectModel {
     static const int kInputs = kHashed + 2;  // and the last byte, and the match
     static const int kMaxBits = 17;
     static const int kMatchBits = 18;
+    static const int32_t kMostWeight = 1 << 20;
     static const int kLongest = 400;  // a match is not followed back further than this
 
     int bits = 10;  // buckets for each context, as a power of two
     Table<Bucket> seen[kHashed];
     Table<Prob> after_last, after_match;
-    Mixer<kInputs, 16, 14000> by_node, by_last;
+    // Two sets of weights for the blend, 65536 being 1: one picked by the bits so
+    // far and how far to trust the match, one by the byte before the last.
+    std::vector<int32_t> by_node, by_second;
     Corrector fix;
     std::vector<uint32_t> places;  // where each run of five bytes was last seen, plus 1
     size_t match = 0;              // the byte that followed it that time
     int length = 0;                // how many bytes before that agree
 
-    explicit DirectModel(size_t n) : by_node(256 * 3), by_last(256 * 8), fix(256), places(size_t(1) << kMatchBits) {
+    explicit DirectModel(size_t n)
+        : by_node(256 * 4 * kInputs, 14000), by_second(256 * 8 * kInputs, 14000), fix(256 * 4), places(size_t(1) << kMatchBits) {
         while (bits < kMaxBits && (size_t(4) << bits) < n * 2) bits++;
         for (Table<Bucket>& t : seen) t.resize(size_t(1) << bits);
         after_last.resize(65536);
         after_match.resize(64);
+    }
+
+    static int blend(const int32_t* w, const int* x) {
+        int32_t sum = 0;
+        for (int k = 0; k < kInputs; k++) sum += (w[k] >> 4) * x[k];
+        return squash(sum >> 12);
+    }
+    // Move the weights toward the inputs that were right. They stay under 16
+    // so that blend fits in 32 bits.
+    static void lean(int32_t* w, const int* x, int err) {
+        for (int k = 0; k < kInputs; k++) {
+            const int32_t to = w[k] + ((x[k] * err) >> 14);
+            w[k] = to < -kMostWeight ? -kMostWeight : to > kMostWeight ? kMostWeight : to;
+        }
     }
 
     // The 15 estimates for a context. A bucket's first slot has no estimate to
@@ -91,7 +109,7 @@ struct DirectModel {
     // -1 for none.
     template <class Coder>
     int symbol(Coder& c, int sym, uint64_t past, size_t at, int likely) {
-        const uint32_t last4 = uint32_t(past), last = last4 & 255, place = uint32_t(at & 3);
+        const uint32_t last4 = uint32_t(past), last = last4 & 255, second = last4 >> 8 & 255, place = uint32_t(at & 3);
         uint32_t h[kHashed] = {
             last4 & 0xFFFF,
             last4,
@@ -102,7 +120,7 @@ struct DirectModel {
         };
         for (int k = 0; k < kHashed; k++) h[k] = (h[k] + uint32_t(k) * 0x3C6EF372u) * 0x9E3779B1u;
         const int reach = length < 16 ? length : length < 32 ? 16 + (length - 16) / 4 : length < kLongest ? 20 + length / 40 : 31;
-        const int trust = length < 16 ? 1 : 2;
+        const int trusted = length < 8 ? 1 : length < 24 ? 2 : 3;
         int node = 1;  // a 1, then the bits so far
         Prob unsure{};
         for (int half = 0; half < 2; half++) {
@@ -119,17 +137,23 @@ struct DirectModel {
             for (int i = 3; i >= 0; i--) {
                 const int shift = half ? i : i + 4;
                 const bool matching = likely >= 0 && ((likely | 256) >> (shift + 1)) == node;
-                for (int k = 0; k < kHashed; k++) by_node.set(k, &tree[k][leaf]);
-                by_node.set(kHashed, &after_last[last * 256 + size_t(node)]);
-                if (!matching) unsure = Prob{};
-                by_node.set(kHashed + 1, matching ? &after_match[size_t(reach * 2 + (likely >> shift & 1))] : &unsure);
-                const int p1 = by_node.mix(node + 256 * (matching ? trust : 0));
-                memcpy(by_last.x, by_node.x, sizeof by_last.x);
-                const int p2 = by_last.mix(int(last) * 8 + shift);
+                Prob* from[kInputs];
+                for (int k = 0; k < kHashed; k++) from[k] = &tree[k][leaf];
+                from[kHashed] = &after_last[last * 256 + size_t(node)];
+                unsure = Prob{};
+                from[kHashed + 1] = matching ? &after_match[size_t(reach * 2 + (likely >> shift & 1))] : &unsure;
+                int x[kInputs];
+                for (int k = 0; k < kInputs; k++) x[k] = stretch(from[k]->p());
+
+                const int trust = matching ? trusted : 0;
+                int32_t* w1 = &by_node[size_t(node + 256 * trust) * kInputs];
+                int32_t* w2 = &by_second[(second * 8 + size_t(shift)) * kInputs];
+                const int p1 = blend(w1, x), p2 = blend(w2, x);
                 const int p = squash((stretch(p1) + stretch(p2)) / 2);
-                const int bit = c.code(sym >> shift & 1, fix.refine(p, size_t(node)));
-                by_last.lean(bit);
-                by_node.learn(bit);
+                const int bit = c.code(sym >> shift & 1, fix.refine(p, size_t(node + 256 * trust)));
+                lean(w1, x, (bit << 16) - p1);
+                lean(w2, x, (bit << 16) - p2);
+                for (int k = 0; k < kInputs; k++) from[k]->update(bit);
                 fix.learn(bit);
                 leaf = leaf * 2 + bit;
                 node = node * 2 + bit;

@@ -1,8 +1,10 @@
 // The pith container and block codec.
 //
-// File:  "PITH" version, then blocks, then an end mark and a CRC-32 of the input.
-// Block: type (1 packed, 2 stored), raw length, and for packed blocks the
-//        payload length and payload.
+// File:  "PITH" version, then blocks, then an end mark.
+// Block: type (1 packed, 2 stored), raw length, for packed blocks the payload
+//        length, a CRC-32 of all the input up to the end of this block, and
+//        the payload. So each block can be checked before it is let out, and
+//        a block that is missing or out of place does not fit the next one.
 // Payload: what was done to the block first (0 for nothing), the sort index if
 //        it was sorted, the size of the first walk, then the two walks,
 //        arithmetic coded: middle to end, and middle back to start. Neither
@@ -26,7 +28,7 @@
 
 namespace pith {
 
-const uint8_t kVersion = 10;
+const uint8_t kVersion = 11;  // release 10, frozen: see tests/frozen
 const size_t kMaxBlock = size_t(64) << 20;
 const size_t kDefaultBlock = size_t(4) << 20;
 
@@ -256,6 +258,7 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
     uint32_t crc = 0;
     for (bool more = true; more;) {
         std::vector<std::vector<uint8_t>> raw, packed;
+        std::vector<uint32_t> check;
         while (more && raw.size() < workers) {
             std::vector<uint8_t> b(block);
             const size_t got = read(b.data(), block);
@@ -263,6 +266,7 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
             if (got == 0) break;
             b.resize(got);
             crc = crc32(b.data(), got, crc);
+            check.push_back(crc);
             raw.push_back(std::move(b));
         }
         if (raw.empty()) break;
@@ -275,19 +279,21 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
             std::vector<uint8_t> lead = {uint8_t(shrank ? 1 : 2)};
             put_u32(lead, uint32_t(raw[i].size()));
             if (shrank) put_u32(lead, uint32_t(body.size()));
+            put_u32(lead, check[i]);
             write(lead.data(), lead.size());
             write(body.data(), body.size());
         }
     }
-    std::vector<uint8_t> tail = {0};
-    put_u32(tail, crc);
-    write(tail.data(), tail.size());
+    const uint8_t end = 0;
+    write(&end, 1);
 }
 
-// The start of a block: type, raw length and the length of what follows.
+// The start of a block: type, raw length, the length of what follows and the
+// checksum so far.
 struct BlockHead {
     uint8_t type = 0;  // 0 is the end mark
     size_t raw = 0, len = 0;
+    uint32_t check = 0;
     template <class Read>
     static BlockHead from(Read read) {
         auto need = [&](uint8_t* to, size_t n) {
@@ -296,7 +302,7 @@ struct BlockHead {
         auto u32 = [&] {
             uint8_t b[4];
             need(b, 4);
-            return size_t(b[0]) | size_t(b[1]) << 8 | size_t(b[2]) << 16 | size_t(b[3]) << 24;
+            return uint32_t(b[0]) | uint32_t(b[1]) << 8 | uint32_t(b[2]) << 16 | uint32_t(b[3]) << 24;
         };
         BlockHead h;
         need(&h.type, 1);
@@ -304,6 +310,7 @@ struct BlockHead {
         if (h.type > 2) throw std::runtime_error("corrupt block");
         h.raw = u32();
         h.len = h.type == 1 ? u32() : h.raw;
+        h.check = u32();
         // A packed block is always smaller than what it holds, though not
         // unbelievably so.
         if (h.raw == 0 || h.raw > kMaxBlock || h.len > h.raw || h.raw / kMostBytes > h.len)
@@ -312,8 +319,8 @@ struct BlockHead {
     }
 };
 
-// The way back. Blocks are written out before the checksum at the end has been
-// read, so if this throws, whatever was written must be thrown away.
+// The way back. Every byte handed to write has been checked. If this throws,
+// what was written is right but the rest is missing.
 template <class Read, class Write>
 void unpack_stream(Read read, Write write, int threads = 0, Progress* progress = nullptr) {
     uint8_t head[5];
@@ -344,16 +351,14 @@ void unpack_stream(Read read, Write write, int threads = 0, Progress* progress =
                 if (progress) progress->add(4 * heads[i].raw);
             }
         });
-        for (const std::vector<uint8_t>& b : out) {
-            crc = crc32(b.data(), b.size(), crc);
-            write(b.data(), b.size());
+        for (size_t i = 0; i < out.size(); i++) {
+            crc = crc32(out[i].data(), out[i].size(), crc);
+            if (crc != heads[i].check) throw std::runtime_error("checksum mismatch");
+            write(out[i].data(), out[i].size());
         }
     }
-    uint8_t sum[4], extra;
-    if (read(sum, 4) != 4) throw std::runtime_error("truncated input");
+    uint8_t extra;
     if (read(&extra, 1) != 0) throw std::runtime_error("extra bytes after the end");
-    if (crc != (uint32_t(sum[0]) | uint32_t(sum[1]) << 8 | uint32_t(sum[2]) << 16 | uint32_t(sum[3]) << 24))
-        throw std::runtime_error("checksum mismatch");
 }
 
 // The same two for data already in memory.

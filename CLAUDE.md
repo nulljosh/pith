@@ -22,7 +22,7 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `docs/whitepaper.md`: the design and the measured results.
 
 ## Rules
-- The format is version 10 (release 9.5). Any change to the bit stream bumps `kVersion`.
+- The format is version 11 (release 10) and frozen. Files in `tests/frozen` must open forever: never remake them. A new idea is a new kind of block beside the old ones, with `kVersion` bumped and older versions still read.
 - Numbers in the README and whitepaper are measured on the Canterbury corpus (11 files, 2,810,784 bytes). Re-run `./pith bench` on it and update both when the codec changes.
 - The decoder must refuse damaged input, never crash. Keep the damage test passing.
 - No TV show references anywhere: not in the repo, the site or the GitHub description.

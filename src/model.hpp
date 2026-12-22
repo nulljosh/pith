@@ -115,13 +115,12 @@ struct Mixer {
         return pr;
     }
     // Move the weights toward the inputs that were right.
-    void lean(int bit) {
-        const int err = (bit << 16) - pr;
-        for (int i = 0; i < N; i++) w[i] += (x[i] * err) >> kRate;
-    }
     void learn(int bit) {
-        lean(bit);
-        for (int i = 0; i < N; i++) src[i]->update(bit);
+        const int err = (bit << 16) - pr;
+        for (int i = 0; i < N; i++) {
+            w[i] += (x[i] * err) >> kRate;
+            src[i]->update(bit);
+        }
     }
 };
 
@@ -196,7 +195,7 @@ struct Model {
     Mixer<7, 16, 13000> literal_mix;
     Corrector guess_fix, literal_fix;
 
-    explicit Model(size_t n) : guess_mix(1), literal_mix(16), guess_fix(9 * 17), literal_fix(256) {
+    explicit Model(size_t n) : guess_mix(kClose + 1), literal_mix(16), guess_fix(9 * 17), literal_fix(256) {
         hash_bits = 12;  // buckets in the hashed table, as a power of two
         while (hash_bits < 18 && (size_t(16) << hash_bits) < n * 2) hash_bits++;
         g_mask.resize(256);
@@ -241,11 +240,12 @@ struct Model {
         const size_t near = size_t(ones_in(mask)), far = size_t(ones_in(same >> kClose & ((1 << kFar) - 1)));
         const size_t shape = second == last ? (third == last ? 0 : 2) : third == last ? 3 : third == second ? 4 : 5;
         const size_t count = near * (kFar + 1) + far;
+        const int run = lowest(~same | 1 << kClose);  // how many in a row, up to kClose
         guess_mix.set(0, &g_mask[mask]);
         guess_mix.set(1, &g_value[size_t(last) * 6 + shape]);
         guess_mix.set(2, &g_pair[size_t(last) * 256 + size_t(second)]);
         guess_mix.set(3, &g_count[count]);
-        int hit = c.code(sym == last, guess_fix.refine(guess_mix.mix(0), count));
+        int hit = c.code(sym == last, guess_fix.refine(guess_mix.mix(run), count));
         guess_mix.learn(hit);
         guess_fix.learn(hit);
         if (hit) return last;

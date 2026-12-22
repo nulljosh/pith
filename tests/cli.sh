@@ -36,4 +36,11 @@ cmp "$dir/in" "$dir/self"
 [ -L "$dir/link" ] && [ "$(ls -l "$dir/self" | cut -c1-10)" = "-rw-------" ] || { echo "FAIL lost a link or its permissions"; exit 1; }
 [ -z "$(ls "$dir" | grep part)" ] || { echo "FAIL left a partial file"; exit 1; }
 if [ -e /dev/full ] && ./pith c "$dir/in" - > /dev/full 2>/dev/null; then echo "FAIL ignored a full disk"; exit 1; fi
+# Files made by version 10, one of each kind of block. Every later version must
+# open them. Never remake these: if one fails, the reader is what is wrong.
+while read -r name sum bytes; do
+    got=$(./pith d "tests/frozen/$name.pith" - | cksum)
+    [ "$got" = "$sum $bytes" ] || { echo "FAIL cannot open tests/frozen/$name.pith"; exit 1; }
+done < tests/frozen/sums
+echo "PASS opens every frozen file ($(wc -l < tests/frozen/sums | tr -d ' '))"
 echo "PASS command line round trip ($(wc -c < "$dir/in") to $(wc -c < "$dir/packed") bytes)"

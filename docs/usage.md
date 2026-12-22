@@ -2,7 +2,7 @@
 
 ## Download
 
-Files packed by an older version open only with that version. The format last changed in 9.5.
+Files packed by version 10 open in every later version. Files from before 10 open only with the version that made them.
 
 The [latest release](https://github.com/nulljosh/pith/releases/latest) has the Mac app (macOS 13 or later, Apple silicon and Intel) and a Linux program for x86-64 and arm64 that needs nothing installed.
 
@@ -45,7 +45,7 @@ Options:
 | `-b <MiB>` | Block size, 1 to 64. Default 4. Bigger blocks pack better and use more memory. For `c` and `bench`. |
 | `-t <n>` | Threads, 1 to 256. Default one per core. The output is the same whatever you pick. |
 
-The output is written beside the target and moved into place at the end, so a failed run leaves the old file alone. In a pipe there is no taking it back: if `pith d` exits with 1, throw away what it wrote.
+The output is written beside the target and moved into place at the end, so a failed run leaves the old file alone. In a pipe, `pith d` writes a block only after checking it. If it exits with 1, what came out is right but the rest is missing.
 
 Files are read and written a few blocks at a time, so they can be bigger than memory.
 
