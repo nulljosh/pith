@@ -94,7 +94,11 @@ struct Cursor {
 
 // How many threads to use. 0 asks for one per core.
 inline size_t thread_count(int threads) {
+#if defined(__wasm__)
+    return threads > 0 ? size_t(threads) : 1;  // a web page has one thread to give
+#else
     return threads > 0 ? size_t(threads) : std::max(1u, std::thread::hardware_concurrency());
+#endif
 }
 
 // How many blocks to work on at once. Big blocks need a lot of memory each, so
@@ -122,6 +126,11 @@ struct Spare {
 // with nothing left to do goes to `spare`.
 template <class Job>
 void run_jobs(size_t count, size_t workers, Spare& spare, Job job) {
+#if defined(__wasm__)
+    (void)workers;
+    for (size_t i = 0; i < count; i++) job(i);
+    spare.give();
+#else
     std::atomic<size_t> next{0};
     std::vector<std::exception_ptr> errors(count);
     auto work = [&] {
@@ -147,6 +156,7 @@ void run_jobs(size_t count, size_t workers, Spare& spare, Job job) {
     for (std::thread& t : pool) t.join();
     for (std::exception_ptr& e : errors)
         if (e) std::rethrow_exception(e);
+#endif
 }
 
 // Run job(0) and job(1), at the same time if a thread can be spared.

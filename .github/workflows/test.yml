@@ -20,5 +20,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: make test
+      - run: node web/test.mjs src/codec.hpp book/05-*.md pith tests/frozen/small-rows.pith
       - if: runner.os == 'macOS'
         run: mac/qa.sh && ARCHS=arm64 mac/build.sh

@@ -21,7 +21,7 @@
 <link rel="preload" href="/fonts/PithSans-Display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/PithSans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tokens.css?v=2">
-<link rel="stylesheet" href="landing.css?v=8">
+<link rel="stylesheet" href="landing.css?v=9">
 <link rel="stylesheet" href="hero.css?v=5">
 </head>
 <body>
@@ -30,7 +30,7 @@
 <nav class="localnav" aria-label="Pith">
   <div class="pill">
     <a class="brand" href="#main" aria-label="Pith, top of the page"><i></i><span>Pith</span></a>
-    <a class="link" href="#demo">Demo</a><a class="link" href="#results">Results</a><a class="link" href="#how">How it works</a><a class="link" href="#specs">Specs</a><a class="link" href="book/">Book</a>
+    <a class="link" href="#demo">Demo</a><a class="link" href="#results">Results</a><a class="link" href="#try">Try it</a><a class="link" href="#how">How it works</a><a class="link" href="#specs">Specs</a><a class="link" href="book/">Book</a>
   </div>
 </nav>
 
@@ -89,6 +89,16 @@
       <div tabindex="0" style="--w:104.2" data-tip="9,861 bytes with pith, 9,452 with xz"><b>a program<small>sum</small></b><i></i><span>4% larger</span></div>
   </div>
   <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md#4-results">Every number, in the paper</a></p>
+</section>
+
+<section class="sec" id="try">
+  <h2>Try it on a file of yours.</h2>
+  <p class="sub">This is the real compressor, running in this page. Your file never leaves your device.</p>
+  <div class="drop" id="drop">
+    <p id="trysay" role="status">Drop a file here, up to 8 MB.</p>
+    <div class="bars" id="trybars" hidden></div>
+    <p class="picks"><label class="btn solid"><input type="file" id="pick">Choose a file</label><button type="button" class="btn quiet" id="trypage">Use this page</button><a class="btn quiet" id="trysave" hidden>Save the .pith file</a></p>
+  </div>
 </section>
 
 <section class="say own" aria-label="Numbers">
@@ -192,6 +202,7 @@ cd pith &amp;&amp; make &amp;&amp; ./pith</pre></div>
 </footer>
 <script src="motion.js?v=1" defer></script>
 <script src="footer-band.js?v=1" defer></script>
+<script src="try.js?v=1" defer></script>
 <script>
 document.getElementById('copy').onclick = function () {
   var b = this;

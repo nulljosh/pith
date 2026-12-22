@@ -28,7 +28,6 @@ Every line ends with the Claude model that should do it. Filter with `grep -F '[
 - [ ] 20. Linux app and packages: Homebrew tap, deb, a static binary `[opus]`
 - [ ] 25. Joshua Tree app: pith as a system archiver on the i386 and Pi builds `[opus]`
 - [ ] 30. Archives: many files and folders in one `.pith`, with names, dates and modes `[opus]`
-- [ ] 35. Real compression in the browser: the codec in WebAssembly on the landing page `[opus]`
 - [ ] 40. The small mode at 1 MB a second, on every core. Fetching tables early and AVX2 were tried: 4 and 1.5 percent. Needs fewer lookups, so a new kind of block `[fable]`
 - [ ] 50. Fuzzed: a week of libFuzzer and sanitizers with nothing found `[sonnet]`
 - [ ] 60. Bindings: C, Python, Rust and Swift, one test suite across all four `[opus]`
@@ -58,7 +57,7 @@ Compared with plank.jaybulb.com and keyrate, and with the zstd and Ghostty pages
 | A demo of it running, in the hero | plank, Ghostty | M | done: the 63 byte walk |
 | Motion: floating art, parallax, animated footer mark | plank, Joshua Tree | M | open |
 | Painted hero art | plank, Joshua Tree | M | drawn in SVG, no painting yet |
-| Real compression in the browser | none of them | L | step 35 |
-| Per-file chart, not only the total | zstd | S | open |
-| Share image (og.png) | plank | S | open |
+| Real compression in the browser | none of them | L | done: the Try it section |
+| Per-file chart, not only the total | zstd | S | done |
+| Share image (og.png) | plank | S | done |
 | Version in the footer | plank | S | open, needs a first release |
