@@ -1,30 +1,30 @@
 // The demo at the top: one real file of each kind. The site sends the .pith file, try-worker.js unpacks it here with the
 // real compressor, and what comes out is shown for what it is: a model turns, a song plays, a game can be played.
-// demos/list.js has the files and their sizes, all measured by tools/gen-demos.py.
+// demos/list.js has the files and their sizes, all measured by tools/gen-demos.py. talk.js runs it like a talk.
 (function () {
   var box = document.getElementById('demo'), list = window.PITH_DEMOS;
   if (!box || !list) return;
   var stage = document.getElementById('stage'), tabs = document.getElementById('kinds'), bars = document.getElementById('sizes');
-  var pct = document.getElementById('pct'), what = document.getElementById('what'), how = document.getElementById('how'), save = document.getElementById('keep');
+  var pct = document.getElementById('pct'), was = document.getElementById('was'), after_ = document.getElementById('now'), what = document.getElementById('what'), how = document.getElementById('how'), save = document.getElementById('keep');
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches, INK = '#ff7a00';
-  var worker, waiting = {}, turn = 0, stop = null, seen = true, link = '', kept = {};
+  var worker, waiting = {}, turn = 0, now = 0, stop = null, seen = true, link = '', kept = {};
 
   function size(n) { return n < 1e6 ? Math.round(n / 1e3) + ' KB' : (n / 1e6).toFixed(2) + ' MB'; }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
 
   // ---- getting a file: fetch it packed, unpack it off the main thread, keep it for next time
   function unpack(d) {
-    if (kept[d.id]) return kept[d.id];
-    kept[d.id] = fetch('demos/' + d.file + '.pith?v=' + d.pith).then(function (r) { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(function (packed) {
+    if (kept[d.file]) return kept[d.file];
+    kept[d.file] = fetch('demos/' + d.file + '.pith?v=' + d.pith).then(function (r) { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(function (packed) {
       if (!worker) {
         worker = new Worker('try-worker.js?v=3');
         worker.onmessage = function (e) { var w = waiting[e.data.id]; delete waiting[e.data.id]; if (w) e.data.failed ? w[1](Error('unpack')) : w[0](e.data); };
         worker.onerror = function () { for (var k in waiting) waiting[k][1](Error('worker')); waiting = {}; worker = null; };
       }
-      return new Promise(function (ok, no) { waiting[d.id] = [ok, no]; worker.postMessage({ unpack: packed, id: d.id }, [packed]); });
+      return new Promise(function (ok, no) { waiting[d.file] = [ok, no]; worker.postMessage({ unpack: packed, id: d.file }, [packed]); });
     });
-    kept[d.id].catch(function () { delete kept[d.id]; });
-    return kept[d.id];
+    kept[d.file].catch(function () { delete kept[d.file]; });
+    return kept[d.file];
   }
 
   // Runs f before each picture while the demo is on screen. Returns the way to stop it.
@@ -110,34 +110,58 @@
   };
   // An STL is 80 bytes of header, a count, then 50 bytes a triangle. WebGL draws it, lit from the front.
   show.model = function (b, d) {
-    var v = new DataView(b.buffer, b.byteOffset, b.byteLength), n = v.getUint32(80, true), pos = new Float32Array(n * 9), nor = new Float32Array(n * 9), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], i, j, k;
+    var v = new DataView(b.buffer, b.byteOffset, b.byteLength), n = v.getUint32(80, true), pos = new Float32Array(n * 9), nor = new Float32Array(n * 9), ink = new Float32Array(n * 9), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], i, j, k;
     for (i = 0; i < n; i++) for (j = 0; j < 3; j++) for (k = 0; k < 3; k++) {
       var q = v.getFloat32(84 + i * 50 + 12 + j * 12 + k * 4, true); pos[i * 9 + j * 3 + k] = q;
       lo[k] = Math.min(lo[k], q); hi[k] = Math.max(hi[k], q);
     }
+    // The spare two bytes can hold a colour, five bits each. A file without one gets ours.
+    var plain = d.ink || [1, .52, .1];
+    for (i = 0; i < n; i++) { var word = v.getUint16(84 + i * 50 + 48, true), own = word >> 15; for (j = 0; j < 9; j++) ink[i * 9 + j] = own ? (word >> 10 - 5 * (j % 3) & 31) / 31 : plain[j % 3]; }
     // Many files leave the normals blank, so work each one out from its corners.
     for (i = 0; i < n * 9; i += 9) {
       var ax = pos[i + 3] - pos[i], ay = pos[i + 4] - pos[i + 1], az = pos[i + 5] - pos[i + 2], bx = pos[i + 6] - pos[i], by = pos[i + 7] - pos[i + 1], bz = pos[i + 8] - pos[i + 2];
       for (j = 0; j < 9; j += 3) { nor[i + j] = ay * bz - az * by; nor[i + j + 1] = az * bx - ax * bz; nor[i + j + 2] = ax * by - ay * bx; }
     }
+    // Round where it is round, sharp where it is sharp: share a corner's normals unless they point too far apart.
+    var sum = new Map(), key = function (i) { return pos[i] + ',' + pos[i + 1] + ',' + pos[i + 2]; };
+    for (i = 0; i < n * 9; i += 3) { var L = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1; nor[i] /= L; nor[i + 1] /= L; nor[i + 2] /= L; var w = key(i), a3 = sum.get(w); if (!a3) sum.set(w, a3 = [0, 0, 0]); a3[0] += nor[i]; a3[1] += nor[i + 1]; a3[2] += nor[i + 2]; }
+    for (i = 0; i < n * 9; i += 3) { var u = sum.get(key(i)), M = Math.hypot(u[0], u[1], u[2]) || 1; if ((u[0] * nor[i] + u[1] * nor[i + 1] + u[2] * nor[i + 2]) / M > .72) { nor[i] = u[0] / M; nor[i + 1] = u[1] / M; nor[i + 2] = u[2] / M; } }
+    sum = null;
     var c = canvas('model', d.alt + ' Drag to turn it.'), g = c.getContext('webgl', { antialias: true, alpha: true });
     if (!g) { stage.replaceChildren(el('p', 'sorry', 'This browser cannot draw 3D, but the file arrived and matches.')); return; }
     var far = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2;
     function shader(kind, src) { var s = g.createShader(kind); g.shaderSource(s, src); g.compileShader(s); g.attachShader(prog, s); }
     var prog = g.createProgram();
-    shader(g.VERTEX_SHADER, 'attribute vec3 p,n;uniform vec3 mid;uniform vec4 r;uniform vec2 s;varying vec3 l;vec3 t(vec3 a){a=vec3(a.x*r.x-a.y*r.y,a.x*r.y+a.y*r.x,a.z);return vec3(a.x,a.y*r.z-a.z*r.w,a.y*r.w+a.z*r.z);}void main(){vec3 q=t((p-mid)*s.y);l=t(n);gl_Position=vec4(q.x*s.x,q.z,q.y*.5,1.);}');
-    shader(g.FRAGMENT_SHADER, 'precision mediump float;varying vec3 l;void main(){vec3 n=normalize(l);float a=max(dot(n,normalize(vec3(-.5,-.7,.6))),0.),b=max(dot(n,normalize(vec3(.8,-.3,-.2))),0.);gl_FragColor=vec4(mix(vec3(.42,.13,0.),vec3(1.,.56,.12),a)+b*vec3(.16,.07,.02),1.);}');
+    shader(g.VERTEX_SHADER, 'attribute vec3 p,n,k;uniform vec3 mid;uniform vec4 r;uniform vec2 s,z;varying vec3 l,c;vec3 t(vec3 a){a=vec3(a.x*r.x-a.y*r.y,a.x*r.y+a.y*r.x,a.z);return vec3(a.x,a.y*r.z-a.z*r.w,a.y*r.w+a.z*r.z);}void main(){vec3 q=t((p-mid)*s.y);l=t(n);c=k;gl_Position=vec4(q.x*s.x*z.x,q.z*z.y,q.y*.5,1.);}');
+    shader(g.FRAGMENT_SHADER, 'precision mediump float;varying vec3 l,c;uniform vec4 ghost;void main(){if(ghost.a>.5){gl_FragColor=ghost;return;}vec3 n=normalize(l);float a=max(dot(n,normalize(vec3(-.5,-.7,.6))),0.),b=max(dot(n,normalize(vec3(.8,-.3,-.2))),0.);gl_FragColor=vec4(mix(c*c*vec3(.42,.36,.36)+c*.06,c*1.06,a)+b*c*.16,1.);}');
     g.linkProgram(prog); g.useProgram(prog); g.enable(g.DEPTH_TEST);
-    [['p', pos], ['n', nor]].forEach(function (a) { var at = g.getAttribLocation(prog, a[0]); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, a[1], g.STATIC_DRAW); g.enableVertexAttribArray(at); g.vertexAttribPointer(at, 3, g.FLOAT, false, 0, 0); });
+    [['p', pos], ['n', nor], ['k', ink]].forEach(function (a) { var at = g.getAttribLocation(prog, a[0]); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, a[1], g.STATIC_DRAW); g.enableVertexAttribArray(at); g.vertexAttribPointer(at, 3, g.FLOAT, false, 0, 0); });
     g.uniform3f(g.getUniformLocation(prog, 'mid'), (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2);
-    var R = g.getUniformLocation(prog, 'r'), S = g.getUniformLocation(prog, 's'), a = .6, e = .35, held = null, last = 0;
+    var R = g.getUniformLocation(prog, 'r'), S = g.getUniformLocation(prog, 's'), look = d.look || [.6, .35], a = look[0], e = look[1], held = null, last = 0;
     c.onpointerdown = function (ev) { held = [ev.clientX, ev.clientY]; c.setPointerCapture(ev.pointerId); };
     c.onpointermove = function (ev) { if (!held) return; a += (ev.clientX - held[0]) * .01; e = Math.max(-1.5, Math.min(1.5, e + (ev.clientY - held[1]) * .01)); held = [ev.clientX, ev.clientY]; };
     c.onpointerup = c.onpointercancel = function () { held = null; };
+    // The squeeze. Big for a moment, then flat, then as small as the packed file, drawn to scale by area, then back.
+    var Z = g.getUniformLocation(prog, 'z'), G = g.getUniformLocation(prog, 'ghost'), small = Math.sqrt(d.pith / d.raw), clock = 0, wet = false, tag = el('p', 'size'), grey = [];
+    tag.setAttribute('aria-hidden', 'true'); stage.append(tag);
+    function shade() { var h = getComputedStyle(stage).getPropertyValue('--border').trim(); grey = [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16) / 255; }); }
+    shade();
+    function ease(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
+    function squeeze() {
+      var s = clock % 8200, down = ease(3000, 3350, s) * (1 - ease(6600, 6850, s)), press = ease(2500, 3000, s) * (1 - ease(3000, 3300, s)), wob = s > 6850 ? Math.exp(-(s - 6850) / 200) * Math.sin((s - 6850) / 45) * .1 : 0, k = 1 + (small - 1) * down;
+      if (s < 2900) wet = false; else if (!wet && s < 3400) { wet = true; if (window.pithSplash) { var r = c.getBoundingClientRect(); window.pithSplash(r.left + r.width / 2, r.top + r.height / 2, 90); } }
+      var words = size(Math.round(d.raw + (d.pith - d.raw) * down)); if (tag.textContent !== words) tag.textContent = words; tag.classList.toggle('done', down > .98);
+      return [k * (1 + press * .2 + wob), k * (1 - press * .3 - wob), down];
+    }
     var end = loop(function (t) {
+      if (!held && !still) clock += Math.min(t - last, 50);
       if (!held && !still) a += Math.min(t - last, 50) * .0004; last = t;
       fit(c); g.viewport(0, 0, c.width, c.height); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
-      g.uniform4f(R, Math.cos(a), Math.sin(a), Math.cos(e), Math.sin(e)); g.uniform2f(S, c.height / c.width, Math.min(1, c.width / c.height) * 1.3 / far); g.drawArrays(g.TRIANGLES, 0, n * 3);
+      g.uniform4f(R, Math.cos(a), Math.sin(a), Math.cos(e), Math.sin(e)); g.uniform2f(S, c.height / c.width, Math.min(1, c.width / c.height) * 1.12 / far);
+      var z = squeeze();
+      if (z[2] > .02 && grey.length) { g.uniform4f(G, grey[0], grey[1], grey[2], 1); g.uniform2f(Z, 1, 1); g.drawArrays(g.TRIANGLES, 0, n * 3); g.clear(g.DEPTH_BUFFER_BIT); }
+      g.uniform4f(G, 0, 0, 0, 0); g.uniform2f(Z, z[0], z[1]); g.drawArrays(g.TRIANGLES, 0, n * 3);
     });
     return function () { end(); var x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); };
   };
@@ -153,7 +177,7 @@
       w = Math.floor(pw / s); h = Math.floor(ph / s); c.width = w; c.height = h; g.hh_size(w, h); image = null;
     }
     function take() {
-      if (mine) return; mine = true; tip.textContent = 'Arrow keys or drag to move. Enter to choose.'; g.hh_bot(0); g.hh_boot(Date.now() & 0x7fffffff); size();
+      if (mine) return; mine = true; tip.textContent = matchMedia('(pointer: coarse)').matches ? 'Drag to move. Tap to choose.' : 'Arrow keys to move. Enter to choose.'; g.hh_bot(0); g.hh_boot(Date.now() & 0x7fffffff); size();
       var A = window.AudioContext || window.webkitAudioContext; if (!A) return;
       audio = new A(); node = audio.createScriptProcessor(2048, 0, 1);
       node.onaudioprocess = function (e) { var out = e.outputBuffer.getChannelData(0); if (!seen || over) return out.fill(0); var s = new Int16Array(g.memory.buffer, g.web_sound(out.length, audio.sampleRate), out.length); for (var i = 0; i < out.length; i++) out[i] = s[i] / 32768; };
@@ -186,25 +210,27 @@
   function row(cls, label, n, most) {
     var r = el('div', cls); r.style.setProperty('--w', Math.max(.5, 100 * n / most).toFixed(1)); r.append(el('b', '', label), el('i'), el('span', '', size(n))); return r;
   }
-  function open(d) {
-    var mine = ++turn;
+  function open(k, j) {
+    var tab = list[k], set = tab.set, d = set ? set[j || 0] : tab, mine = ++turn; now = k;
     if (stop) stop(); stop = null;
-    Array.prototype.forEach.call(tabs.children, function (t) { var on = t.dataset.id === d.id; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
-    stage.setAttribute('aria-labelledby', 'kind-' + d.id);
+    Array.prototype.forEach.call(tabs.children, function (t) { var on = t.dataset.id === tab.id; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on) tabs.scrollTo({ left: t.offsetLeft - tabs.clientWidth / 2 + t.offsetWidth / 2, behavior: still ? 'auto' : 'smooth' }); });
+    stage.setAttribute('aria-labelledby', 'kind-' + tab.id);
     var less = 100 * (1 - d.pith / d.raw);
-    pct.textContent = (less > 99 || less < 10 ? less.toFixed(1) : Math.round(less)) + '%'; what.textContent = d.what;
+    pct.textContent = (less > 99 || less < 10 ? less.toFixed(1) : Math.round(less)) + '% smaller'; was.textContent = size(d.raw); after_.textContent = size(d.pith); what.textContent = d.what;
     bars.replaceChildren(row('', 'as it was', d.raw, d.raw), row('', 'gzip', d.gzip, d.raw), row('', 'xz', d.xz, d.raw), row('us', 'pith', d.pith, d.raw));
-    stage.replaceChildren(el('p', 'sorry', 'Unpacking')); stage.dataset.kind = d.show; how.textContent = 'Fetching ' + size(d.pith) + '.'; save.hidden = true;
+    stage.replaceChildren(el('p', 'sorry', 'Unpacking')); stage.dataset.kind = tab.show; how.textContent = 'Fetching ' + size(d.pith) + '.'; save.hidden = true;
     unpack(d).then(function (r) {
       if (mine !== turn) return;
-      stage.replaceChildren(); stop = show[d.show](r.bytes, d) || null;
+      stage.replaceChildren(); stop = show[tab.show](r.bytes, d) || null;
+      if (set) { var row = el('div', 'set'); set.forEach(function (one, n) { var b = el('button', '', one.name); b.type = 'button'; b.setAttribute('aria-pressed', String(one === d)); b.onclick = function () { open(k, n); if (api.onpick) api.onpick(k, n); }; row.append(b); }); stage.append(row); }
+      var after = set && set[(j || 0) + 1] || (list[(k + 1) % list.length].set || [list[(k + 1) % list.length]])[0]; if (!still) unpack(after).catch(function () {});
       how.textContent = 'Fetched ' + size(d.pith) + ' and unpacked it here in ' + (r.seconds < .1 ? 'under 0.1' : r.seconds.toFixed(1)) + ' seconds.';
       if (link) URL.revokeObjectURL(link);
-      link = URL.createObjectURL(new Blob([r.bytes])); save.href = link; save.download = d.file; save.hidden = false; box.dataset.ready = d.id;
+      link = URL.createObjectURL(new Blob([r.bytes])); save.href = link; save.download = d.file; save.hidden = false; box.dataset.ready = d.file;
     }).catch(function () { if (mine === turn) { stage.replaceChildren(el('p', 'sorry', 'That one did not load here. The sizes beside it are real.')); how.textContent = ''; } });
   }
-  list.forEach(function (d) {
-    var b = el('button', '', d.name); b.type = 'button'; b.id = 'kind-' + d.id; b.dataset.id = d.id; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'stage'); b.onclick = function () { open(d); };
+  list.forEach(function (d, k) {
+    var b = el('button', '', d.name); b.type = 'button'; b.id = 'kind-' + d.id; b.dataset.id = d.id; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'stage'); b.onclick = function () { open(k); if (api.onpick) api.onpick(k); };
     tabs.append(b);
   });
   tabs.addEventListener('keydown', function (e) {
@@ -212,6 +238,11 @@
     e.preventDefault(); var all = Array.prototype.slice.call(tabs.children), next = all[(all.indexOf(document.activeElement) + step + all.length) % all.length]; next.focus(); next.click();
   });
   if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { seen = es[0].isIntersecting; }).observe(box);
-  var want = list.filter(function (d) { return '#' + d.id === location.hash; })[0];
-  open(want || list[0]);
+  // What talk.js needs: open one, know what is on, and be told when a person picks for themselves.
+  var api = window.PITH_STAGE = {
+    list: list, open: open, onpick: null, kind: function () { return list[now].show; },
+    busy: function () { return list[now].show === 'song' && !!stage.querySelector('.play[aria-pressed="true"]'); },
+    progress: function (p) { if (tabs.children[now]) tabs.children[now].style.setProperty('--p', (100 * p).toFixed(1) + '%'); }
+  };
+  if (!document.getElementById('pit')) open(0);
 })();

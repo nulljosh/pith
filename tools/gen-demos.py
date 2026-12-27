@@ -10,13 +10,20 @@ import filecmp, html, json, os, re, subprocess, sys, tempfile
 
 # id, tab, file, how the page shows it, a line about it, words for a screen reader, and its name in the chart
 SHOWN = [
-    ("3d", "3D", "toutatis.stl", "model", "The asteroid Toutatis, a 3D print file from NASA.", "The asteroid Toutatis, a lumpy rock, turning slowly.", "a 3D model"),
+    ("3d", "3D", "", "model", "", "", "3D models"),
     ("song", "Song", "march.wav", "song", "Jack Tar by Sousa, played by the US Marine Band. A WAV file.", "", "a song, as WAV"),
     ("picture", "Picture", "orange.bmp", "picture", "An orange, drawn and cut in half. A BMP file.", "A ridged orange beside the same fruit cut in half", "a picture, as BMP"),
     ("game", "Game", "hohohorde.wasm", "game", "Ho Ho Horde, a whole Christmas game we made.", "Ho Ho Horde, the game. Arrow keys to move, Enter to choose.", "a game"),
     ("film", "Film", "gertie.y4m", "film", "Gertie the Dinosaur, drawn by hand in 1914.", "Gertie, a dinosaur drawn in ink, moving", "a cartoon, as frames"),
     ("sheet", "Spreadsheet", "kennedy.xls", "sheet", "A spreadsheet from the Canterbury test set.", "", "a spreadsheet"),
     ("text", "Text", "alice.txt", "text", "Alice in Wonderland, the whole book.", "", "a book"),
+]
+# the 3D tab has a few: name, file, line, words for a screen reader, a colour if the file has none, and where to look from
+MODELS = [
+    dict(name="Orange", file="orange.stl", what="An orange, cut open. The colours are in the file.", alt="An orange cut in half, one half tipped open like a lid.", look=[.5, .42]),
+    dict(name="Asteroid", file="toutatis.stl", what="The asteroid Toutatis, a 3D print file from NASA.", alt="The asteroid Toutatis, a lumpy rock, turning slowly."),
+    dict(name="Wrench", file="wrench.stl", what="A wrench NASA emailed to the space station in 2014, to print there.", alt="A ratchet wrench.", ink=[.72, .74, .78], look=[.4, 1.0]),
+    dict(name="Galileo", file="galileo.stl", what="Galileo, the spacecraft that orbited Jupiter.", alt="The Galileo spacecraft, with its dish and booms.", ink=[.86, .87, .9]),
 ]
 PACKED = [("orange.jpg", "a JPEG photo"), ("march.mp3", "an MP3"), ("gertie.mp4", "an MP4")]     # chart only: these are packed already
 
@@ -40,6 +47,16 @@ if __name__ == "__main__":
     os.makedirs("site/demos", exist_ok=True)
     demos, chart = [], []
     for id, name, file, show, what, alt, label in SHOWN:
+        if show == "model":
+            for m in MODELS:
+                keep = f"site/demos/{m['file']}.pith"
+                if os.path.exists(keep):
+                    os.remove(keep)
+                m.update(measure(os.path.join(src, m["file"]), keep))
+                print(m["file"], m["raw"], m["pith"])
+            demos.append(dict(id=id, name=name, show=show, set=MODELS))
+            chart.append((label, f"{len(MODELS)} STL files", {k: sum(m[k] for m in MODELS) for k in ("raw", "gzip", "xz", "pith")}))
+            continue
         keep = f"site/demos/{file}.pith"
         if os.path.exists(keep):
             os.remove(keep)

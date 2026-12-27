@@ -14,8 +14,8 @@
 
   function measure() {
     var at = hero.getBoundingClientRect(), r = rise.getBoundingClientRect(), c = card.getBoundingClientRect();
-    w = hero.clientWidth; edge = c.top - at.top; left = c.left - at.left; right = c.right - at.left; h = Math.round(edge + 220);
-    radius = half.offsetWidth / 2; cx = w / 2; cy = r.top - at.top + radius;
+    w = hero.clientWidth; edge = c.top - at.top; left = c.left - at.left; right = c.right - at.left; h = Math.round(edge + 560);
+    radius = half.offsetWidth / 2; cx = r.left - at.left + r.width / 2; cy = r.top - at.top + radius;
     var d = Math.min(devicePixelRatio || 1, 2);
     sky.width = Math.round(w * d); sky.height = Math.round(h * d); sky.style.height = h + 'px'; pen.setTransform(d, 0, 0, d, 0, 0);
   }
@@ -77,6 +77,12 @@
   }
   function go() { if (!running && seen && !document.hidden) { running = true; last = performance.now(); y = window.scrollY; requestAnimationFrame(step); } }
 
+  // For talk.js: a splash anywhere on the hero, in window coordinates.
+  window.pithSplash = function (x, y0, n) {
+    var at = hero.getBoundingClientRect(); n = n || 34;
+    while (n--) { var a = Math.random() * 6.3, v = 160 + Math.random() * 460; bitsOf.push({ x: x - at.left, y: y0 - at.top, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 220, r: 2 + Math.random() * 6, a: a, t: (Math.random() - .5) * 14, pulp: Math.random() < .4, ink: DROPS[Math.random() * 4 | 0] }); }
+    go();
+  };
   half.addEventListener('pointerdown', function () { spin = Math.max(-TOP, Math.min(TOP, spin + (spin < 0 ? -500 : 500))); burst(36, 760, spin < 0 ? -1 : 1); go(); });
   if (matchMedia('(hover: hover)').matches) hero.addEventListener('pointermove', function (e) { px = e.clientX / innerWidth - .5; py = e.clientY / innerHeight - .5; }, { passive: true });
   window.addEventListener('resize', measure); document.addEventListener('visibilitychange', go);

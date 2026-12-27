@@ -142,7 +142,11 @@ footer { padding: 72px 0 0; overflow: hidden; color: var(--sub); font-size: 13px
 .js .in .grid .tile { opacity: 1; transform: none; }
 .tile { transition: transform .2s ease, box-shadow .2s ease; }
 .js .in .grid .tile:hover { transform: translateY(-4px); box-shadow: 0 16px 32px -20px rgba(0, 0, 0, .45); transition-delay: 0s; }
-.word-band { height: clamp(160px, 20vw, 260px); }
+.word-band { height: clamp(320px, 34vw, 500px); overflow: hidden; background: url(mark.svg) center / auto 60% no-repeat; }
+.word-band.live { background: none; }
+.word-band.live::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to right, transparent 2.5px, var(--bg) 2.5px) 0 0 / 3px 3px, linear-gradient(to bottom, transparent 2.5px, var(--bg) 2.5px) 0 0 / 3px 3px; }
+.word-band .word-canvas { inset: 0 auto auto 0; width: auto; height: auto; }
+.heart { color: var(--hot); }
 .word-canvas { image-rendering: pixelated; }
 
 /* the Mac app section */

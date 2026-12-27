@@ -3,14 +3,67 @@ window.PITH_DEMOS = [
  {
   "id": "3d",
   "name": "3D",
-  "file": "toutatis.stl",
   "show": "model",
-  "what": "The asteroid Toutatis, a 3D print file from NASA.",
-  "alt": "The asteroid Toutatis, a lumpy rock, turning slowly.",
-  "raw": 639884,
-  "gzip": 313274,
-  "xz": 133624,
-  "pith": 89390
+  "set": [
+   {
+    "name": "Orange",
+    "file": "orange.stl",
+    "what": "An orange, cut open. The colours are in the file.",
+    "alt": "An orange cut in half, one half tipped open like a lid.",
+    "look": [
+     0.5,
+     0.42
+    ],
+    "raw": 1224084,
+    "gzip": 481892,
+    "xz": 352404,
+    "pith": 119249
+   },
+   {
+    "name": "Asteroid",
+    "file": "toutatis.stl",
+    "what": "The asteroid Toutatis, a 3D print file from NASA.",
+    "alt": "The asteroid Toutatis, a lumpy rock, turning slowly.",
+    "raw": 639884,
+    "gzip": 313274,
+    "xz": 133624,
+    "pith": 89390
+   },
+   {
+    "name": "Wrench",
+    "file": "wrench.stl",
+    "what": "A wrench NASA emailed to the space station in 2014, to print there.",
+    "alt": "A ratchet wrench.",
+    "ink": [
+     0.72,
+     0.74,
+     0.78
+    ],
+    "look": [
+     0.4,
+     1.0
+    ],
+    "raw": 728284,
+    "gzip": 299600,
+    "xz": 233880,
+    "pith": 116711
+   },
+   {
+    "name": "Galileo",
+    "file": "galileo.stl",
+    "what": "Galileo, the spacecraft that orbited Jupiter.",
+    "alt": "The Galileo spacecraft, with its dish and booms.",
+    "ink": [
+     0.86,
+     0.87,
+     0.9
+    ],
+    "raw": 873734,
+    "gzip": 345545,
+    "xz": 264396,
+    "pith": 105857
+   }
+  ]
  },
  {
   "id": "song",
