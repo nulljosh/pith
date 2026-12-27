@@ -25,6 +25,7 @@
 #include "coder.hpp"
 #include "deep.hpp"
 #include "direct.hpp"
+#include "mesh.hpp"
 #include "model.hpp"
 #include "records.hpp"
 
@@ -37,7 +38,8 @@ namespace pith {
 
 const uint8_t kVersion = 11;       // release 10, frozen: see tests/frozen
 const uint8_t kSmallVersion = 12;  // the same, and blocks may be deep: release 11
-inline bool known_version(uint8_t v) { return v == kVersion || v == kSmallVersion; }
+const uint8_t kMeshVersion = 13;   // the same, and blocks may be meshes: release 12
+inline bool known_version(uint8_t v) { return v >= kVersion && v <= kMeshVersion; }
 const size_t kMaxBlock = size_t(64) << 20;
 const size_t kDefaultBlock = size_t(16) << 20;
 const size_t kInHand = size_t(32) << 20;  // input being worked on at once, unless one block is bigger
@@ -266,8 +268,77 @@ inline std::vector<uint8_t> pack_small(const uint8_t* s, size_t n, const std::ve
     return text ? pack_deep(s, n, Shape::kPlain, 0, progress) : pack_deep(s, n, Shape::kDirect, width, progress);
 }
 
-inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare,
-                                       Progress* progress = nullptr, bool small = false) {
+const uint32_t kStlCode = uint32_t(8 * kStl + Shape::kDirect);
+const uint32_t kPlyCode = uint32_t(8 * kPly + Shape::kDirect);
+const size_t kLeastTris = 256;
+
+inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare, Progress* progress = nullptr,
+                                       bool small = false, bool meshes = false);
+
+inline void put_mesh(std::vector<uint8_t>& out, uint32_t code, const std::vector<mesh::Run>& runs,
+                     const std::vector<uint8_t>* streams, int count, Spare& spare, Progress* progress) {
+    put_varint(out, code);
+    put_varint(out, uint32_t(runs.size()));
+    for (const mesh::Run& r : runs) put_varint(out, uint32_t(r.gap)), put_varint(out, uint32_t(r.tris));
+    for (int i = 0; i < count; i++) {
+        const std::vector<uint8_t>& raw = streams[i];
+        if (progress) progress->add(0);  // stops here if asked to
+        std::vector<uint8_t> packed;
+        if (!raw.empty()) packed = pack_block(raw.data(), raw.size(), spare);
+        const std::vector<uint8_t>& body = !raw.empty() && packed.size() < raw.size() ? packed : raw;
+        put_varint(out, uint32_t(raw.size()));
+        put_varint(out, uint32_t(body.size()));
+        out.insert(out.end(), body.begin(), body.end());
+    }
+}
+
+// The triangles of a PLY, numbers only. The corners stay as they are, and are
+// packed as the rest. It has to beat the block packed as it is.
+inline std::vector<uint8_t> pack_faces(const uint8_t* s, size_t n, Spare& spare, Progress* progress) {
+    const std::vector<mesh::Run> runs = mesh::find_faces(s, n);
+    size_t faces = 0;
+    for (const mesh::Run& r : runs) faces += r.tris;
+    if (faces < kLeastTris || faces * mesh::kFace < n / 2) return {};
+    std::vector<uint8_t> streams[mesh::kFaceStreams];
+    if (!mesh::split_faces(s, n, runs, streams)) return {};
+    std::vector<uint8_t> out;
+    put_mesh(out, kPlyCode, runs, streams, mesh::kFaceStreams, spare, progress);
+    if (n / kMostBytes > out.size() || uint64_t(out.size()) * 20 >= uint64_t(pack_block(s, n, spare).size()) * 19) return {};
+    return out;
+}
+
+// A block of triangles taken apart, each stream packed as a block of its own.
+// Empty if this is not a mesh, or if it packs no better that way.
+inline std::vector<uint8_t> pack_mesh(const uint8_t* s, size_t n, Spare& spare, Progress* progress) {
+    const std::vector<mesh::Run> runs = mesh::find_runs(s, n);
+    size_t tris = 0, longest = 0, at = 0, from = 0;
+    for (const mesh::Run& r : runs) {
+        from += r.gap;
+        if (r.tris > longest) longest = r.tris, at = from;
+        from += r.tris * mesh::kTri;
+        tris += r.tris;
+    }
+    if (tris < kLeastTris || tris * mesh::kTri < n / 2) return pack_faces(s, n, spare, progress);
+    std::vector<uint8_t> streams[mesh::kStreams];
+    if (!mesh::split(s, n, runs, streams)) return {};
+    std::vector<uint8_t> out;
+    put_mesh(out, kStlCode, runs, streams, mesh::kStreams, spare, progress);
+    // Ask a sample of the triangles as they are. It has to save a quarter.
+    const size_t look = std::min<size_t>(longest * mesh::kTri, 65536);
+    const size_t plain = pack_block(s + at, look, spare).size();
+    if (n / kMostBytes > out.size() || uint64_t(out.size()) * look * 4 >= uint64_t(plain) * n * 3) return {};
+    return out;
+}
+
+inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare, Progress* progress, bool small,
+                                       bool meshes) {
+    if (meshes) {
+        std::vector<uint8_t> out = pack_mesh(s, n, spare, progress);
+        if (!out.empty()) {
+            if (progress) progress->add((small ? kSmallWork : 4) * n);
+            return out;
+        }
+    }
     if (small) {
         std::vector<uint8_t> usual = pack_block(s, n, spare, progress);
         std::vector<uint8_t> deep = pack_small(s, n, usual, progress);
@@ -282,14 +353,52 @@ inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare,
     return out;
 }
 
-// Deep blocks belong in version 12 only, where the reader has counted their memory.
 inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n, Spare& spare,
-                                         Progress* progress = nullptr, bool deep = true) {
+                                         Progress* progress = nullptr, bool deep = true, bool meshes = true);
+
+// What pack_mesh wrote, after its code. A stream cannot be a mesh or deep.
+inline std::vector<uint8_t> unpack_mesh(Cursor& in, size_t n, size_t kind, Spare& spare) {
+    auto damaged = [] { throw std::runtime_error("corrupt block"); };
+    const size_t each = kind == kPly ? mesh::kFace : mesh::kTri;
+    const size_t count = in.varint();
+    if (count == 0 || count > n / each) damaged();
+    std::vector<mesh::Run> runs(count);
+    size_t tris = 0;
+    for (mesh::Run& r : runs) {
+        r.gap = in.varint();
+        r.tris = in.varint();
+        if (r.tris > n / each - tris) damaged();
+        tris += r.tris;
+    }
+    std::vector<uint8_t> streams[mesh::kStreams];
+    for (int i = 0; i < (kind == kPly ? int(mesh::kFaceStreams) : int(mesh::kStreams)); i++) {
+        const size_t raw = in.varint(), len = in.varint();
+        if (raw > (kind == kPly ? mesh::most_faces(i, n, tris) : mesh::most(i, n, tris)) || len > raw || raw / kMostBytes > len || len > size_t(in.end - in.p)) damaged();
+        if (len == raw) streams[i].assign(in.p, in.p + len);
+        else streams[i] = unpack_block(in.p, len, raw, spare, nullptr, false, false);
+        in.p += len;
+    }
+    if (in.p != in.end) damaged();
+    if (kind != kPly) return mesh::join(runs, streams, n);
+    const std::vector<uint8_t> four[mesh::kFaceStreams] = {streams[0], streams[1], streams[2], streams[3]};
+    return mesh::join_faces(runs, four, n);
+}
+
+// Deep blocks belong in version 12 and up, where the reader has counted their
+// memory, and meshes in version 13.
+inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n, Spare& spare, Progress* progress,
+                                         bool deep, bool meshes) {
     Cursor in{p, p + len};
     Shape shape;
     if (!Shape::parse(in.varint(), shape)) throw std::runtime_error("corrupt block");
     if (shape.kind == Shape::kDeep && !deep) throw std::runtime_error("corrupt block");
     const size_t raw = n;
+    if (shape.kind == Shape::kDirect && shape.width) {
+        if (!meshes) throw std::runtime_error("corrupt block");
+        std::vector<uint8_t> out = unpack_mesh(in, n, shape.width, spare);
+        if (progress) progress->add(4 * raw);
+        return out;
+    }
     if (shape.kind == Shape::kDeep) {
         const size_t width = in.varint();
         if (width != 0 && (width < kLeastDeepWidth || width > kMaxWidth || shape.width != Shape::kDirect))
@@ -319,20 +428,35 @@ inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n,
     return out;
 }
 
+// Whether to try blocks as meshes, going by the first: a PLY or triangles.
+// A folder says for itself. Never by how the threads fell.
+inline bool may_hold_meshes(const uint8_t* s, size_t n) {
+    if (n >= 4 && memcmp(s, "ply", 3) == 0 && (s[3] == '\n' || s[3] == '\r')) return true;
+    size_t tris = 0;
+    for (const mesh::Run& r : mesh::find_runs(s, n)) tris += r.tris;
+    return tris >= kLeastTris && tris * mesh::kTri >= n / 2;
+}
+
 // Pack everything `read` has to give and hand the result to `write`, a few
 // blocks at a time, so the input can be bigger than memory.
 //   size_t read(uint8_t* to, size_t n)   fills all n, or less to end the block
 //                                        here. 0 is the end of the input
 //   void write(const uint8_t* from, size_t n)
 // The output is the same whatever the number of threads. small asks for the
-// smallest file, at about a tenth of the speed.
+// smallest file, at about a tenth of the speed. meshes says there are some
+// further in than the first block, as in a folder.
 template <class Read, class Write>
 void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threads = 0, Progress* progress = nullptr,
-                 bool small = false) {
+                 bool small = false, bool meshes_inside = false) {
     if (block == 0 || block > kMaxBlock) throw std::runtime_error("bad block size");
     const size_t workers = worker_count(threads, small ? std::max(block, kDeepWeight) : block, size_t(-1));
-    const uint8_t head[5] = {'P', 'I', 'T', 'H', small ? kSmallVersion : kVersion};
-    write(head, sizeof head);
+    // The first block says which version this is, so the head waits for it.
+    bool meshes = true, begun = false;
+    auto begin = [&](bool mesh) {
+        meshes = mesh, begun = true;
+        const uint8_t head[5] = {'P', 'I', 'T', 'H', mesh ? kMeshVersion : small ? kSmallVersion : kVersion};
+        write(head, sizeof head);
+    };
     uint32_t crc = 0;
     for (bool more = true; more;) {
         std::vector<std::vector<uint8_t>> raw, packed;
@@ -348,9 +472,11 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
             raw.push_back(std::move(b));
         }
         if (raw.empty()) break;
+        if (!begun) begin(meshes_inside || may_hold_meshes(raw[0].data(), raw[0].size()));
         packed.resize(raw.size());
         Spare spare(thread_count(threads) - raw.size());
-        run_jobs(raw.size(), workers, spare, [&](size_t i) { packed[i] = pack_block(raw[i].data(), raw[i].size(), spare, progress, small); });
+        run_jobs(raw.size(), workers, spare,
+                 [&](size_t i) { packed[i] = pack_block(raw[i].data(), raw[i].size(), spare, progress, small, meshes); });
         for (size_t i = 0; i < raw.size(); i++) {
             const bool shrank = packed[i].size() + 4 < raw[i].size();
             const std::vector<uint8_t>& body = shrank ? packed[i] : raw[i];
@@ -362,6 +488,7 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
             write(body.data(), body.size());
         }
     }
+    if (!begun) begin(false);
     std::vector<uint8_t> tail = {0};
     put_u32(tail, crc);
     write(tail.data(), tail.size());
@@ -413,7 +540,7 @@ void unpack_stream(Read read, Write write, int threads = 0, Progress* progress =
     while (next.type != 0) {
         std::vector<BlockHead> heads;
         std::vector<std::vector<uint8_t>> body, out;
-        const bool small = head[4] == kSmallVersion;
+        const bool small = head[4] >= kSmallVersion, meshes = head[4] == kMeshVersion;
         const size_t least = small ? kDeepWeight : 0;
         size_t held = 0;
         // At least one block, and no more than 32 MiB of output at a time.
@@ -429,7 +556,7 @@ void unpack_stream(Read read, Write write, int threads = 0, Progress* progress =
         Spare spare(thread_count(threads) - heads.size());
         run_jobs(heads.size(), heads.size(), spare, [&](size_t i) {
             if (heads[i].type == 1) {
-                out[i] = unpack_block(body[i].data(), body[i].size(), heads[i].raw, spare, progress, small);
+                out[i] = unpack_block(body[i].data(), body[i].size(), heads[i].raw, spare, progress, small, meshes);
             } else {
                 out[i].swap(body[i]);
                 if (progress) progress->add(4 * heads[i].raw);

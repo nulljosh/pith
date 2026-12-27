@@ -339,6 +339,101 @@ int main() {
     }
     check(silent == 0, "damaged small files are always refused");
 
+    // Our float32 has to agree with the hardware's, one operation at a time.
+    bool soft_ok = true;
+    auto bits = [](float f) { uint32_t u; memcpy(&u, &f, 4); return u; };
+    auto number = [](uint32_t u) { float f; memcpy(&f, &u, 4); return f; };
+    for (int i = 0; i < 300000 && soft_ok; i++) {
+        uint32_t a = uint32_t(rng()), b = i % 2 ? uint32_t(rng()) : (a & 0xFF800000u) ^ uint32_t(rng() % 0x1000000);
+        if ((a >> 23 & 255) == 255 || (b >> 23 & 255) == 255) continue;
+        const float x = number(a), y = number(b);
+        soft_ok = pith::soft::add(a, b) == bits(x + y) && pith::soft::sub(a, b) == bits(x - y) &&
+                  pith::soft::mul(a, b) == bits(x * y) && (y == 0 || pith::soft::div(a, b) == bits(x / y)) &&
+                  pith::soft::root(a & 0x7FFFFFFFu) == bits(__builtin_sqrtf(number(a & 0x7FFFFFFFu)));
+    }
+    check(soft_ok, "our float32 agrees with the hardware");
+
+    // A bumpy sheet, as a binary STL and as a binary PLY.
+    const int side = 40;
+    std::vector<float> at;
+    for (int y = 0; y <= side; y++)
+        for (int x = 0; x <= side; x++)
+            at.insert(at.end(), {float(x) * 0.37f, float(y) * 0.41f, float((x * x + 3 * y) % 17) * 0.05f});
+    std::vector<uint32_t> tri;
+    for (int y = 0; y < side; y++)
+        for (int x = 0; x < side; x++) {
+            const uint32_t a = uint32_t(y * (side + 1) + x), b = a + 1, c = a + side + 1, d = c + 1;
+            tri.insert(tri.end(), {a, b, d, a, d, c});
+        }
+    std::vector<uint8_t> stl(84, 0), ply;
+    pith::mesh::set32(stl.data() + 80, uint32_t(tri.size() / 3));
+    for (size_t t = 0; t < tri.size(); t += 3) {
+        uint32_t words[12];
+        for (int k = 0; k < 9; k++) words[3 + k] = bits(at[3 * tri[t + size_t(k / 3)] + size_t(k % 3)]);
+        pith::mesh::face_normal(words + 3, words);
+        uint8_t rec[50] = {0};
+        for (int k = 0; k < 12; k++) pith::mesh::set32(rec + 4 * k, words[k]);
+        stl.insert(stl.end(), rec, rec + 50);
+    }
+    const std::string head = "ply\nformat binary_little_endian 1.0\nend_header\n";
+    ply.assign(head.begin(), head.end());
+    for (size_t t = 0; t < tri.size(); t += 3) {
+        uint8_t rec[13] = {3};
+        for (int k = 0; k < 3; k++) pith::mesh::set32(rec + 1 + 4 * k, tri[t + size_t(k)]);
+        ply.insert(ply.end(), rec, rec + 13);
+    }
+    // Two of them one after the other, at an odd offset, and one cut into blocks.
+    std::vector<uint8_t> pair = {1, 2, 3};
+    pair.insert(pair.end(), stl.begin(), stl.end());
+    pair.insert(pair.end(), stl.begin(), stl.end());
+    for (const std::vector<uint8_t>* in : {&stl, &ply, &pair}) {
+        const std::string name = in == &stl ? "STL" : in == &ply ? "PLY" : "two STLs";
+        const std::vector<uint8_t> packed_mesh = pith::compress(in->data(), in->size());
+        check(packed_mesh[4] == pith::kMeshVersion && packed_mesh.size() < in->size() / 5, name + " is packed as a mesh");
+        bool same = pith::decompress(packed_mesh.data(), packed_mesh.size()) == *in;
+        for (size_t blocks : {size_t(30000), size_t(70001)}) same = same && round_trip(*in, blocks);
+        // The first block settles the version, so the threads cannot.
+        same = same && pith::compress(in->data(), in->size(), 30000, 1) == pith::compress(in->data(), in->size(), 30000, 8);
+        const std::vector<uint8_t> tiny = pith::compress(in->data(), in->size(), pith::kDefaultBlock, 0, nullptr, true);
+        same = same && pith::decompress(tiny.data(), tiny.size()) == *in;
+        check(same, name + " goes back as it was");
+        // Straight at the block, past the checksum: refused or wrong, never a crash.
+        pith::Spare spare(0);
+        const std::vector<uint8_t> block = pith::pack_block(in->data(), in->size(), spare, nullptr, false, true);
+        for (int iter = 0; iter < 250; iter++) {
+            std::vector<uint8_t> bad = block;
+            if (iter % 5 == 0) bad.resize(1 + rng() % bad.size());
+            for (int k = 0; k <= iter % 3; k++) {
+                const size_t where = iter % 2 ? rng() % bad.size() : rng() % std::min<size_t>(bad.size(), 40);
+                bad[where] ^= uint8_t(1 + rng() % 255);
+            }
+            try {
+                pith::unpack_block(bad.data(), bad.size(), in->size(), spare);
+            } catch (const std::exception&) {
+            }
+        }
+        check(true, name + ": damaged mesh blocks do no harm");
+    }
+    std::vector<uint8_t> older = pith::compress(stl.data(), stl.size());
+    older[4] = pith::kVersion;
+    bool turned = false;
+    try { pith::decompress(older.data(), older.size()); } catch (const std::runtime_error&) { turned = true; }
+    check(turned, "a mesh block in a version 11 file is refused");
+    // More corners than any real mesh has: refused before the memory is taken.
+    const size_t crowd = 4000;
+    std::vector<uint8_t> claimed[pith::mesh::kFaceStreams];
+    claimed[pith::mesh::kFaceCodes].assign(3 * crowd, 0);
+    claimed[pith::mesh::kFaceNew].assign(4 * 3 * crowd, 0);
+    turned = false;
+    try {
+        pith::mesh::join_faces({{0, crowd}}, claimed, 13 * crowd);
+    } catch (const std::runtime_error&) {
+        turned = true;
+    }
+    check(turned, "a mesh with too many corners is refused");
+    const std::string plain_words(20000, 'x');
+    check(pith::compress(reinterpret_cast<const uint8_t*>(plain_words.data()), plain_words.size())[4] == pith::kVersion, "no mesh, no new version");
+
     // Every machine must write the same bytes, or a file packed on one would not
     // open on another. These were made on an Intel Mac. They change only when
     // the format does.

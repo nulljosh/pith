@@ -124,6 +124,7 @@ class FolderInput {
             it.size = uint64_t(s.st_size);
             std::string kind = at.extension().string();
             for (char& c : kind) c = c >= 'A' && c <= 'Z' ? char(c + 32) : c;
+            if (kind == ".stl" || kind == ".ply") meshes = true;
             const std::string sorted = kind + std::string(1, '\0') + at.filename().string() + std::string(1, '\0') + name;
             if (it.size >= kBig) it.group = "3" + name, it.order = "4" + sorted;
             else if (looks_like_text(at)) it.order = "2" + sorted;  // with the links
@@ -147,6 +148,7 @@ class FolderInput {
 public:
     uint64_t bytes = 0, total = 0;      // in the files, and in the whole stream
     std::vector<std::string> left_out;  // sockets and devices, which hold no bytes to keep
+    bool meshes = false;                // there is an STL or a PLY somewhere in it
 
     // `out` is where the result goes, which is not packed even if it is in there.
     FolderInput(const std::string& path, const std::string& out, const std::atomic<bool>* stopped) : stop(stopped) {
@@ -444,6 +446,7 @@ public:
     // How much there is to read, for showing progress.
     uint64_t total(const std::string& path) const { return folder ? folder->total : uint64_t(std::filesystem::file_size(path)); }
     std::vector<std::string> left_out() const { return folder ? folder->left_out : std::vector<std::string>(); }
+    bool meshes_inside() const { return folder && folder->meshes; }
 };
 
 // Where to unpack: a folder if that is what was packed, or else a file. A name

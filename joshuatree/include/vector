@@ -38,6 +38,13 @@ public:
     const T* end() const { return p + n; }
     T& operator[](size_t i) { return p[i]; }
     const T& operator[](size_t i) const { return p[i]; }
+    T& back() { return p[n - 1]; }
+    const T& back() const { return p[n - 1]; }
+    void assign(size_t count, const T& x) {
+        const T copy = x;
+        n = 0, resize(count, copy);
+    }
+    void assign(const T* a, const T* b) { n = 0, insert(end(), a, b); }
     void reserve(size_t want) {
         if (want <= cap) return;
         T* bigger = static_cast<T*>(operator new(want * sizeof(T)));

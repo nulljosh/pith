@@ -71,8 +71,16 @@ static int run(int argc, char** argv) {
     if (pack) {
         out = pith::compress(in, size_t(n), size_t(2) << 20, 1);  // small blocks: an app's memory is 128 MB
     } else {
-        if (n > 4 && memcmp(in, "PITH", 4) == 0 && in[4] == pith::kSmallVersion)
-            stop("packed with -s, which needs more memory than an app has");
+        // -s blocks can be in any version from 12 on: look at each block.
+        if (n > 5 && memcmp(in, "PITH", 4) == 0) {
+            pith::FromMemory at{in + 5, size_t(n) - 5};
+            auto next = [&](uint8_t* to, size_t k) { return at(to, k); };
+            for (pith::BlockHead h = pith::BlockHead::from(next); h.type != 0; h = pith::BlockHead::from(next)) {
+                if (h.type == 1 && at.left && (at.p[0] & 7) == pith::Shape::kDeep) stop("packed with -s, which needs more memory than an app has");
+                const size_t skip = h.len < at.left ? h.len : at.left;
+                at.p += skip, at.left -= skip;
+            }
+        }
         pith::FromMemory from{in, size_t(n)};
         const uint64_t size = pith::unpacked_size([&](uint8_t* to, size_t k) { return from(to, k); },
                                                   [&](size_t k) { from.p += k < from.left ? k : from.left, from.left -= k < from.left ? k : from.left; });
