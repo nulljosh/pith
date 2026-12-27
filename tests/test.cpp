@@ -405,6 +405,12 @@ int main() {
                    packed_small.size() <= pith::compress(in.data(), in.size()).size();
     }
     check(small_ok, "the small mode goes back as it was, and is never bigger");
+    // rows is smaller than the sample, so the choice is made on all of it.
+    const size_t picked = pith::pack_small(rows.data(), rows.size(), pith::pack_block(rows.data(), rows.size(), none), nullptr).size();
+    bool picked_ok = true;
+    for (size_t w : {size_t(0), size_t(11)})
+        picked_ok = picked_ok && picked <= pith::pack_deep(rows.data(), rows.size(), pith::Shape::kDirect, w, nullptr).size();
+    check(picked_ok, "the small mode picks the record width that packs best");
     bool deep_ok = true;
     for (auto kind : {pith::Shape::kPlain, pith::Shape::kX86, pith::Shape::kArm, pith::Shape::kDirect})
         for (size_t n : {1, 2, 3, 5, 6, 7, 100, 5000}) {
