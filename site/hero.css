@@ -28,10 +28,10 @@
 .stage { position: relative; min-height: 440px; overflow: hidden; background: var(--card); }
 /* out of the flow: a canvas sized to its box must never make that box bigger, or the two grow each other for ever */
 .stage canvas, .stage .photo { position: absolute; top: 0; left: 0; display: block; width: 100%; height: 100%; }
-.stage .photo { object-fit: cover; }
-.stage .model { height: calc(100% - 88px); cursor: grab; touch-action: pan-y; } .stage .model:active { cursor: grabbing; }
+.stage .photo { object-fit: contain; }   /* the whole picture, like a print on the table */
+.stage .model { height: calc(100% - 56px); cursor: grab; touch-action: pan-y; } .stage[data-drawer] .model { height: calc(100% - 144px); } .stage .model:active { cursor: grabbing; }
 .stage .wave { padding: 0 24px 32px; box-sizing: border-box; }
-.stage[data-kind="film"] { background: #000; } .stage .reel { object-fit: cover; }
+.stage[data-kind="film"] { background: #000; } .stage .reel { object-fit: contain; }
 .stage .game { image-rendering: pixelated; touch-action: none; outline-offset: -2px; background: #000; }
 /* a long page or sheet scrolls inside the stage: it must never set the card's height */
 .stage .page { position: absolute; inset: 0; margin: 0; padding: 24px 28px; overflow: auto; font: 13px/21px var(--mono); white-space: pre-wrap; }
@@ -45,23 +45,29 @@
 .sheet table { border-collapse: collapse; font: 13px/20px var(--mono); }
 .sheet th, .sheet td { min-width: 76px; max-width: 160px; padding: 4px 12px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sheet th { min-width: 44px; background: var(--card); color: var(--sub); font-weight: 400; text-align: center; }
-.tally { display: flex; flex-direction: column; padding: 32px 28px 28px; text-align: left; }
+/* every part has its room kept, so the card is the same height whatever is on */
+.tally { display: flex; flex-direction: column; padding: 28px 28px 24px; text-align: left; }
 .was { color: var(--sub); font-size: 28px; line-height: 32px; font-weight: 600; text-decoration: line-through; text-decoration-thickness: 2px; font-variant-numeric: tabular-nums; }
 .pct { font-size: 17px; line-height: 24px; font-weight: 600; color: var(--hot); } .pct b { display: block; color: var(--text); font-size: 56px; line-height: 60px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.what { margin-top: 12px; min-height: 48px; color: var(--sub); font-size: 15px; line-height: 22px; }
-.tally .bars { width: 100%; margin: 20px 0 0; gap: 4px; }
-.tally .bars div { grid-template-columns: 72px 1fr 64px; font-size: 13px; line-height: 18px; }
+.what { margin-top: 12px; min-height: 44px; color: var(--sub); font-size: 15px; line-height: 22px; }
+.tally .bars { width: 100%; margin: 20px 0 0; gap: 3px; min-height: 130px; align-content: start; }
+.tally .bars div { grid-template-columns: 72px 1fr 64px; font-size: 13px; line-height: 16px; }
 .tally .bars i { height: 10px; border-radius: 0 4px 4px 0; transition: width .4s ease; }
 .js .tally .bars i { transform: none; }
-.how { margin: 16px 0 24px; min-height: 40px; color: var(--sub); font-size: 13px; line-height: 20px; }
+.how { margin: 12px 0 16px; min-height: 20px; color: var(--sub); font-size: 13px; line-height: 20px; }
 .tally .btn { margin-top: auto; } .tally .btn[hidden] { display: inline-flex; visibility: hidden; }
 /* how big it is right now, while the model is squeezed */
 .size { position: absolute; left: 24px; top: 20px; font-size: 28px; line-height: 32px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none; } .size.done { color: var(--hot); }
 
-/* which of a set is on, and the talk's own controls */
-.set { position: absolute; left: 0; right: 0; bottom: 12px; padding: 0 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; pointer-events: none; }
-.set button { flex: none; pointer-events: auto; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--bg) 80%, transparent); color: var(--sub); font: 500 13px/20px var(--font); cursor: pointer; }
-.set button[aria-pressed="true"] { background: var(--solid); color: var(--on-solid); }
+/* which of a set is on. The junk has a drawer, which opens above the row */
+.set { position: absolute; left: 0; right: 0; bottom: 12px; padding: 0 12px; display: flex; justify-content: center; gap: 4px; pointer-events: none; }
+.set button, .tray button { flex: none; pointer-events: auto; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--bg) 80%, transparent); color: var(--sub); font: 500 13px/20px var(--font); white-space: nowrap; cursor: pointer; }
+.set button[aria-pressed="true"], .tray button[aria-pressed="true"] { background: var(--solid); color: var(--on-solid); }
+.pull::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: translateY(1px) rotate(-45deg); transition: transform .2s; }
+.pull[aria-expanded="true"]::after { transform: translateY(-3px) rotate(135deg); }
+.tray { position: absolute; left: 50%; bottom: 52px; width: min(100% - 24px, 480px); transform: translateX(-50%); box-sizing: border-box; padding: 6px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; border-radius: 22px; background: color-mix(in srgb, var(--bg) 60%, transparent); animation: pull .2s ease-out; }
+.tray[hidden] { display: none; } .tray button { padding: 0 4px; background: none; }
+@keyframes pull { from { opacity: 0; transform: translate(-50%, 8px); } }
 .kinds .tabs button { position: relative; flex: none; overflow: hidden; }
 .kinds .tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--p, 0%); background: var(--peel); }
 .pause { flex: none; min-width: 92px; height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--card); color: var(--text); font: 600 13px/20px var(--font); font-variant-numeric: tabular-nums; cursor: pointer; }
@@ -90,14 +96,17 @@
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* black ink needs an edge on a black page */
 @media (prefers-color-scheme: dark) { .crowd b { filter: drop-shadow(0 0 1px rgba(255, 255, 255, .6)); } }
-@media (prefers-reduced-motion: reduce) { .host *, .crowd i, #keep.look { animation: none !important; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .host *, .crowd i, #keep.look, .tray { animation: none !important; transition: none; } }
 #walk { max-width: 900px; margin: 0 auto 48px; } #walk #term { height: 240px; }
 @media (max-width: 860px) {
-  .show { grid-template-columns: minmax(0, 1fr); } .stage { min-height: 0; height: 320px; } .size { left: 16px; top: 12px; font-size: 20px; line-height: 24px; } .stage .model { height: calc(100% - 56px); } .set { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; pointer-events: auto; } .set button { height: 40px; padding: 0 12px; } .host { --tall: 156px; left: 12px; right: 12px; } .bubble { max-width: min(230px, 56vw); padding: 8px 12px; font-size: 15px; line-height: 20px; border-radius: 18px 18px 18px 4px; } .hero { --peek: .4; } .pause { min-width: 80px; height: 44px; padding: 0 12px; } .heckles button { height: 44px; padding: 0 12px; } .pit { height: 170px; } .tally { padding: 24px 20px; }
+  .show { grid-template-columns: minmax(0, 1fr); } .stage { min-height: 0; height: 320px; } .size { left: 16px; top: 12px; font-size: 20px; line-height: 24px; } .stage .model { height: calc(100% - 60px); } .stage[data-drawer] .model { height: calc(100% - 148px); } .set { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; pointer-events: auto; } .set::-webkit-scrollbar { display: none; } .set button { height: 40px; padding: 0 12px; } .tray { bottom: 60px; padding: 4px; border-radius: 22px; } .tray button { height: 36px; padding: 0 2px; } .set .pull { position: sticky; z-index: 1; right: 0; background: var(--bg); box-shadow: -12px 0 12px -2px var(--card); } .pull span { display: none; } .host { --tall: 156px; left: 12px; right: 12px; } .bubble { max-width: min(230px, 56vw); padding: 8px 12px; font-size: 15px; line-height: 20px; border-radius: 18px 18px 18px 4px; } .hero { --peek: .4; } .pause { min-width: 80px; height: 44px; padding: 0 12px; } .heckles button { height: 44px; padding: 0 12px; } .pit { height: 170px; } .tally { padding: 24px 20px; }
   .kinds .bar { padding: 8px; } .kinds .tabs button { padding: 8px 12px; min-height: 44px; } .rise { padding-left: 12px; padding-right: 12px; }
   .what { min-height: 0; } .how { display: none; } .tally .btn { margin-top: 16px; }
 }
 @media (max-width: 640px) { .copy { padding-top: 112px; } .hero h1 { font-size: min(18.5vw, 88px); } .hero h1 em { display: block; } .bits { --k: .55; } .bit { left: var(--px, var(--x)); top: var(--py, var(--y)); } .bit.wide { display: none; } .stage .page { font-size: 12px; line-height: 18px; padding: 16px; } }
+
+/* beside the stage the sizes keep one height, and the spare room goes above the button */
+@media (min-width: 861px) { .tally { box-sizing: border-box; min-height: 470px; } .tally .bars { min-height: 0; } }
 
 /* wide enough: the words on the left, the talk on the right, the crowd across the bottom */
 @media (min-width: 1000px) {

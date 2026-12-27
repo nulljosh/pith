@@ -375,7 +375,27 @@
     return function () { over = true; if (end) end(); if (watch) watch.disconnect(); if (audio) audio.close(); };
   };
 
-  // ---- picking a kind
+  // ---- picking a kind, and one of a set. The junk has a drawer of its own: one button pulls it open, above the row,
+  // and it stays open while one of its things is out.
+  function picker(set, d, k, focus) {
+    var row = el('div', 'set'), tray = el('div', 'tray'), pull = el('button', 'pull'), on = null;
+    set.forEach(function (one, n) {
+      var b = el('button', '', one.name); b.type = 'button'; b.setAttribute('aria-pressed', String(one === d));
+      b.onclick = function () { open(k, n); if (api.onpick) api.onpick(k, n); };
+      (one.drawer ? tray : row).append(b); if (one === d) on = b;
+    });
+    function slide(to) { tray.hidden = !to; pull.setAttribute('aria-expanded', String(to)); stage.toggleAttribute('data-drawer', to); }
+    if (tray.children.length) {
+      tray.id = 'drawer'; tray.setAttribute('role', 'group'); tray.setAttribute('aria-label', 'Junk drawer');
+      pull.type = 'button'; pull.append('Junk', el('span', '', ' drawer')); pull.setAttribute('aria-controls', 'drawer'); pull.setAttribute('aria-pressed', String(!!d.drawer));
+      pull.onclick = function () { slide(tray.hidden); if (!tray.hidden) (on && on.parentNode === tray ? on : tray.firstChild).focus({ preventScroll: true }); };
+      tray.onkeydown = function (e) { if (e.key === 'Escape') { slide(false); pull.focus({ preventScroll: true }); } };
+      row.append(pull); stage.append(tray); slide(!!d.drawer);
+    }
+    stage.append(row);
+    if (focus && on) on.focus({ preventScroll: true });
+    if (on) requestAnimationFrame(function () { var box = on.parentNode; box.scrollLeft = on.offsetLeft - box.clientWidth / 2 + on.offsetWidth / 2; });
+  }
   function row(cls, label, n, most) {
     var r = el('div', cls); r.style.setProperty('--w', Math.max(.5, 100 * n / most).toFixed(1)); r.append(el('b', '', label), el('i'), el('span', '', size(n))); return r;
   }
@@ -386,15 +406,18 @@
     stage.setAttribute('aria-labelledby', 'kind-' + tab.id);
     var less = 100 * (1 - d.pith / d.raw);
     pct.textContent = (less > 99 || less < 10 ? less.toFixed(1) : Math.round(less)) + '% smaller'; was.textContent = size(d.raw); after_.textContent = size(d.pith); what.textContent = d.what;
-    // Everyone at their strongest, the biggest file first. Where pith lands is where it lands.
-    bars.replaceChildren.apply(bars, (d.rivals || [['gzip', d.gzip], ['xz', d.xz]]).concat([['pith', d.pith, 'us']]).sort(function (a, b) { return b[1] - a[1]; }).map(function (r) { return row(r[2] || '', r[0], r[1], d.raw); }));
+    // Everyone at their strongest, the biggest file first, and that one fills the row: against the file itself
+    // they were all slivers. Where pith lands is where it lands.
+    var field = (d.rivals || [['gzip', d.gzip], ['xz', d.xz]]).concat([['pith', d.pith, 'us']]).sort(function (a, b) { return b[1] - a[1]; });
+    bars.replaceChildren.apply(bars, field.map(function (r) { return row(r[2] || '', r[0], r[1], field[0][1]); }));
+    var focus = !!document.activeElement && !!document.activeElement.closest('.set, .tray');
     stage.replaceChildren(el('p', 'sorry', 'Unpacking')); stage.dataset.kind = tab.show; how.textContent = 'Fetching ' + size(d.pith) + '.'; save.hidden = true;
     unpack(d).then(function (r) {
       if (mine !== turn) return;
       stage.replaceChildren(); stop = show[tab.show](r.bytes, d) || null;
-      if (set) { var row = el('div', 'set'); set.forEach(function (one, n) { var b = el('button', '', one.name); b.type = 'button'; b.setAttribute('aria-pressed', String(one === d)); b.onclick = function () { open(k, n); if (api.onpick) api.onpick(k, n); }; row.append(b); if (one === d) requestAnimationFrame(function () { row.scrollLeft = b.offsetLeft - row.clientWidth / 2 + b.offsetWidth / 2; }); }); stage.append(row); }
+      if (set) picker(set, d, k, focus);
       var after = set && set[(j || 0) + 1] || (list[(k + 1) % list.length].set || [list[(k + 1) % list.length]])[0]; if (!still) unpack(after).catch(function () {});
-      how.textContent = 'Fetched ' + size(d.pith) + ' and unpacked it here in ' + (r.seconds < .1 ? 'under 0.1' : r.seconds.toFixed(1)) + ' seconds.';
+      how.textContent = 'Unpacked here in ' + (r.seconds < .1 ? 'under 0.1' : r.seconds.toFixed(1)) + ' seconds.';
       if (link) URL.revokeObjectURL(link);
       link = URL.createObjectURL(new Blob([r.bytes])); save.href = link; save.download = d.file; save.hidden = false; box.dataset.ready = d.file;
     }).catch(function () { if (mine === turn) { stage.replaceChildren(el('p', 'sorry', 'That one did not load here. The sizes beside it are real.')); how.textContent = ''; } });

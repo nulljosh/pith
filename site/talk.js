@@ -102,7 +102,7 @@
   function say(text, hold, go) { return { say: text, hold: hold || 1900, go: go }; }
   function items(k) { return list[k].set || [list[k]]; }
   function slide(k, from, before) {
-    var set = items(k), out = (before || []).map(function (t) { return say(t, 1100); }), junk = set.map(function (d, j) { return d.gag && d.file !== 'wing.stl' ? j : -1; }).filter(function (j) { return j >= 0; });
+    var set = items(k), out = (before || []).map(function (t) { return say(t, 1100); }), junk = set.map(function (d, j) { return d.drawer ? j : -1; }).filter(function (j) { return j >= 0; });
     // One thing from the junk drawer each time round. The rest are there to be picked.
     var one = junk.length ? junk[drawer++ % junk.length] : -1;
     for (var j = from; j < set.length; j++) if (junk.indexOf(j) < 0 || j === one) (function (j) {
@@ -139,7 +139,7 @@
   }
   function onTab(k) { if (still) { at = k; return; } mode = 'yours'; idle = 8000; at = k; slide(k, 0, [pick(SKIP)]); queue.forEach(function (l, n) { if (n === 1) l.go = function () { walk(spots[strolls++ % spots.length]); }; }); show.progress(0); label(); }
   show.onpick = function (k, j) { if (j === undefined) onTab(k); else { at = k; part = j; yours(); queue = LINES[list[k].id](items(k)[j]).map(function (t) { return say(t); }); line = null; } };
-  function own(e) { return !e.target.closest('#kinds, .set, #pause'); }
+  function own(e) { return !!e.target.closest('.pull') || !e.target.closest('#kinds, .set, .tray, #pause'); }   // a chip speaks for itself through onpick
   box.addEventListener('pointerdown', function (e) { if (own(e) && (e.pointerType !== 'touch' || e.target.closest('.game'))) { held = true; yours(); } });
   box.addEventListener('pointerup', function (e) { if (own(e)) yours(); });
   ['pointerup', 'pointercancel'].forEach(function (n) { addEventListener(n, function () { held = false; }); });
