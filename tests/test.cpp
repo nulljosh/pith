@@ -529,16 +529,107 @@ int main() {
     const std::string plain_words(20000, 'x');
     check(pith::compress(reinterpret_cast<const uint8_t*>(plain_words.data()), plain_words.size())[4] == pith::kVersion, "no mesh, no new version");
 
+    // A WAV: two channels of wandering noise, the second close behind the first.
+    auto wav = [&](size_t frames, size_t channels) {
+        std::vector<uint8_t> w(44 + frames * channels * 2);
+        const uint32_t size = uint32_t(w.size() - 44);
+        const uint8_t head[44] = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0,
+                                  uint8_t(channels), 0, 0x44, 0xAC, 0, 0, 0, 0, 0, 0, uint8_t(2 * channels), 0, 16, 0, 'd', 'a', 't', 'a'};
+        std::copy(head, head + 44, w.begin());
+        pith::mesh::set32(w.data() + 4, size + 36), pith::mesh::set32(w.data() + 40, size);
+        uint32_t seed = 9;
+        int32_t a = 0, v = 0;
+        for (size_t i = 0; i < frames * channels; i++) {
+            seed = seed * 69069 + 1;
+            if (i % channels == 0) v = v * 15 / 16 + int32_t(seed >> 27) - 16, a = std::max(-30000, std::min(30000, a * 63 / 64 + v));
+            const int32_t x = i % channels == 0 ? a : a * 3 / 4 + int32_t(seed >> 28);
+            w[44 + 2 * i] = uint8_t(x), w[45 + 2 * i] = uint8_t(uint32_t(x) >> 8);
+        }
+        return w;
+    };
+    const std::vector<uint8_t> mono = wav(40000, 1), stereo = wav(200000, 2);
+    std::vector<uint8_t> among = {1, 2, 3};
+    among.insert(among.end(), mono.begin(), mono.end());
+    among.insert(among.end(), sorted_list.begin(), sorted_list.end());
+    among.insert(among.end(), stereo.begin(), stereo.begin() + 90001);  // cut off
+    const std::vector<uint8_t>& mixed = among;
+    for (const std::vector<uint8_t>* in : {&mono, &stereo, &mixed}) {
+        const std::string name = in == &mono ? "a mono WAV" : in == &stereo ? "a stereo WAV" : "WAVs among other things";
+        const std::vector<uint8_t> packed_sound = pith::compress(in->data(), in->size());
+        check(packed_sound[4] == pith::kSoundVersion && packed_sound.size() < in->size() / 2, name + " is packed as sound");
+        bool same = pith::decompress(packed_sound.data(), packed_sound.size()) == *in;
+        // Cut into blocks, in the middle of a frame too.
+        for (size_t blocks : {size_t(30000), size_t(70001)}) same = same && round_trip(*in, blocks);
+        same = same && pith::compress(in->data(), in->size(), 70001, 1) == pith::compress(in->data(), in->size(), 70001, 8);
+        const std::vector<uint8_t> tiny = pith::compress(in->data(), in->size(), pith::kDefaultBlock, 0, nullptr, true);
+        same = same && pith::decompress(tiny.data(), tiny.size()) == *in;
+        check(same, name + " goes back as it was");
+        pith::Progress in_all, out_all;
+        pith::compress(in->data(), in->size(), pith::kDefaultBlock, 1, &in_all);
+        pith::decompress(packed_sound.data(), packed_sound.size(), 1, &out_all);
+        check(in_all.done == 4 * in->size() && out_all.done == 4 * in->size(), name + ": progress ends at the end");
+        // Straight at the block, past the checksum: refused or wrong, never a crash.
+        pith::Spare spare(0);
+        pith::sound::Finder finder;
+        const std::vector<pith::sound::Run> runs = finder.find(in->data(), in->size());
+        const std::vector<uint8_t> block = pith::pack_block(in->data(), in->size(), spare, nullptr, false, false, &runs);
+        for (int iter = 0; iter < 200; iter++) {
+            std::vector<uint8_t> bad = block;
+            if (iter % 5 == 0) bad.resize(1 + rng() % bad.size());
+            for (int k = 0; k <= iter % 3; k++) {
+                const size_t where = iter % 2 ? rng() % bad.size() : rng() % std::min<size_t>(bad.size(), 40);
+                bad[where] ^= uint8_t(1 + rng() % 255);
+            }
+            try {
+                pith::unpack_block(bad.data(), bad.size(), in->size(), spare);
+            } catch (const std::exception&) {
+            }
+        }
+        check(true, name + ": damaged sound blocks do no harm");
+    }
+    // Headers that lie about what follows them.
+    bool honest = true;
+    for (int iter = 0; iter < 400; iter++) {
+        std::vector<uint8_t> odd = wav(3000 + iter, 1 + size_t(iter % 2));
+        for (int k = 0; k <= iter % 4; k++) odd[rng() % 44] = uint8_t(rng());
+        if (iter % 7 == 0) pith::mesh::set32(odd.data() + 40, 0xFFFFFFFFu);
+        if (iter % 3 == 0) odd.resize(20 + rng() % (odd.size() - 20));
+        honest = honest && round_trip(odd, iter % 2 ? 4097 : pith::kDefaultBlock);
+    }
+    check(honest, "a WAV with a damaged header still goes back as it was");
+    std::vector<uint8_t> sound_packed = pith::compress(stereo.data(), stereo.size());
+    std::vector<uint8_t> old_sound = sound_packed;
+    old_sound[4] = pith::kMeshVersion;
+    turned = false;
+    try { pith::decompress(old_sound.data(), old_sound.size()); } catch (const std::runtime_error&) { turned = true; }
+    check(turned, "a sound block in a version 13 file is refused");
+    // A run shorter than any the packer writes, so a file cannot be made of millions of them.
+    const std::vector<uint8_t> hush(200, 0);
+    std::vector<uint8_t> short_run, coded;
+    pith::Encoder quiet(coded);
+    pith::sound::walk(quiet, hush.data(), nullptr, 100, 1, [](size_t) {});
+    quiet.finish();
+    for (uint32_t v : {pith::kSoundCode, 1u, 0u, 100u, 1u, 0u, 0u, uint32_t(coded.size())}) pith::put_varint(short_run, v);
+    short_run.insert(short_run.end(), coded.begin(), coded.end());
+    turned = false;
+    pith::Spare idle(0);
+    try { pith::unpack_block(short_run.data(), short_run.size(), hush.size(), idle); } catch (const std::runtime_error&) { turned = true; }
+    check(turned, "a run of sound too short to be real is refused");
+    // Headers over and over with no sound in them: this has to finish.
+    std::vector<uint8_t> hollow;
+    for (int i = 0; i < 40000; i++) hollow.insert(hollow.end(), {'R', 'I', 'F', 'F', 4, 0, 0, 0, 'W', 'A', 'V', 'E'});
+    check(round_trip(hollow, pith::kDefaultBlock), "a pile of empty WAV headers goes back as it was");
+
     // Every machine must write the same bytes, or a file packed on one would not
     // open on another. These were made on an Intel Mac. They change only when
     // the format does.
     std::vector<uint8_t> list_packed = pith::compress(sorted_list.data(), sorted_list.size());
-    const uint32_t made[5] = {pith::crc32(packed.data(), packed.size()), pith::crc32(rows_packed.data(), rows_packed.size()),
+    const uint32_t made[6] = {pith::crc32(packed.data(), packed.size()), pith::crc32(rows_packed.data(), rows_packed.size()),
                               pith::crc32(list_packed.data(), list_packed.size()), pith::crc32(program_packed.data(), program_packed.size()),
-                              pith::crc32(prose_small.data(), prose_small.size())};
-    const uint32_t known[5] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7, 0x15164e0e};
-    check(std::equal(made, made + 5, known), "the same bytes as on every other machine");
-    if (!std::equal(made, made + 5, known)) printf("made %08x %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3], made[4]);
+                              pith::crc32(prose_small.data(), prose_small.size()), pith::crc32(sound_packed.data(), sound_packed.size())};
+    const uint32_t known[6] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7, 0x15164e0e, 0xb65911a8};
+    check(std::equal(made, made + 6, known), "the same bytes as on every other machine");
+    if (!std::equal(made, made + 6, known)) printf("made %08x %08x %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3], made[4], made[5]);
 
     printf("%s\n", failures ? "FAILED" : "all checks passed");
     return failures ? 1 : 0;

@@ -1,6 +1,6 @@
 # Roadmap
 
-Pith is at 12. Each number below is one idea finished, not a date. The direction: half the size or better for every kind of raw file, always lossless, at a speed people will wait for.
+Pith is at 13. Each number below is one idea finished, not a date. The direction: half the size or better for every kind of raw file, always lossless, at a speed people will wait for.
 
 Every line ends with the Claude model that should do it. Filter with `grep -F '[opus]' docs/roadmap.md`.
 
@@ -22,7 +22,7 @@ Tried in 12.1 and dropped: fetching the model's tables early (no gain) and a sec
 
 ## The road to 20
 
-- [ ] 13. Songs: each sample guessed from the ones before it. In tests, 63 percent off seven WAV clips, but two are still under 50. The released pith is 7 percent behind FLAC on the march `[fable]`
+- [x] 13. Songs: each sample guessed from the ones before it. On four public recordings pith takes 75 percent off and FLAC 73. A loud, noisy one can stay under half, so 20 is still open for songs `[fable]`
 - [ ] 14. Pictures: each pixel guessed from its neighbours. The BMP on the landing page is at 56 percent off, and JPEG XL gets 66 `[fable]`
 - [ ] 15. Film: each frame guessed from the one before. The raw film there is at 60, and FFV1 gets 66 `[fable]`
 - [ ] 16. An iPhone and iPad app, and the Mac app in the App Store `[opus]`

@@ -620,7 +620,7 @@ window.PITH_DEMOS = [
   "raw": 529244,
   "gzip": 464209,
   "xz": 421456,
-  "pith": 354843,
+  "pith": 320004,
   "rivals": [
    [
     "gzip",

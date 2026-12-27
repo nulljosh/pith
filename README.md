@@ -20,9 +20,18 @@ Middle-out compression. Pith starts at the middle of a file and works outward bo
 | xz | 984,304 | 72% |
 | gzip | 1,440,311 | 58% |
 
-That is four models, 3,465,986 bytes: an orange, an asteroid, a wrench and a spacecraft. JPEG, MP3 and MP4 files are packed already and barely shrink.
+That is four models, 3,465,986 bytes: an orange, an asteroid, a wrench and a spacecraft.
 
-It packs 3 to 4 MB a second on one core, or 0.8 for programs. `-s` makes the smallest file and takes about ten times as long. gzip is still far quicker. A big file takes about 280 MB of memory to pack and 240 MB to unpack.
+| Songs (WAV) | Bytes | Smaller by |
+|---|---:|---:|
+| **pith** | 11,243,515 | 75% |
+| FLAC | 12,031,904 | 73% |
+| xz | 31,014,412 | 31% |
+| gzip | 37,444,794 | 17% |
+
+That is the first minute of four public domain recordings, 45,144,176 bytes: Bach, Haydn, Grieg and Brahms. `examples/songs.sh` makes the table again. A loud or noisy recording shrinks much less, sometimes only by a third. JPEG, MP3 and MP4 files are packed already and barely shrink.
+
+It packs 3 to 4 MB a second on one core, 0.8 for programs and about 10 for songs. `-s` makes the smallest file and takes about ten times as long. gzip is still far quicker. A big file takes about 280 MB of memory to pack and 240 MB to unpack.
 
 Run `brew install nulljosh/tap/pith`, or make it yourself:
 

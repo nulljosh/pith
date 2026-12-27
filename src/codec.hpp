@@ -26,6 +26,7 @@
 #include "deep.hpp"
 #include "direct.hpp"
 #include "mesh.hpp"
+#include "sound.hpp"
 #include "model.hpp"
 #include "records.hpp"
 
@@ -39,7 +40,8 @@ namespace pith {
 const uint8_t kVersion = 11;       // release 10, frozen: see tests/frozen
 const uint8_t kSmallVersion = 12;  // the same, and blocks may be deep: release 11
 const uint8_t kMeshVersion = 13;   // the same, and blocks may be meshes: release 12
-inline bool known_version(uint8_t v) { return v >= kVersion && v <= kMeshVersion; }
+const uint8_t kSoundVersion = 14;  // the same, and blocks may be sound: release 13
+inline bool known_version(uint8_t v) { return v >= kVersion && v <= kSoundVersion; }
 const size_t kMaxBlock = size_t(64) << 20;
 const size_t kDefaultBlock = size_t(16) << 20;
 const size_t kInHand = size_t(32) << 20;  // input being worked on at once, unless one block is bigger
@@ -273,7 +275,85 @@ const uint32_t kPlyCode = uint32_t(8 * kPly + Shape::kDirect);
 const size_t kLeastTris = 256;
 
 inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare, Progress* progress = nullptr,
-                                       bool small = false, bool meshes = false);
+                                       bool small = false, bool meshes = false,
+                                       const std::vector<sound::Run>* sounds = nullptr);
+
+const uint32_t kSoundCode = uint32_t(8 * kSound + Shape::kDirect);
+const size_t kTwoHalves = size_t(1) << 17;  // frames: longer sound is coded as two halves, side by side
+
+inline size_t sound_halves(size_t frames) { return frames >= kTwoHalves ? 2 : 1; }
+
+// Code or decode each half of a run of sound with job(half, first frame, frames).
+template <class Job>
+void each_half(size_t frames, Spare& spare, Job job) {
+    if (sound_halves(frames) == 1) job(0, 0, frames);
+    else run_pair(spare, [&](size_t i) { job(i, i ? frames / 2 : 0, i ? frames - frames / 2 : frames / 2); });
+}
+
+// A part of a block that is packed as usual, or kept as it is if that is no smaller.
+inline void put_stream(std::vector<uint8_t>& out, const std::vector<uint8_t>& raw, Spare& spare, Progress* progress) {
+    if (progress) progress->add(0);  // stops here if asked to
+    std::vector<uint8_t> packed;
+    if (!raw.empty()) packed = pack_block(raw.data(), raw.size(), spare, progress);
+    const std::vector<uint8_t>& body = !raw.empty() && packed.size() < raw.size() ? packed : raw;
+    put_varint(out, uint32_t(raw.size()));
+    put_varint(out, uint32_t(body.size()));
+    out.insert(out.end(), body.begin(), body.end());
+}
+
+// The sound in a block coded sample by sample, the rest packed as a block of its
+// own. Empty if a sample of it does no better than packing it as usual, or if it
+// does not look like beating `have` bytes, when that is not 0.
+inline std::vector<uint8_t> pack_sound(const uint8_t* s, size_t n, const std::vector<sound::Run>& runs, Spare& spare,
+                                       Progress* progress, size_t have) {
+    size_t all = 0, at = 0, from = 0;
+    sound::Run longest{0, 0, 1};
+    for (const sound::Run& r : runs) {
+        from += r.gap;
+        const size_t size = r.frames * 2 * r.channels;
+        if (size > longest.frames * 2 * longest.channels) longest = r, at = from;
+        from += size, all += size;
+    }
+    if (all < n / 4) return {};
+    // Ask a stretch from the middle of the longest. Sound that repeats exactly is better sorted.
+    const size_t whole = 2 * longest.channels, look = std::min(longest.frames, 65536 / whole);
+    const uint8_t* middle = s + at + (longest.frames - look) / 2 * whole;
+    std::vector<uint8_t> tried;
+    Encoder trial(tried);
+    sound::walk(trial, middle, nullptr, look, longest.channels, [](size_t) {});
+    trial.finish();
+    if (uint64_t(tried.size()) * 20 >= uint64_t(pack_block(middle, look * whole, spare).size()) * 19) return {};
+    if (have && uint64_t(have) * look * whole <= uint64_t(tried.size()) * n) return {};
+    std::vector<uint8_t> out, rest;
+    put_varint(out, kSoundCode);
+    put_varint(out, uint32_t(runs.size()));
+    from = 0;
+    for (const sound::Run& r : runs) {
+        put_varint(out, uint32_t(r.gap)), put_varint(out, uint32_t(r.frames)), put_varint(out, uint32_t(r.channels));
+        rest.insert(rest.end(), s + from, s + from + r.gap);
+        from += r.gap + r.frames * 2 * r.channels;
+    }
+    rest.insert(rest.end(), s + from, s + n);
+    put_stream(out, rest, spare, progress);
+    from = 0;
+    for (const sound::Run& r : runs) {
+        from += r.gap;
+        std::vector<uint8_t> coded[2];
+        each_half(r.frames, spare, [&](size_t i, size_t first, size_t frames) {
+            Encoder enc(coded[i]);
+            sound::walk(enc, s + from + first * 2 * r.channels, nullptr, frames, r.channels,
+                        [&](size_t done) { if (progress) progress->add(4 * uint64_t(done)); });
+            enc.finish();
+        });
+        for (size_t i = 0; i < sound_halves(r.frames); i++) {
+            put_varint(out, uint32_t(coded[i].size()));
+            out.insert(out.end(), coded[i].begin(), coded[i].end());
+        }
+        from += r.frames * 2 * r.channels;
+    }
+    if (n / kMostBytes > out.size()) return {};
+    return out;
+}
 
 inline void put_mesh(std::vector<uint8_t>& out, uint32_t code, const std::vector<mesh::Run>& runs,
                      const std::vector<uint8_t>* streams, int count, Spare& spare, Progress* progress) {
@@ -331,7 +411,18 @@ inline std::vector<uint8_t> pack_mesh(const uint8_t* s, size_t n, Spare& spare, 
 }
 
 inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare, Progress* progress, bool small,
-                                       bool meshes) {
+                                       bool meshes, const std::vector<sound::Run>* sounds) {
+    if (sounds && !sounds->empty()) {
+        Progress work(progress, uint64_t(small ? kSmallWork : 4) * n);
+        std::vector<uint8_t> usual;
+        // What repeats is tried as usual first, and coded as sound only if that may be smaller.
+        if (small || sound::repeats(s, n)) usual = pack_block(s, n, spare, &work, small, meshes);
+        std::vector<uint8_t> out = pack_sound(s, n, *sounds, spare, &work, small ? 0 : usual.size());
+        if (out.empty() && usual.empty()) usual = pack_block(s, n, spare, &work, small, meshes);
+        if (out.empty() || (!usual.empty() && usual.size() < out.size())) out = std::move(usual);
+        work.finish();
+        return out;
+    }
     if (meshes) {
         Progress work(progress, uint64_t(small ? kSmallWork : 4) * n);
         std::vector<uint8_t> out = pack_mesh(s, n, spare, &work);
@@ -358,7 +449,55 @@ inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare,
 }
 
 inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n, Spare& spare,
-                                         Progress* progress = nullptr, bool deep = true, bool meshes = true);
+                                         Progress* progress = nullptr, bool deep = true, bool meshes = true,
+                                         bool sounds = true);
+
+// What pack_sound wrote, after its code.
+inline std::vector<uint8_t> unpack_sound(Cursor& in, size_t n, Spare& spare, Progress* progress) {
+    auto damaged = [] { throw std::runtime_error("corrupt block"); };
+    const size_t count = in.varint();
+    if (count == 0 || count > n / sound::kLeast) damaged();
+    std::vector<sound::Run> runs;
+    size_t used = 0, all = 0;
+    for (size_t i = 0; i < count; i++) {
+        sound::Run r;
+        r.gap = in.varint(), r.frames = in.varint(), r.channels = in.varint();
+        if (r.channels < 1 || r.channels > size_t(sound::kChannels) || r.gap > n - used) damaged();
+        used += r.gap;
+        if (r.frames > (n - used) / (2 * r.channels) || r.frames * 2 * r.channels < sound::kLeast) damaged();
+        used += r.frames * 2 * r.channels, all += r.frames * 2 * r.channels;
+        runs.push_back(r);
+    }
+    const size_t raw = in.varint(), len = in.varint();
+    if (raw != n - all || len > raw || raw / kMostBytes > len || len > size_t(in.end - in.p)) damaged();
+    std::vector<uint8_t> rest;
+    if (len == raw) rest.assign(in.p, in.p + len);
+    else rest = unpack_block(in.p, len, raw, spare, progress, false, false, false);
+    in.p += len;
+    std::vector<uint8_t> out(n);
+    size_t to = 0, from = 0;
+    for (const sound::Run& r : runs) {
+        std::copy(rest.begin() + ptrdiff_t(from), rest.begin() + ptrdiff_t(from + r.gap), out.begin() + ptrdiff_t(to));
+        from += r.gap, to += r.gap;
+        const uint8_t* part[2];
+        size_t size[2];
+        for (size_t i = 0; i < sound_halves(r.frames); i++) {
+            size[i] = in.varint();
+            if (size[i] > size_t(in.end - in.p)) damaged();
+            part[i] = in.p, in.p += size[i];
+        }
+        each_half(r.frames, spare, [&](size_t i, size_t first, size_t frames) {
+            Decoder dec(part[i], part[i] + size[i]);
+            sound::walk(dec, nullptr, out.data() + to + first * 2 * r.channels, frames, r.channels,
+                        [&](size_t done) { if (progress) progress->add(4 * uint64_t(done)); });
+            if (!dec.done()) throw std::runtime_error("corrupt block");
+        });
+        to += r.frames * 2 * r.channels;
+    }
+    std::copy(rest.begin() + ptrdiff_t(from), rest.end(), out.begin() + ptrdiff_t(to));
+    if (in.p != in.end) damaged();
+    return out;
+}
 
 // What pack_mesh wrote, after its code. A stream cannot be a mesh or deep.
 inline std::vector<uint8_t> unpack_mesh(Cursor& in, size_t n, size_t kind, Spare& spare, Progress* progress) {
@@ -379,7 +518,7 @@ inline std::vector<uint8_t> unpack_mesh(Cursor& in, size_t n, size_t kind, Spare
         const size_t raw = in.varint(), len = in.varint();
         if (raw > (kind == kPly ? mesh::most_faces(i, n, tris) : mesh::most(i, n, tris)) || len > raw || raw / kMostBytes > len || len > size_t(in.end - in.p)) damaged();
         if (len == raw) streams[i].assign(in.p, in.p + len);
-        else streams[i] = unpack_block(in.p, len, raw, spare, progress, false, false);
+        else streams[i] = unpack_block(in.p, len, raw, spare, progress, false, false, false);
         in.p += len;
     }
     if (in.p != in.end) damaged();
@@ -391,12 +530,19 @@ inline std::vector<uint8_t> unpack_mesh(Cursor& in, size_t n, size_t kind, Spare
 // Deep blocks belong in version 12 and up, where the reader has counted their
 // memory, and meshes in version 13.
 inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n, Spare& spare, Progress* progress,
-                                         bool deep, bool meshes) {
+                                         bool deep, bool meshes, bool sounds) {
     Cursor in{p, p + len};
     Shape shape;
     if (!Shape::parse(in.varint(), shape)) throw std::runtime_error("corrupt block");
     if (shape.kind == Shape::kDeep && !deep) throw std::runtime_error("corrupt block");
     const size_t raw = n;
+    if (shape.kind == Shape::kDirect && shape.width == kSound) {
+        if (!sounds) throw std::runtime_error("corrupt block");
+        Progress work(progress, 4 * uint64_t(raw));
+        std::vector<uint8_t> out = unpack_sound(in, n, spare, &work);
+        work.finish();
+        return out;
+    }
     if (shape.kind == Shape::kDirect && shape.width) {
         if (!meshes) throw std::runtime_error("corrupt block");
         Progress work(progress, 4 * uint64_t(raw));
@@ -458,22 +604,25 @@ inline bool may_hold_meshes(const uint8_t* s, size_t n) {
 //   void write(const uint8_t* from, size_t n)
 // The output is the same whatever the number of threads. small asks for the
 // smallest file, at about a tenth of the speed. meshes says there are some
-// further in than the first block, as in a folder.
+// further in than the first block, as in a folder, and sounds_inside the same
+// for WAV files.
 template <class Read, class Write>
 void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threads = 0, Progress* progress = nullptr,
-                 bool small = false, bool meshes_inside = false) {
+                 bool small = false, bool meshes_inside = false, bool sounds_inside = false) {
     if (block == 0 || block > kMaxBlock) throw std::runtime_error("bad block size");
     const size_t workers = worker_count(threads, small ? std::max(block, kDeepWeight) : block, size_t(-1));
     // The first block says which version this is, so the head waits for it.
-    bool meshes = true, begun = false;
-    auto begin = [&](bool mesh) {
-        meshes = mesh, begun = true;
-        const uint8_t head[5] = {'P', 'I', 'T', 'H', mesh ? kMeshVersion : small ? kSmallVersion : kVersion};
+    bool meshes = true, sounds = false, begun = false;
+    auto begin = [&](bool mesh, bool sound) {
+        meshes = mesh, sounds = sound, begun = true;
+        const uint8_t head[5] = {'P', 'I', 'T', 'H', sound ? kSoundVersion : mesh ? kMeshVersion : small ? kSmallVersion : kVersion};
         write(head, sizeof head);
     };
     uint32_t crc = 0;
+    sound::Finder finder;  // fed in order, so the threads have no say in what it finds
     for (bool more = true; more;) {
         std::vector<std::vector<uint8_t>> raw, packed;
+        std::vector<std::vector<sound::Run>> heard;
         std::vector<uint32_t> check;
         while (more && raw.size() < workers) {
             std::vector<uint8_t> b(block);
@@ -483,14 +632,17 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
             b.resize(got);
             crc = crc32(b.data(), got, crc);
             check.push_back(crc);
+            heard.push_back(finder.find(b.data(), b.size()));
             raw.push_back(std::move(b));
         }
         if (raw.empty()) break;
-        if (!begun) begin(meshes_inside || may_hold_meshes(raw[0].data(), raw[0].size()));
+        if (!begun) begin(meshes_inside || may_hold_meshes(raw[0].data(), raw[0].size()), sounds_inside || !heard[0].empty());
         packed.resize(raw.size());
         Spare spare(thread_count(threads) - raw.size());
         run_jobs(raw.size(), workers, spare,
-                 [&](size_t i) { packed[i] = pack_block(raw[i].data(), raw[i].size(), spare, progress, small, meshes); });
+                 [&](size_t i) {
+                     packed[i] = pack_block(raw[i].data(), raw[i].size(), spare, progress, small, meshes, sounds ? &heard[i] : nullptr);
+                 });
         for (size_t i = 0; i < raw.size(); i++) {
             const bool shrank = packed[i].size() + 4 < raw[i].size();
             const std::vector<uint8_t>& body = shrank ? packed[i] : raw[i];
@@ -502,7 +654,7 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
             write(body.data(), body.size());
         }
     }
-    if (!begun) begin(false);
+    if (!begun) begin(false, false);
     std::vector<uint8_t> tail = {0};
     put_u32(tail, crc);
     write(tail.data(), tail.size());
@@ -554,7 +706,7 @@ void unpack_stream(Read read, Write write, int threads = 0, Progress* progress =
     while (next.type != 0) {
         std::vector<BlockHead> heads;
         std::vector<std::vector<uint8_t>> body, out;
-        const bool small = head[4] >= kSmallVersion, meshes = head[4] == kMeshVersion;
+        const bool small = head[4] >= kSmallVersion, meshes = head[4] >= kMeshVersion, sounds = head[4] >= kSoundVersion;
         const size_t least = small ? kDeepWeight : 0;
         size_t held = 0;
         // At least one block, and no more than 32 MiB of output at a time.
@@ -570,7 +722,7 @@ void unpack_stream(Read read, Write write, int threads = 0, Progress* progress =
         Spare spare(thread_count(threads) - heads.size());
         run_jobs(heads.size(), heads.size(), spare, [&](size_t i) {
             if (heads[i].type == 1) {
-                out[i] = unpack_block(body[i].data(), body[i].size(), heads[i].raw, spare, progress, small, meshes);
+                out[i] = unpack_block(body[i].data(), body[i].size(), heads[i].raw, spare, progress, small, meshes, sounds);
             } else {
                 out[i].swap(body[i]);
                 if (progress) progress->add(4 * heads[i].raw);
