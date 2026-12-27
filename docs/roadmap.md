@@ -46,7 +46,7 @@ Tried in 12.1 and dropped: fetching the model's tables early (no gain) and a sec
 ## The road to 1000
 
 - [ ] 200. The rest of 3D: glTF, OBJ, point clouds and the pictures wrapped round them `[fable]`
-- [ ] 300. A proof, machine checked, that unpack(pack(x)) = x for every input `[fable]`
+- [ ] 300. A proof, machine checked, that unpack(pack(x)) = x for every input. Begun: `make test` checks one step of the arithmetic coder for every chance a model can give. Left: the bytes the coder writes, the models, the sort, the shapes, the meshes and the file around them `[fable]`
 - [ ] 400. SIMD and GPU model, 100 MB a second `[fable]`
 - [ ] 500. Learned contexts: the model picks its own tables per file, and still needs nothing shipped `[fable]`
 - [ ] 600. Level with PAQ-class compressors on text, at a hundred times their speed `[fable]`
