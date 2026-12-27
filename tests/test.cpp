@@ -727,16 +727,126 @@ int main() {
     for (int i = 0; i < 40000; i++) hollow.insert(hollow.end(), {'R', 'I', 'F', 'F', 4, 0, 0, 0, 'W', 'A', 'V', 'E'});
     check(round_trip(hollow, pith::kDefaultBlock), "a pile of empty WAV headers goes back as it was");
 
+    // Pictures: a smooth slope with a little grain, rows padded as each format pads them.
+    auto shade = [](size_t x, size_t y, size_t c, uint32_t grain, size_t gentle = 211) {
+        return uint8_t((x * x + 3 * x * y + 2 * y * y) / gentle + c * 40 + grain % 3);
+    };
+    auto bmp = [&](size_t width, size_t height, size_t channels) {
+        const size_t stride = (width * channels + 3) / 4 * 4;
+        std::vector<uint8_t> b(54 + stride * height, 0);
+        b[0] = 'B', b[1] = 'M';
+        pith::mesh::set32(b.data() + 2, uint32_t(b.size())), pith::mesh::set32(b.data() + 10, 54), pith::mesh::set32(b.data() + 14, 40);
+        pith::mesh::set32(b.data() + 18, uint32_t(width)), pith::mesh::set32(b.data() + 22, uint32_t(height));
+        b[26] = 1, b[28] = uint8_t(8 * channels);
+        uint32_t seed = 5;
+        for (size_t y = 0; y < height; y++)
+            for (size_t x = 0; x < width; x++)
+                for (size_t c = 0; c < channels; c++) seed = seed * 69069 + 1, b[54 + y * stride + x * channels + c] = shade(x, y, c, seed >> 24, width > 800 ? 1055 : 211);
+        return b;
+    };
+    auto pnm = [&](size_t width, size_t height, size_t channels) {
+        const std::string head = std::string(channels == 1 ? "P5" : "P6") + "\n# made here\n" + std::to_string(width) + " " + std::to_string(height) + "\n255\n";
+        std::vector<uint8_t> b(head.begin(), head.end());
+        uint32_t seed = 7;
+        for (size_t y = 0; y < height; y++)
+            for (size_t x = 0; x < width; x++)
+                for (size_t c = 0; c < channels; c++) seed = seed * 69069 + 1, b.push_back(shade(x, y, c, seed >> 24));
+        return b;
+    };
+    const std::vector<uint8_t> colour = bmp(301, 200, 3), clear = bmp(150, 130, 4), grey = pnm(400, 300, 1);
+    const std::vector<uint8_t> broad = bmp(903, 780, 3);  // big enough for two bands
+    std::vector<uint8_t> album = {9, 8, 7};
+    album.insert(album.end(), colour.begin(), colour.end());
+    album.insert(album.end(), sorted_list.begin(), sorted_list.end());
+    album.insert(album.end(), grey.begin(), grey.end());
+    album.insert(album.end(), clear.begin(), clear.begin() + 50001);  // cut off
+    const std::vector<uint8_t>& pages = album;
+    for (const std::vector<uint8_t>* in : {&colour, &clear, &grey, &broad, &pages}) {
+        const std::string name = in == &colour ? "a BMP" : in == &clear ? "a BMP with alpha" : in == &grey ? "a PGM" : in == &broad ? "a big BMP" : "pictures among other things";
+        const std::vector<uint8_t> seen = pith::compress(in->data(), in->size());
+        // The first block starts 18 bytes in, with the code of what is in it.
+        check(seen[4] == pith::kPictureVersion && seen[18] == pith::kPictureCode && seen.size() < in->size() / 2, name + " is packed as pictures");
+        bool same = pith::decompress(seen.data(), seen.size()) == *in;
+        // Cut into blocks, in the middle of a row too.
+        for (size_t blocks : {size_t(30000), size_t(70001)}) same = same && round_trip(*in, blocks);
+        same = same && pith::compress(in->data(), in->size(), 70001, 1) == pith::compress(in->data(), in->size(), 70001, 8);
+        check(same, name + " goes back as it was");
+        pith::Progress in_all, out_all;
+        pith::compress(in->data(), in->size(), pith::kDefaultBlock, 1, &in_all);
+        pith::decompress(seen.data(), seen.size(), 1, &out_all);
+        check(in_all.done == 4 * in->size() && out_all.done == 4 * in->size(), name + ": progress ends at the end");
+    }
+    const std::vector<uint8_t> stamp = bmp(101, 80, 3);
+    const std::vector<uint8_t> tiny_picture = pith::compress(stamp.data(), stamp.size(), pith::kDefaultBlock, 0, nullptr, true);
+    check(pith::decompress(tiny_picture.data(), tiny_picture.size()) == stamp, "a picture goes back from the small way");
+    {
+        // Straight at the block, past the checksum: refused or wrong, never a crash.
+        pith::Spare spare(0);
+        pith::picture::Finder finder;
+        const std::vector<pith::picture::Run> runs = finder.find(stamp.data(), stamp.size());
+        const std::vector<uint8_t> block = pith::pack_block(stamp.data(), stamp.size(), spare, nullptr, false, false, nullptr, &runs);
+        check(runs.size() == 1 && block[0] == pith::kPictureCode && block.size() < stamp.size() / 2, "the block holds a picture");
+        for (int iter = 0; iter < 200; iter++) {
+            std::vector<uint8_t> bad = block;
+            if (iter % 5 == 0) bad.resize(1 + rng() % bad.size());
+            for (int k = 0; k <= iter % 3; k++) {
+                const size_t where = iter % 2 ? rng() % bad.size() : rng() % std::min<size_t>(bad.size(), 40);
+                bad[where] ^= uint8_t(1 + rng() % 255);
+            }
+            try {
+                pith::unpack_block(bad.data(), bad.size(), stamp.size(), spare);
+            } catch (const std::exception&) {
+            }
+        }
+        check(true, "damaged picture blocks do no harm");
+    }
+    // Headers that lie about what follows them.
+    bool truthful = true;
+    for (int iter = 0; iter < 200; iter++) {
+        std::vector<uint8_t> odd = iter % 2 ? bmp(90 + iter % 40, 70, 3) : pnm(150, 120 + iter % 30, 1);
+        for (int k = 0; k <= iter % 4; k++) odd[rng() % (iter % 2 ? 54 : 24)] = uint8_t(rng());
+        if (iter % 2 && iter % 7 == 0) pith::mesh::set32(odd.data() + 22, 0xFFFFFF00u);
+        if (iter % 3 == 0) odd.resize(30 + rng() % (odd.size() - 30));
+        truthful = truthful && round_trip(odd, iter % 2 ? 4097 : pith::kDefaultBlock);
+    }
+    check(truthful, "a picture with a damaged header still goes back as it was");
+    std::vector<uint8_t> picture_packed = pith::compress(colour.data(), colour.size());
+    std::vector<uint8_t> old_picture = picture_packed;
+    old_picture[4] = pith::kSoundVersion;
+    turned = false;
+    try { pith::decompress(old_picture.data(), old_picture.size()); } catch (const std::runtime_error&) { turned = true; }
+    check(turned, "a picture block in a version 14 file is refused");
+    {
+        // A picture smaller than any the packer codes, so a file cannot be made of millions of them.
+        const std::vector<uint8_t> patch(400, 0);
+        std::vector<uint8_t> small_run, dots;
+        pith::Encoder hushed(dots);
+        pith::picture::walk(hushed, patch.data(), nullptr, 20, 20, 1, 20, [](size_t) {});
+        hushed.finish();
+        for (uint32_t v : {pith::kPictureCode, 1u, 0u, 20u, 20u, 1u, 20u, 0u, 0u, uint32_t(dots.size())}) pith::put_varint(small_run, v);
+        small_run.insert(small_run.end(), dots.begin(), dots.end());
+        turned = false;
+        pith::Spare none_spare(0);
+        try { pith::unpack_block(small_run.data(), small_run.size(), patch.size(), none_spare); } catch (const std::runtime_error&) { turned = true; }
+        check(turned, "a picture too small to be real is refused");
+    }
+    // Headers over and over with no picture in them: this has to finish.
+    std::vector<uint8_t> empty_frames;
+    for (int i = 0; i < 20000; i++)
+        for (char ch : std::string("P6\n1 1\n255\nabcBM")) empty_frames.push_back(uint8_t(ch));
+    check(round_trip(empty_frames, pith::kDefaultBlock), "a pile of tiny picture headers goes back as it was");
+
     // Every machine must write the same bytes, or a file packed on one would not
     // open on another. These were made on an Intel Mac. They change only when
     // the format does.
     std::vector<uint8_t> list_packed = pith::compress(sorted_list.data(), sorted_list.size());
-    const uint32_t made[6] = {pith::crc32(packed.data(), packed.size()), pith::crc32(rows_packed.data(), rows_packed.size()),
+    const uint32_t made[7] = {pith::crc32(packed.data(), packed.size()), pith::crc32(rows_packed.data(), rows_packed.size()),
                               pith::crc32(list_packed.data(), list_packed.size()), pith::crc32(program_packed.data(), program_packed.size()),
-                              pith::crc32(prose_small.data(), prose_small.size()), pith::crc32(sound_packed.data(), sound_packed.size())};
-    const uint32_t known[6] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7, 0x15164e0e, 0xb65911a8};
-    check(std::equal(made, made + 6, known), "the same bytes as on every other machine");
-    if (!std::equal(made, made + 6, known)) printf("made %08x %08x %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3], made[4], made[5]);
+                              pith::crc32(prose_small.data(), prose_small.size()), pith::crc32(sound_packed.data(), sound_packed.size()),
+                              pith::crc32(picture_packed.data(), picture_packed.size())};
+    const uint32_t known[7] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7, 0x15164e0e, 0xb65911a8, 0xd6c86d11};
+    check(std::equal(made, made + 7, known), "the same bytes as on every other machine");
+    if (!std::equal(made, made + 7, known)) printf("made %08x %08x %08x %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3], made[4], made[5], made[6]);
 
     // Several files packed as one on Joshua Tree. They have to open as a folder
     // everywhere else, and a folder from elsewhere has to open there.

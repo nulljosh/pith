@@ -22,6 +22,16 @@ Middle-out compression. Pith starts at the middle of a file and works outward bo
 
 That is four models, 3,465,986 bytes: an orange, an asteroid, a wrench and a spacecraft.
 
+| Photos (BMP) | Bytes | Smaller by |
+|---|---:|---:|
+| **pith** | 10,069,853 | 64% |
+| JPEG XL, hardest setting | 10,209,936 | 64% |
+| WebP, lossless | 11,204,040 | 60% |
+| PNG | 15,796,007 | 44% |
+| gzip | 17,710,936 | 37% |
+
+The 24 photos of the Kodak test set, 28,312,848 bytes. `examples/pictures.sh` makes the table again. JPEG XL and WebP unpack many times faster than pith.
+
 | Songs (WAV) | Bytes | Smaller by |
 |---|---:|---:|
 | **pith** | 11,243,515 | 75% |
@@ -31,7 +41,7 @@ That is four models, 3,465,986 bytes: an orange, an asteroid, a wrench and a spa
 
 That is the first minute of four public domain recordings, 45,144,176 bytes: Bach, Haydn, Grieg and Brahms. `examples/songs.sh` makes the table again. A loud or noisy recording shrinks much less, sometimes only by a third. JPEG, MP3 and MP4 files are packed already and barely shrink.
 
-It packs 3 to 4 MB a second on one core, 0.8 for programs and about 10 for songs. `-s` makes the smallest file and takes about ten times as long. gzip is still far quicker. A big file takes about 280 MB of memory to pack and 240 MB to unpack.
+It packs 3 to 4 MB a second on one core, 0.8 for programs, about 10 for songs and 3 for pictures, which unpack at 8. `-s` makes the smallest file and takes about ten times as long. gzip is still far quicker. A big file takes about 280 MB of memory to pack and 240 MB to unpack.
 
 Run `brew install nulljosh/tap/pith`, or make it yourself:
 

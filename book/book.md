@@ -65,7 +65,7 @@ So a thousand easy answers fit in the room of one hard one.
 ## Every kind of file.
 art: 09
 
-A spreadsheet is rows. A program is instructions. A 3D model is triangles that share their corners.
+A spreadsheet is rows. A song is a wave. A photo is a grid of dots. A 3D model is triangles that share their corners.
 
 Pith looks at what a file is made of first, and lines it up so the guessing is easy.
 
@@ -87,7 +87,7 @@ Pith is lossless. A photo comes back with every dot, and a program with every in
 
 Each packed file carries a check of the original. If it was damaged on the way, Pith says so and stops.
 
-It never hands you a file that is nearly right.
+It never hands you a file that is nearly right, and `pith r` saves every part that is still whole.
 
 ## How small?
 art: 07
@@ -138,9 +138,11 @@ Pack a JPEG and see how little it moves.
 ## What's next.
 art: 12
 
-Songs, pictures and films, each at half the size or better.
+Films at half the size or better.
 
-An app for iPhone.
+An app for iPhone and iPad.
+
+PNG pictures, ZIPs and Word files, which are packed already.
 
 Faster packing, so you wait less.
 
