@@ -87,12 +87,24 @@ class FolderInput {
     struct stat output = {};  // the file being written, if it is there from last time
     bool has_output = false;
 
-    static bool looks_like_text(const std::filesystem::path& p) {
+    static size_t start_of(const std::filesystem::path& p, uint8_t (&b)[4096]) {
         FILE* in = fopen(p.c_str(), "rb");
         if (!in) throw std::runtime_error("cannot open " + p.string());
-        uint8_t b[4096];
         const size_t n = fread(b, 1, sizeof b, in);
         fclose(in);
+        return n;
+    }
+
+    // An STL or a PLY with numbers in it, not one written out as text.
+    static bool holds_mesh(const std::filesystem::path& p, const std::string& kind) {
+        uint8_t b[4096];
+        const size_t n = start_of(p, b);
+        return kind == ".ply" ? pith::binary_ply(b, n) : !looks_like_text(p);
+    }
+
+    static bool looks_like_text(const std::filesystem::path& p) {
+        uint8_t b[4096];
+        const size_t n = start_of(p, b);
         size_t odd = 0;
         for (size_t i = 0; i < n; i++) odd += b[i] < 9 || (b[i] > 13 && b[i] < 32) || b[i] == 127;
         return odd * 100 <= n;
@@ -124,7 +136,7 @@ class FolderInput {
             it.size = uint64_t(s.st_size);
             std::string kind = at.extension().string();
             for (char& c : kind) c = c >= 'A' && c <= 'Z' ? char(c + 32) : c;
-            if (kind == ".stl" || kind == ".ply") meshes = true;
+            if (!meshes && (kind == ".stl" || kind == ".ply")) meshes = holds_mesh(at, kind);
             const std::string sorted = kind + std::string(1, '\0') + at.filename().string() + std::string(1, '\0') + name;
             if (it.size >= kBig) it.group = "3" + name, it.order = "4" + sorted;
             else if (looks_like_text(at)) it.order = "2" + sorted;  // with the links

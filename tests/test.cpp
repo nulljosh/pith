@@ -397,6 +397,12 @@ int main() {
         const std::vector<uint8_t> tiny = pith::compress(in->data(), in->size(), pith::kDefaultBlock, 0, nullptr, true);
         same = same && pith::decompress(tiny.data(), tiny.size()) == *in;
         check(same, name + " goes back as it was");
+        pith::Spare few(0);
+        check(tiny.size() <= pith::pack_block(in->data(), in->size(), few, nullptr, true).size() + 32, name + ": the small mode keeps the smaller way");
+        pith::Progress in_all, out_all;
+        pith::compress(in->data(), in->size(), pith::kDefaultBlock, 1, &in_all);
+        pith::decompress(packed_mesh.data(), packed_mesh.size(), 1, &out_all);
+        check(in_all.done == 4 * in->size() && out_all.done == 4 * in->size(), name + ": progress ends at the end");
         // Straight at the block, past the checksum: refused or wrong, never a crash.
         pith::Spare spare(0);
         const std::vector<uint8_t> block = pith::pack_block(in->data(), in->size(), spare, nullptr, false, true);
@@ -431,6 +437,9 @@ int main() {
         turned = true;
     }
     check(turned, "a mesh with too many corners is refused");
+    std::string spelled = "ply\nformat ascii 1.0\nend_header\n";
+    for (int i = 0; i < 4000; i++) spelled += "3 " + std::to_string(i) + " " + std::to_string(i + 1) + " " + std::to_string(i + 41) + "\n";
+    check(pith::compress(reinterpret_cast<const uint8_t*>(spelled.data()), spelled.size())[4] == pith::kVersion, "a PLY written out as text needs no new version");
     const std::string plain_words(20000, 'x');
     check(pith::compress(reinterpret_cast<const uint8_t*>(plain_words.data()), plain_words.size())[4] == pith::kVersion, "no mesh, no new version");
 

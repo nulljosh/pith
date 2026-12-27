@@ -166,9 +166,17 @@ static constexpr CountSteps kSteps;
 struct Progress {
     std::atomic<uint64_t> done{0};
     std::atomic<bool> stop{false};
+    Progress* const of;   // work inside a bigger piece of work, which is told of at most `room` of it
+    const uint64_t room;
+    explicit Progress(Progress* whole = nullptr, uint64_t most = 0) : of(whole), room(most) {}
     void add(uint64_t n) {
-        done += n;
+        const uint64_t before = (done += n) - n;
+        if (of) of->add(std::min(before + n, room) - std::min(before, room));
         if (stop) throw std::runtime_error("stopped");
+    }
+    // The bigger piece has now done all of its share.
+    void finish() {
+        if (done < room) add(room - done);
     }
 };
 

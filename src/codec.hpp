@@ -284,7 +284,7 @@ inline void put_mesh(std::vector<uint8_t>& out, uint32_t code, const std::vector
         const std::vector<uint8_t>& raw = streams[i];
         if (progress) progress->add(0);  // stops here if asked to
         std::vector<uint8_t> packed;
-        if (!raw.empty()) packed = pack_block(raw.data(), raw.size(), spare);
+        if (!raw.empty()) packed = pack_block(raw.data(), raw.size(), spare, progress);
         const std::vector<uint8_t>& body = !raw.empty() && packed.size() < raw.size() ? packed : raw;
         put_varint(out, uint32_t(raw.size()));
         put_varint(out, uint32_t(body.size()));
@@ -303,7 +303,7 @@ inline std::vector<uint8_t> pack_faces(const uint8_t* s, size_t n, Spare& spare,
     if (!mesh::split_faces(s, n, runs, streams)) return {};
     std::vector<uint8_t> out;
     put_mesh(out, kPlyCode, runs, streams, mesh::kFaceStreams, spare, progress);
-    if (n / kMostBytes > out.size() || uint64_t(out.size()) * 20 >= uint64_t(pack_block(s, n, spare).size()) * 19) return {};
+    if (n / kMostBytes > out.size() || uint64_t(out.size()) * 20 >= uint64_t(pack_block(s, n, spare, progress).size()) * 19) return {};
     return out;
 }
 
@@ -333,11 +333,15 @@ inline std::vector<uint8_t> pack_mesh(const uint8_t* s, size_t n, Spare& spare, 
 inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare, Progress* progress, bool small,
                                        bool meshes) {
     if (meshes) {
-        std::vector<uint8_t> out = pack_mesh(s, n, spare, progress);
-        if (!out.empty()) {
-            if (progress) progress->add((small ? kSmallWork : 4) * n);
-            return out;
+        Progress work(progress, uint64_t(small ? kSmallWork : 4) * n);
+        std::vector<uint8_t> out = pack_mesh(s, n, spare, &work);
+        // Asked for the smallest, look at both.
+        if (out.empty() || small) {
+            std::vector<uint8_t> usual = pack_block(s, n, spare, &work, small, false);
+            if (out.empty() || usual.size() < out.size()) out = std::move(usual);
         }
+        work.finish();
+        return out;
     }
     if (small) {
         std::vector<uint8_t> usual = pack_block(s, n, spare, progress);
@@ -357,7 +361,7 @@ inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n,
                                          Progress* progress = nullptr, bool deep = true, bool meshes = true);
 
 // What pack_mesh wrote, after its code. A stream cannot be a mesh or deep.
-inline std::vector<uint8_t> unpack_mesh(Cursor& in, size_t n, size_t kind, Spare& spare) {
+inline std::vector<uint8_t> unpack_mesh(Cursor& in, size_t n, size_t kind, Spare& spare, Progress* progress) {
     auto damaged = [] { throw std::runtime_error("corrupt block"); };
     const size_t each = kind == kPly ? mesh::kFace : mesh::kTri;
     const size_t count = in.varint();
@@ -375,7 +379,7 @@ inline std::vector<uint8_t> unpack_mesh(Cursor& in, size_t n, size_t kind, Spare
         const size_t raw = in.varint(), len = in.varint();
         if (raw > (kind == kPly ? mesh::most_faces(i, n, tris) : mesh::most(i, n, tris)) || len > raw || raw / kMostBytes > len || len > size_t(in.end - in.p)) damaged();
         if (len == raw) streams[i].assign(in.p, in.p + len);
-        else streams[i] = unpack_block(in.p, len, raw, spare, nullptr, false, false);
+        else streams[i] = unpack_block(in.p, len, raw, spare, progress, false, false);
         in.p += len;
     }
     if (in.p != in.end) damaged();
@@ -395,8 +399,9 @@ inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n,
     const size_t raw = n;
     if (shape.kind == Shape::kDirect && shape.width) {
         if (!meshes) throw std::runtime_error("corrupt block");
-        std::vector<uint8_t> out = unpack_mesh(in, n, shape.width, spare);
-        if (progress) progress->add(4 * raw);
+        Progress work(progress, 4 * uint64_t(raw));
+        std::vector<uint8_t> out = unpack_mesh(in, n, shape.width, spare, &work);
+        work.finish();
         return out;
     }
     if (shape.kind == Shape::kDeep) {
@@ -428,10 +433,19 @@ inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n,
     return out;
 }
 
+// A PLY with numbers in it. One written out as text has no mesh to find.
+inline bool binary_ply(const uint8_t* s, size_t n) {
+    const char want[] = "format binary_little_endian";
+    if (n < 4 || memcmp(s, "ply", 3) != 0 || (s[3] != '\n' && s[3] != '\r')) return false;
+    for (size_t i = 4; i + sizeof want <= n && i < 1024; i++)
+        if (memcmp(s + i, want, sizeof want - 1) == 0) return true;
+    return false;
+}
+
 // Whether to try blocks as meshes, going by the first: a PLY or triangles.
 // A folder says for itself. Never by how the threads fell.
 inline bool may_hold_meshes(const uint8_t* s, size_t n) {
-    if (n >= 4 && memcmp(s, "ply", 3) == 0 && (s[3] == '\n' || s[3] == '\r')) return true;
+    if (binary_ply(s, n)) return true;
     size_t tris = 0;
     for (const mesh::Run& r : mesh::find_runs(s, n)) tris += r.tris;
     return tris >= kLeastTris && tris * mesh::kTri >= n / 2;
