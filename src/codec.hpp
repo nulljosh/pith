@@ -307,17 +307,26 @@ inline std::vector<uint8_t> pack_deep(const uint8_t* s, size_t n, Shape::Kind ki
 }
 
 // usual is the same block packed the usual way, which knows a program when it
-// sees one. If it has bytes that text does not, a sample decides.
+// sees one. If it has bytes that text does not, a sample decides, and also
+// picks the size of record the model's tables follow, or none.
 inline std::vector<uint8_t> pack_small(const uint8_t* s, size_t n, const std::vector<uint8_t>& usual, Spare& spare,
                                        Progress* progress) {
     if (usual[0] == Shape::kX86 || usual[0] == Shape::kArm) return pack_deep(s, n, Shape::Kind(usual[0]), 0, progress, &spare);
     if (!looks_binary(s, n)) return pack_deep(s, n, Shape::kPlain, 0, progress, &spare);
-    size_t width = find_widths(s, n).best;
-    if (width < kLeastDeepWidth) width = 0;
     const size_t look = std::min<size_t>(n, 131072);
     const uint8_t* at = s + (n - look) / 2;
-    const bool text = pack_deep(at, look, Shape::kPlain, 0, nullptr).size() < pack_deep(at, look, Shape::kDirect, width, nullptr).size();
-    return text ? pack_deep(s, n, Shape::kPlain, 0, progress, &spare) : pack_deep(s, n, Shape::kDirect, width, progress, &spare);
+    auto sample = [&](Shape::Kind kind, size_t w) { return pack_deep(at, look, kind, w, nullptr).size(); };
+    const Widths found = find_widths(s, n);
+    size_t width = found.best < kLeastDeepWidth ? 0 : found.best;
+    size_t least = sample(Shape::kDirect, width);
+    // The width that stands out most is not always the one that packs best.
+    for (size_t w : {size_t(0), found.shortest}) {
+        if (w == width || (w != 0 && w < kLeastDeepWidth)) continue;
+        const size_t size = sample(Shape::kDirect, w);
+        if (size < least) least = size, width = w;
+    }
+    const bool text = sample(Shape::kPlain, 0) < least;
+    return text ? pack_deep(s, n, Shape::kPlain, 0, progress) : pack_deep(s, n, Shape::kDirect, width, progress, &spare);
 }
 
 const uint32_t kStlCode = uint32_t(8 * kStl + Shape::kDirect);
