@@ -139,6 +139,45 @@ int main() {
     }
     check(coder_ok, "arithmetic coder gives back every bit");
 
+    // The first piece of a proof: one step of the coder, for every chance a
+    // model can give and every range. Both parts of the range grow, or stay,
+    // when the range does, so if neither is empty at the least range, 1 << 24,
+    // neither ever is. The reader compares its value with one bound, so if both
+    // ends of a part give the right answer, all of it does. The ends must land
+    // on the ends of the new range, which leaves the next step where this began.
+    bool step_ok = true;
+    const std::vector<uint8_t> zeros(8, 0), ones(8, 255);
+    for (uint32_t p = 32; p <= 65503; p++) {
+        const uint32_t least = uint32_t(1) << 24, bound = uint32_t((uint64_t(least) * p) >> 16);
+        step_ok = step_ok && bound > 0 && bound < least;
+        for (int bit : {0, 1}) {
+            std::vector<uint8_t> buf;
+            pith::Encoder enc(buf);
+            pith::Decoder first(zeros.data(), zeros.data() + zeros.size()), last(ones.data(), ones.data() + ones.size());
+            enc.range = first.range = last.range = least;
+            first.value = bit ? 0 : bound;
+            last.value = (bit ? bound : least) - 1;
+            enc.code(bit, p);
+            step_ok = step_ok && first.code(0, p) == bit && first.range == enc.range && first.value == 0;
+            step_ok = step_ok && last.code(0, p) == bit && last.range == enc.range && last.value == last.range - 1;
+        }
+    }
+    check(step_ok, "one step of the coder is undone, for every chance");
+
+    // And no model can give any other chance: refine has the last word in all of
+    // them. A bigger number in its table never gives a smaller answer, so a
+    // table of the least and a table of the most stand for every table.
+    bool chance_ok = true;
+    for (int fill : {0, 65535}) {
+        pith::Corrector fix(1);
+        std::fill(fix.t.begin(), fix.t.end(), uint16_t(fill));
+        for (int p = 32; p <= 65503; p++) {
+            const int q = fix.refine(p, 0);
+            chance_ok = chance_ok && q >= 32 && q <= 65503;
+        }
+    }
+    check(chance_ok, "every chance a model gives is one the coder can take");
+
     std::vector<std::pair<std::string, std::vector<uint8_t>>> cases;
     cases.push_back({"empty", {}});
     cases.push_back({"one byte", {42}});
