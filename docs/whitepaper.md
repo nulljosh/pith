@@ -173,12 +173,18 @@ payload what was done before the sort (varint):
         first walk, arithmetic coded: middle to end
         second walk, arithmetic coded: middle back to start
 
-        or, in version 12 and 13:
+        or, in version 12 and up:
         7, plus 8 times what it is (varint): 0 text, 3 x86, 4 ARM, 6 anything else
         record width, or 0 (varint)
         one walk, arithmetic coded: middle to end, then start to middle
 
-        or, in version 13 only:
+        or, in the first block of version 14 only, a JPEG:
+        30 (varint)
+        all but the scan: raw length (varint)  packed length (varint)
+          a payload as above, or the raw bytes if the two lengths are equal
+        the numbers of the scan, arithmetic coded
+
+        or, in version 13 and up:
         14 for STL triangles, 22 for PLY triangles (varint)
         number of runs (varint), then for each run:
           bytes that are not triangles, then the number of triangles (varints)

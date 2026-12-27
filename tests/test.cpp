@@ -529,6 +529,52 @@ int main() {
     const std::string plain_words(20000, 'x');
     check(pith::compress(reinterpret_cast<const uint8_t*>(plain_words.data()), plain_words.size())[4] == pith::kVersion, "no mesh, no new version");
 
+    // A JPEG made here: a grey one, 512 by 512, with a restart every 64 blocks
+    // and the plainest tables there can be.
+    std::vector<uint8_t> photo = {0xFF, 0xD8};
+    auto segment = [&](uint8_t mark, const std::vector<uint8_t>& body) {
+        photo.insert(photo.end(), {0xFF, mark, uint8_t((body.size() + 2) >> 8), uint8_t(body.size() + 2)});
+        photo.insert(photo.end(), body.begin(), body.end());
+    };
+    segment(0xC0, {8, 2, 0, 2, 0, 1, 1, 0x11, 0});
+    for (int kind = 0; kind < 2; kind++) {
+        // Every symbol gets a code of 8 bits for DC, and of 9 for AC.
+        std::vector<uint8_t> table(17, 0);
+        table[0] = uint8_t(kind << 4);
+        for (int sym = 0; sym < 256; sym++)
+            if (kind ? sym == 0 || sym == 0xF0 || ((sym & 15) >= 1 && (sym & 15) <= 10) : sym <= 11) table.push_back(uint8_t(sym));
+        table[size_t(kind ? 9 : 8)] = uint8_t(table.size() - 17);
+        segment(0xC4, table);
+    }
+    segment(0xDD, {0, 64});
+    segment(0xDA, {1, 1, 0, 0, 63, 0});
+    pith::jpeg::Frame made_up;
+    check(pith::jpeg::parse(photo.data(), photo.size(), 4096, made_up), "reads the head of a JPEG");
+    for (size_t i = 0; i < made_up.comp[0].coef.size(); i += 64) {
+        int16_t* b = &made_up.comp[0].coef[i];
+        b[0] = int16_t(int(i / 64 % 64) * 8 - 256 + int(rng() % 3));
+        for (int k = 1; k < 12; k++) b[k] = int16_t(int(rng() % 7) / k - int(rng() % 7) / k);
+        if (i % 640 == 0) b[63] = 1;  // a long run of zeros before it
+    }
+    check(pith::jpeg::write_scan(made_up, photo, size_t(1) << 20), "writes the scan of a JPEG");
+    photo.insert(photo.end(), {0xFF, 0xD9});
+    const std::vector<uint8_t> photo_packed = pith::compress(photo.data(), photo.size());
+    check(photo_packed[4] == pith::kJpegVersion && photo_packed.size() < photo.size(), "a JPEG is packed by its numbers");
+    check(pith::decompress(photo_packed.data(), photo_packed.size()) == photo, "and comes back byte for byte");
+    check(round_trip(std::vector<uint8_t>(photo.begin(), photo.begin() + ptrdiff_t(photo.size() / 2)), pith::kDefaultBlock), "half a JPEG comes back too");
+    check(round_trip(photo, 1000), "and one cut into blocks");
+    for (int iter = 0; iter < 200; iter++) {
+        std::vector<uint8_t> bad = photo_packed;
+        if (iter % 5 == 0) bad.resize(1 + rng() % bad.size());
+        const size_t where = iter % 2 ? rng() % bad.size() : rng() % std::min<size_t>(bad.size(), 60);
+        bad[where] ^= uint8_t(1 + rng() % 255);
+        try {
+            pith::decompress(bad.data(), bad.size());
+        } catch (const std::exception&) {
+        }
+    }
+    check(true, "damaged JPEG files do no harm");
+
     // Every machine must write the same bytes, or a file packed on one would not
     // open on another. These were made on an Intel Mac. They change only when
     // the format does.
