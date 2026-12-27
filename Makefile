@@ -26,6 +26,20 @@ build/test-san: tests/test.cpp src/*.hpp
 sanitize: build/test-san
 	./build/test-san
 
+# libFuzzer with the same checks, for a week unless FUZZ_TIME (seconds) says
+# otherwise. Needs a clang that has libFuzzer: Apple's does not.
+FUZZ_CXX ?= clang++
+FUZZ_TIME ?= 604800
+
+build/fuzz: tests/fuzz.cpp src/*.hpp
+	mkdir -p build
+	$(FUZZ_CXX) -O1 -g -std=c++17 -pthread -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all -o $@ tests/fuzz.cpp
+
+# New inputs and any crash stay in build/. The frozen files are the seeds.
+fuzz: build/fuzz
+	mkdir -p build/corpus
+	./build/fuzz -max_total_time=$(FUZZ_TIME) -max_len=65536 -timeout=300 -artifact_prefix=build/ build/corpus tests/frozen
+
 install: pith
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(PREFIX)/share/man/man1
 	install -m 755 pith $(DESTDIR)$(PREFIX)/bin/pith
@@ -34,4 +48,4 @@ install: pith
 clean:
 	rm -rf pith build
 
-.PHONY: all test sanitize install clean
+.PHONY: all test sanitize fuzz install clean
