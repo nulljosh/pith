@@ -2,8 +2,10 @@
 # Compare pith with gzip, bzip2 and xz.
 # Usage: examples/bench.sh                fetch the Canterbury corpus, 2.8 MB
 #        examples/bench.sh silesia        fetch the Silesia corpus, 212 MB (takes minutes)
+#        examples/bench.sh enwik8         fetch the first 100 MB of the Large Text Compression Benchmark's text
+#        examples/bench.sh enwik9         the same, 1 GB, the file that benchmark ranks by (takes a long time)
 #        examples/bench.sh <folder>       your own files
-# Set PITH_OPTIONS=-s for the small mode.
+# Set PITH_OPTIONS=-s for the small mode, or PITH_OPTIONS="-s -b 64" for its biggest blocks.
 # Every pith file is unpacked again and compared with the original.
 set -eu
 cd "$(dirname "$0")/.."
@@ -23,6 +25,15 @@ elif [ "$dir" = silesia ]; then
     if [ ! -s "$dir/xml" ]; then
         mkdir -p "$dir"
         curl -fsSL -o "$dir.zip" https://mattmahoney.net/dc/silesia.zip
+        unzip -qo "$dir.zip" -d "$dir"
+        rm -f "$dir.zip"
+    fi
+elif [ "$dir" = enwik8 ] || [ "$dir" = enwik9 ]; then
+    name=$dir
+    dir=${TMPDIR:-/tmp}/pith-$name
+    if [ ! -s "$dir/$name" ]; then
+        mkdir -p "$dir"
+        curl -fsSL -o "$dir.zip" "https://mattmahoney.net/dc/$name.zip"
         unzip -qo "$dir.zip" -d "$dir"
         rm -f "$dir.zip"
     fi
