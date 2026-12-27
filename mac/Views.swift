@@ -4,11 +4,19 @@ import UniformTypeIdentifiers
 extension Color {
     /// The brand colours, from brand/BRAND.md.
     init(_ light: UInt32, _ dark: UInt32) {
+#if os(macOS)
         self.init(nsColor: NSColor(name: nil) { look in
             let hex = look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
             return NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255,
                            blue: CGFloat(hex & 255) / 255, alpha: 1)
         })
+#else
+        self.init(uiColor: UIColor { look in
+            let hex = look.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255,
+                           blue: CGFloat(hex & 255) / 255, alpha: 1)
+        })
+#endif
     }
     static let accent = Color(0xbd4b00, 0xff9a3d)
     static let page = Color(0xffffff, 0x000000)
@@ -77,6 +85,8 @@ struct MiddleBar: View {
     }
 }
 
+// From here down is the Mac's own. The iPhone and iPad screens are in ios/App.swift.
+#if os(macOS)
 struct Row: View {
     let item: Item
     @EnvironmentObject var queue: Queue
@@ -91,7 +101,7 @@ struct Row: View {
                 if item.state == .running {
                     MiddleBar(part: item.part).frame(height: 16)
                 } else {
-                    Text(detail).font(.callout).monospacedDigit().foregroundColor(.second)
+                    Text(item.detail).font(.callout).monospacedDigit().foregroundColor(.second)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -106,19 +116,6 @@ struct Row: View {
         .frame(minHeight: 56)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { show() }
-    }
-
-    private var detail: String {
-        switch item.state {
-        case .waiting: return "Waiting"
-        case .running: return ""
-        case .failed: return item.message
-        case .done:
-            let sizes = "\(item.from.formatted()) to \(item.to.formatted()) bytes"
-            let more = item.message.isEmpty ? "" : ", " + item.message
-            if item.unpacks { return sizes + ", checksum matches" + more }
-            return (item.smaller ? sizes : sizes + ", already as small as it gets") + more
-        }
     }
 
     @ViewBuilder private var button: some View {
@@ -252,3 +249,4 @@ struct Capsuled: ButtonStyle {
             .background(Capsule().fill(Color(0x000000, 0xffffff))).opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
+#endif

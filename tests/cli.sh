@@ -39,9 +39,9 @@ cmp "$dir/in" "$dir/self"
 [ -L "$dir/link" ] && [ "$(ls -l "$dir/self" | cut -c1-10)" = "-rw-------" ] || { echo "FAIL lost a link or its permissions"; exit 1; }
 [ -z "$(ls "$dir" | grep part)" ] || { echo "FAIL left a partial file"; exit 1; }
 if [ -e /dev/full ] && ./pith c "$dir/in" - > /dev/full 2>/dev/null; then echo "FAIL ignored a full disk"; exit 1; fi
-# The command, the Mac app, the manual and the Arch package agree on the release.
+# The command, the Mac app, the iPhone app, the manual and the Arch package agree on the release.
 v=$(./pith --version | cut -d' ' -f2)
-grep -q "ShortVersionString</key><string>$v<" mac/Info.plist && grep -q "^.TH.*\"pith $v\"" docs/pith.1 && grep -qx "pkgver=$v" linux/PKGBUILD || { echo "FAIL versions differ"; exit 1; }
+grep -q "ShortVersionString</key><string>$v<" mac/Info.plist && grep -q "ShortVersionString</key><string>$v<" ios/Info.plist && grep -q "^.TH.*\"pith $v\"" docs/pith.1 && grep -qx "pkgver=$v" linux/PKGBUILD || { echo "FAIL versions differ"; exit 1; }
 ./pith --help | grep -q "^usage: pith"
 make -s install DESTDIR="$dir/root" PREFIX=/usr
 [ "$("$dir/root/usr/bin/pith" --version)" = "pith $v" ] && [ -s "$dir/root/usr/share/man/man1/pith.1" ] || { echo "FAIL make install"; exit 1; }
