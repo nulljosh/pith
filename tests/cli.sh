@@ -26,6 +26,17 @@ dd if="$dir/big" bs=1000 2>/dev/null | ./pith c -b 1 -t 3 - "$dir/a"
 ./pith c -b 1 "$dir/big" "$dir/b"
 cmp "$dir/a" "$dir/b"
 ./pith d - - < "$dir/a" | cmp - "$dir/big"
+# Three blocks with the first one broken: the other two come back, in their places.
+head -c 3000000 "$dir/big" > "$dir/three"
+./pith c -b 1 "$dir/three" "$dir/hurt"
+./pith r "$dir/hurt" "$dir/whole" 2>/dev/null && cmp "$dir/three" "$dir/whole" || { echo "FAIL repair of a whole file"; exit 1; }
+printf '\377\000\377\000' | dd of="$dir/hurt" bs=1 seek=1000 conv=notrunc 2>/dev/null
+if ./pith r "$dir/hurt" "$dir/saved" 2>/dev/null; then echo "FAIL repair did not say what is lost"; exit 1; fi
+[ "$(wc -c < "$dir/saved")" -eq 3000000 ] || { echo "FAIL repair moved the blocks"; exit 1; }
+tail -c 1951424 "$dir/three" > "$dir/rest"
+tail -c 1951424 "$dir/saved" | cmp - "$dir/rest"
+if ./pith r "$dir/hurt" "$dir/hurt" 2>/dev/null || ./pith r "$dir/in" "$dir/nope" 2>/dev/null; then echo "FAIL repair wrote over a file or made one up"; exit 1; fi
+[ ! -e "$dir/nope" ] || { echo "FAIL left something behind"; exit 1; }
 ./pith c -s "$dir/in" "$dir/small"
 ./pith d "$dir/small" - | cmp - "$dir/in"
 [ "$(wc -c < "$dir/small")" -lt "$(wc -c < "$dir/packed")" ] || { echo "FAIL -s is not smaller"; exit 1; }

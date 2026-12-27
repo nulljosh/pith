@@ -6,6 +6,7 @@
 #include <string>
 
 #include "../src/codec.hpp"
+#include "../src/repair.hpp"
 
 static int failures = 0;
 static void check(bool ok, const std::string& what) {
@@ -453,6 +454,75 @@ int main() {
     const uint32_t known[5] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7, 0x15164e0e};
     check(std::equal(made, made + 5, known), "the same bytes as on every other machine");
     if (!std::equal(made, made + 5, known)) printf("made %08x %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3], made[4]);
+
+    // Repair, on the file of 3000-byte blocks from above.
+    std::vector<uint8_t> saved;
+    bool honest = true;  // every write is zeros, or a block of the text further on than the last
+    auto repair = [&](const std::vector<uint8_t>& f) {
+        saved.clear();
+        size_t from = 0;
+        return pith::repair_stream(
+            [&](uint64_t at, uint8_t* to, size_t n) {
+                pith::FromMemory in{f.data() + std::min<uint64_t>(at, f.size()), size_t(f.size() - std::min<uint64_t>(at, f.size()))};
+                return in(to, n);
+            },
+            f.size(),
+            [&](const uint8_t* p, size_t n) {
+                saved.insert(saved.end(), p, p + n);
+                if (std::all_of(p, p + n, [](uint8_t c) { return c == 0; })) return;
+                while (from < text.size() && !(n <= text.size() - from && std::equal(p, p + n, text.begin() + ptrdiff_t(from)))) from += 3000;
+                honest = honest && from < text.size();
+                from += 3000;
+            },
+            1);
+    };
+    std::vector<size_t> heads;
+    for (size_t p = 5; many[p] != 0; p += 13 + pith::mesh::get32(many.data() + p + 5)) heads.push_back(p);
+    const size_t blocks = heads.size();
+    pith::Repaired got = repair(many);
+    check(got.whole == blocks && got.lost == 0 && saved == text, "repair gives back all of a whole file");
+    bool payload_ok = true, check_ok = true, head_ok = true;
+    for (size_t k : {size_t(0), size_t(7), blocks - 1}) {
+        const auto start = ptrdiff_t(3000 * k), stop = ptrdiff_t(std::min<size_t>(3000 * (k + 1), text.size()));
+        std::vector<uint8_t> bad = many, want = text;
+        for (size_t i = 20; i < 24; i++) bad[heads[k] + i] ^= 0xFF;
+        std::fill(want.begin() + start, want.begin() + stop, uint8_t(0));
+        got = repair(bad);
+        payload_ok = payload_ok && got.whole == blocks - 1 && got.lost == 1 && saved == want;
+        bad = many;
+        bad[heads[k] + 9] ^= 1;
+        got = repair(bad);
+        check_ok = check_ok && got.whole == blocks && got.lost == 0 && saved == text;
+        want = text;
+        want.erase(want.begin() + start, want.begin() + stop);
+        for (size_t field : {0, 4, 8}) {  // the type, and the top of each length
+            bad = many;
+            bad[heads[k] + field] ^= 0x40;
+            got = repair(bad);
+            head_ok = head_ok && got.whole == blocks - 1 && got.lost == 1 && saved == want;
+        }
+    }
+    check(payload_ok, "repair puts zeros for a broken block and gives back the rest");
+    check(check_ok, "repair gives back a block when only its checksum is broken");
+    check(head_ok, "repair finds the next block after a broken head");
+    std::vector<uint8_t> hurt = many;
+    std::fill(hurt.begin() + ptrdiff_t(heads[7]), hurt.begin() + ptrdiff_t(heads[7] + 13), uint8_t(0));
+    check(repair(hurt).whole == blocks - 2, "repair leaves out a block that nothing can prove");
+    hurt.assign(many.begin(), many.begin() + ptrdiff_t(heads[9] + 20));
+    got = repair(hurt);
+    check(got.whole == 9 && got.lost == 1 && saved == std::vector<uint8_t>(text.begin(), text.begin() + 27000), "repair gives back the start of a file cut short");
+    for (int iter = 0; iter < 50; iter++) {
+        hurt = many;
+        hurt[rng() % hurt.size()] ^= uint8_t(1 << (rng() % 8));
+        honest = honest && repair(hurt).whole + 1 >= blocks;
+        for (int k = 0; k < 6; k++) hurt[rng() % hurt.size()] = uint8_t(rng());
+        repair(hurt);
+    }
+    check(honest, "repair never gives out a wrong byte");
+    // A packed file inside a packed file, with the outer head broken.
+    std::vector<uint8_t> outer = pith::compress(three.data(), three.size());
+    outer[5] ^= 0x40;
+    check(repair(outer).whole == 0, "repair does not take a file inside for the file itself");
 
     printf("%s\n", failures ? "FAILED" : "all checks passed");
     return failures ? 1 : 0;

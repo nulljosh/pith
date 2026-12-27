@@ -11,6 +11,7 @@
 #include "codec.hpp"
 #include "files.hpp"
 #include "folder.hpp"
+#include "repair.hpp"
 #include "tui.hpp"
 
 static double now() {
@@ -46,6 +47,21 @@ static int bench(int argc, char** argv, size_t block, int threads, bool small) {
     return 0;
 }
 
+// Never over a file that is there: it may be the damaged one, or a better copy.
+static int repair(const std::string& from, const std::string& to, int threads) {
+    if (from == "-") throw std::runtime_error("repair needs a file, not a pipe");
+    Input in(from);
+    Output out(to, from, true);
+    const pith::Repaired got = pith::repair_stream([&](uint64_t at, uint8_t* p, size_t n) { return in.read_at(at, p, n); },
+                                                   std::filesystem::file_size(from),
+                                                   [&](const uint8_t* p, size_t n) { out.write(p, n); }, threads);
+    if (got.whole == 0 && got.lost > 0) throw std::runtime_error("no block in this file is still whole");
+    const Download download(from);
+    out.finish(&download);
+    fprintf(stderr, "pith: blocks given back: %zu, damaged places: %zu\n", got.whole, got.lost);
+    return got.lost > 0 ? 1 : 0;
+}
+
 static const char kRelease[] = "12.0.0";  // the same as in mac/Info.plist and docs/pith.1
 
 static int usage(FILE* to = stderr) {
@@ -54,6 +70,7 @@ static int usage(FILE* to = stderr) {
             "       pith tui [folder]             the same, starting in a folder\n"
             "       pith c [options] <in> <out>   compress a file or a folder\n"
             "       pith d [options] <in> <out>   decompress\n"
+            "       pith r [options] <in> <out>   save what is whole in a damaged file\n"
             "       pith bench [options] <files>  compare against gzip -6\n"
             "options: -b <MiB>  block size, 1 to 64 (default 16)\n"
             "         -s        smallest file, about ten times slower\n"
@@ -98,6 +115,7 @@ int main(int argc, char** argv) {
     try {
         if (cmd == "bench" && a < argc) return bench(argc - a, argv + a, block, threads, small);
         if (argc - a != 2) return usage();
+        if (cmd == "r") return repair(argv[a], argv[a + 1], threads);
         if (cmd != "c" && cmd != "d") return usage();
         if (cmd == "c") {
             Source in(argv[a], argv[a + 1]);

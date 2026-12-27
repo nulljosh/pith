@@ -45,6 +45,7 @@ Run `./pith` on its own, or `./pith tui <folder>`. Move with the arrow keys and 
 ```sh
 pith c <in> <out>            # compress a file or a folder
 pith d <in> <out>            # decompress
+pith r <in> <out>            # save what is whole in a damaged file
 pith bench <files>           # size and speed against gzip -6
 ```
 
@@ -67,6 +68,18 @@ What is inside is a plain tar file, so version 10 or later and any `tar` can ope
 pith d photos.pith - | tar xf -
 pith d photos.pith photos.tar
 ```
+
+### Damaged files
+
+```sh
+pith r broken.pith saved.txt     # every block that is still whole
+pith r photos.pith photos.tar    # a folder comes back as a tar file
+tar xif photos.tar               # -i reads on past the gaps
+```
+
+`pith d` stops at the first damaged block. `pith r` carries on, and gives back each block it can prove is right. A broken block becomes zeros, so the rest stays in its place. If the damage took the size of a block too, that block is left out and what follows moves up. If the damage wiped out the whole start of a block, the block after it cannot be proven, so it is not given back either.
+
+It says how many blocks came back, and exits with 1 if anything was lost. It never writes over a file that is there, and it cannot read from a pipe. Smaller blocks (`-b 1`) lose less to each bit of damage.
 
 Options:
 

@@ -95,6 +95,10 @@ public:
     void skip(size_t n) {
         if (fseeko(f, off_t(n), SEEK_CUR) != 0) throw std::runtime_error("cannot read " + path);
     }
+    size_t read_at(uint64_t at, uint8_t* to, size_t n) {
+        if (fseeko(f, off_t(at), SEEK_SET) != 0) throw std::runtime_error("cannot read " + path);
+        return read(to, n);
+    }
     void rewind() {
         if (fseeko(f, 0, SEEK_SET) != 0) throw std::runtime_error("cannot read " + path);
         count = 0;
