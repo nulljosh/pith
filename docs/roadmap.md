@@ -9,6 +9,17 @@ Every line ends with the Claude model that should do it. Filter with `grep -F '[
 - `[sonnet]` small fixes, pages, ports, tests
 - `[haiku]` one-file changes and runs that only need watching
 
+## Next up: speed and memory
+
+The gaps against the best compressors, biggest first:
+
+1. Unpacking. Pith runs its model again to unpack, so it is likely about as slow as packing (not timed yet). xz and zstd unpack many times faster. Fixing it takes a new kind of block with a cheaper decoder.
+2. Packing: 3 to 4 MB a second on one core, 0.3 to 0.4 with `-s`. Bring item 70, the fast mode, forward.
+3. Memory: about 690 MB to pack files past 16 MiB. It works on one block per core, so capping that comes first: no format change.
+4. Ratio: still behind PAQ-class and neural compressors. Last, since each gain costs speed and memory.
+
+Start by timing packing and unpacking and recording peak memory, then cap the blocks in flight.
+
 ## The road to 20
 
 - [x] 10. The format, frozen. What it packs opens forever
