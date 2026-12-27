@@ -181,13 +181,23 @@ struct Progress {
 };
 
 inline int ones_in(uint64_t v) {
+#if defined(__clang__) || (defined(__GNUC__) && defined(__x86_64__))
+    return __builtin_popcountll(v);
+#else
     v -= v >> 1 & 0x5555555555555555u;
     v = (v & 0x3333333333333333u) + (v >> 2 & 0x3333333333333333u);
     return int(((v + (v >> 4)) & 0x0F0F0F0F0F0F0F0Fu) * 0x0101010101010101u >> 56);
+#endif
 }
 
 // The place of the lowest set bit. v must not be 0.
-inline int lowest(uint64_t v) { return ones_in((v & (0 - v)) - 1); }
+inline int lowest(uint64_t v) {
+#if defined(__GNUC__)
+    return __builtin_ctzll(v);
+#else
+    return ones_in((v & (0 - v)) - 1);
+#endif
+}
 
 struct Model {
     int hash_bits;

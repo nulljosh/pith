@@ -13,12 +13,12 @@ Every line ends with the Claude model that should do it. Filter with `grep -F '[
 
 The gaps against the best compressors, biggest first:
 
-1. Unpacking. Pith runs its model again to unpack, so it is likely about as slow as packing (not timed yet). xz and zstd unpack many times faster. Fixing it takes a new kind of block with a cheaper decoder.
+1. Unpacking. Pith runs its model again to unpack, so it is about as slow as packing: 5 seconds for 41 MB of text and 25 for 51 MB of programs, on four cores of a 2017 iMac. xz and zstd unpack many times faster. Fixing it takes a new kind of block with a cheaper decoder.
 2. Packing: 3 to 4 MB a second on one core, 0.3 to 0.4 with `-s`. Bring item 70, the fast mode, forward.
-3. Memory: about 690 MB to pack files past 16 MiB. It works on one block per core, so capping that comes first: no format change.
+3. Memory: about 280 MB to pack files past 16 MiB and 240 MB to unpack. It was 690 MB until 12.1, which made the sort work in the room it is given; the same change halved the time to pack text on four cores. What is left is one block per core, each with its own model.
 4. Ratio: still behind PAQ-class and neural compressors. Last, since each gain costs speed and memory.
 
-Start by timing packing and unpacking and recording peak memory, then cap the blocks in flight.
+Tried in 12.1 and dropped: fetching the model's tables early (no gain) and a second copy of the walk for AVX2 chips (the compiler kept the slow call inside it, so no gain).
 
 ## The road to 20
 

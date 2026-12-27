@@ -138,9 +138,9 @@ Six programs from macOS and Linux, 640 KB to 2.3 MB each. Pith comes out 14 to 1
 
 ## 5. What it cannot do
 
-**It is slow.** Pith packs text at 3 to 4 MB a second on one part of the computer, and programs at about 0.8. gzip is many times faster. Unpacking takes about as long as packing, because it has to make all the same guesses. `-s` runs at 0.3 to 0.4 MB a second.
+**It is slow.** Pith packs text at 3 to 4 MB a second on one part of the computer, and programs at about 0.8. gzip is many times faster. Unpacking takes about as long as packing, because it has to make all the same guesses. `-s` runs at 0.3 to 0.4 MB a second. Release 12.1 sorts faster and writes the same bytes: on four cores of a 2017 iMac a 41 MB dictionary packs in 8 seconds where 12.0 took 16, and unpacks in 5 where it took 9. On one core text packs about a quarter faster.
 
-**It wants memory.** About 690 MB to pack and 270 MB to unpack. `-b 4` uses smaller blocks and about half that, for files about 7 percent bigger.
+**It wants memory.** About 280 MB to pack and 240 MB to unpack, on four cores. Before release 12.1 packing text took 690 MB; most of that was the sort. `-b 4` uses smaller blocks and less, for files about 7 percent bigger.
 
 **It is not the smallest there is.** Programs like PAQ and cmix use hundreds of guessers and make text a good deal smaller. They are also hundreds of times slower.
 

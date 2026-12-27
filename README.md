@@ -22,7 +22,7 @@ Middle-out compression. Pith starts at the middle of a file and works outward bo
 
 That is four models, 3,465,986 bytes: an orange, an asteroid, a wrench and a spacecraft. JPEG, MP3 and MP4 files are packed already and barely shrink.
 
-It packs 3 to 4 MB a second on one core, or 0.8 for programs. `-s` makes the smallest file and takes about ten times as long. gzip is still far quicker.
+It packs 3 to 4 MB a second on one core, or 0.8 for programs. `-s` makes the smallest file and takes about ten times as long. gzip is still far quicker. A big file takes about 280 MB of memory to pack and 240 MB to unpack.
 
 Run `brew install nulljosh/tap/pith`, or make it yourself:
 

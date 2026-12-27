@@ -35,6 +35,92 @@ int main() {
     }
     check(sa_ok, "suffix array matches brute force");
 
+    // Longer ones, where the sort has to sort its own names, and the way back.
+    // These have dice of their own: the inputs further down are made from rng,
+    // and the bytes they pack to are pinned.
+    std::mt19937 dice(4321);
+    bool sort_ok = true, back_ok = true, bad_ok = true;
+    // Undoing a sort the plain way, one character back at a time. False when
+    // the rows are not one whole chain, which is every damaged sort there is.
+    auto plain_back = [](const std::vector<uint8_t>& b, uint32_t primary, std::vector<uint8_t>& out) {
+        const size_t n = b.size();
+        if (primary == 0 || primary > n) return false;
+        std::vector<uint32_t> first(257, 0), back(n + 1, 0);
+        for (uint8_t c : b) first[size_t(c) + 1]++;
+        first[0] = 1;
+        for (int c = 0; c < 256; c++) first[size_t(c) + 1] += first[size_t(c)];
+        for (size_t row = 0; row <= n; row++)
+            if (row != primary) back[row] = first[b[row - (row > primary)]]++;
+        out.assign(n, 0);
+        uint32_t row = 0;
+        for (size_t i = n; i-- > 0;) {
+            if (row == primary) return false;
+            out[i] = b[row - (row > primary)];
+            row = back[row];
+        }
+        return row == primary;
+    };
+    // Whatever it is handed, it gives the text back or refuses, as the plain way does.
+    auto same_as_plain = [&](const std::vector<uint8_t>& b, uint32_t primary) {
+        std::vector<uint8_t> want, got;
+        const bool whole = plain_back(b, primary, want);
+        bool refused = false;
+        try {
+            got = pith::bwt_inverse(b, primary);
+        } catch (const std::runtime_error&) {
+            refused = true;
+        }
+        return whole ? !refused && got == want : refused;
+    };
+    for (int iter = 0; iter < 600; iter++) {
+        const size_t n = 1 + dice() % (iter % 20 ? 90 : 6000);
+        const int sigma = iter % 3 ? 1 + int(dice() % 4) : 256;
+        std::vector<uint8_t> s(n);
+        for (uint8_t& c : s) c = uint8_t(255 - int(dice() % unsigned(sigma)));
+        if (iter % 5 == 0) for (size_t i = n / 3; i < n; i++) s[i] = s[i - n / 3];  // the same again and again
+        std::vector<int> want(n);
+        std::iota(want.begin(), want.end(), 0);
+        std::sort(want.begin(), want.end(), [&](int a, int b) {
+            return std::lexicographical_compare(s.begin() + a, s.end(), s.begin() + b, s.end());
+        });
+        sort_ok = sort_ok && pith::sa_is(s.data(), int(n), 255) == want;
+        uint32_t primary = 0;
+        std::vector<uint8_t> last = pith::bwt_forward(s.data(), n, primary);
+        back_ok = back_ok && pith::bwt_inverse(last, primary) == s;
+        if (iter % 3) last[dice() % n] = uint8_t(dice());
+        if (iter % 2) primary = uint32_t(dice() % (n + 3));
+        bad_ok = bad_ok && same_as_plain(last, primary);
+    }
+    // Every last column there is, with every index, for short ones: an even
+    // count and an odd one end in different places.
+    for (int sigma = 1; sigma <= 3; sigma++) {
+        for (size_t n = 1; n <= (sigma == 3 ? 7u : 10u); n++) {
+            size_t count = 1;
+            for (size_t i = 0; i < n; i++) count *= size_t(sigma);
+            std::vector<uint8_t> b(n);
+            for (size_t code = 0; code < count; code++) {
+                size_t rest = code;
+                for (uint8_t& c : b) { c = uint8_t('a' + rest % size_t(sigma)); rest /= size_t(sigma); }
+                for (uint32_t primary = 0; primary <= n + 1; primary += sigma == 1 || n < 8 ? 1 : 3)
+                    bad_ok = bad_ok && same_as_plain(b, primary);
+            }
+        }
+    }
+    // And long ones, where rows are looked up by their high bits.
+    for (size_t n : {size_t(140000), size_t(140001), size_t(300000)}) {
+        std::vector<uint8_t> s(n);
+        for (size_t i = 0; i < n; i++) s[i] = uint8_t("the cat sat on a mat. "[i % 22] ^ (dice() % 61 == 0));
+        uint32_t primary = 0;
+        std::vector<uint8_t> last = pith::bwt_forward(s.data(), n, primary);
+        back_ok = back_ok && pith::bwt_inverse(last, primary) == s;
+        bad_ok = bad_ok && same_as_plain(last, primary % uint32_t(n) + 1) && same_as_plain(last, uint32_t(n) / 2);
+        last[n / 2] ^= 1;
+        bad_ok = bad_ok && same_as_plain(last, primary);
+    }
+    check(sort_ok, "suffix array matches a plain sort on longer strings");
+    check(back_ok, "the sort is undone");
+    check(bad_ok, "a damaged sort is refused, every time, and a whole one never is");
+
     bool coder_ok = true;
     for (int iter = 0; iter < 200 && coder_ok; iter++) {
         size_t count = rng() % 5000;

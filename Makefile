@@ -18,6 +18,14 @@ test: pith build/test
 	python3 tests/tui.py
 	python3 tools/gen-book.py --check
 
+# The self-checks again with the compiler watching every read and write.
+build/test-san: tests/test.cpp src/*.hpp
+	mkdir -p build
+	$(CXX) -O1 -g -std=c++17 -pthread -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/test.cpp
+
+sanitize: build/test-san
+	./build/test-san
+
 install: pith
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(PREFIX)/share/man/man1
 	install -m 755 pith $(DESTDIR)$(PREFIX)/bin/pith
@@ -26,4 +34,4 @@ install: pith
 clean:
 	rm -rf pith build
 
-.PHONY: all test install clean
+.PHONY: all test sanitize install clean

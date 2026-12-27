@@ -16,11 +16,16 @@ jobs:
       matrix:
         os: [ubuntu-24.04, macos-15]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: make test
-      - run: node web/test.mjs src/codec.hpp book/book.md pith tests/frozen/small-rows.pith
+      - name: the self-checks again with every read and write watched
+        if: runner.os == 'Linux'
+        run: make sanitize
+      - run: |
+          cat src/*.hpp docs/*.md > build/big.txt   # long enough to take the sort's long path
+          node web/test.mjs src/codec.hpp book/book.md pith tests/frozen/small-rows.pith build/big.txt
       - if: runner.os == 'Linux'
         run: |
           sh linux/deb.sh

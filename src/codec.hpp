@@ -424,7 +424,7 @@ inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n,
     std::vector<uint8_t> out(n);
     if (shape.sorts()) {
         unpack_walks<Model>(out.data(), n, in.p, cut, in.end, spare, progress);
-        out = bwt_inverse(out, primary);
+        out = bwt_inverse(std::move(out), primary);
     } else {
         unpack_walks<DirectModel>(out.data(), n, in.p, cut, in.end, spare, progress);
     }
