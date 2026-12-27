@@ -41,7 +41,7 @@ window.PITH_DEMOS = [
     "name": "Asteroid",
     "file": "toutatis.stl",
     "what": "The asteroid Toutatis, a 3D print file from NASA.",
-    "alt": "The asteroid Toutatis, a lumpy rock, turning slowly.",
+    "alt": "The asteroid Toutatis, a lumpy rock, tumbling slowly.",
     "raw": 639884,
     "gzip": 313274,
     "xz": 133624,
@@ -63,6 +63,17 @@ window.PITH_DEMOS = [
       "xz",
       133624
      ]
+    ],
+    "ink": [
+     0.56,
+     0.53,
+     0.5
+    ],
+    "rock": true,
+    "spin": [
+     0.35,
+     1.3,
+     0.6
     ]
    },
    {
@@ -100,7 +111,13 @@ window.PITH_DEMOS = [
       "xz",
       233880
      ]
-    ]
+    ],
+    "spin": [
+     1.0,
+     0,
+     0.7
+    ],
+    "zoom": 0.98
    },
    {
     "name": "Galileo",
@@ -132,6 +149,55 @@ window.PITH_DEMOS = [
      [
       "xz",
       264396
+     ]
+    ],
+    "spin": [
+     0,
+     0,
+     1.6
+    ],
+    "mid": [
+     0,
+     0,
+     0.34
+    ]
+   },
+   {
+    "name": "Wing",
+    "file": "wing.stl",
+    "what": "A chicken wing, sauced. Not an asteroid. Throw it.",
+    "alt": "A chicken drumette covered in orange sauce, the bone sticking out, rolling over.",
+    "look": [
+     0.5,
+     0.35
+    ],
+    "spin": [
+     1.5,
+     0,
+     0
+    ],
+    "sauce": true,
+    "gag": true,
+    "raw": 1046484,
+    "gzip": 446957,
+    "xz": 291360,
+    "pith": 132405,
+    "rivals": [
+     [
+      "gzip",
+      446957
+     ],
+     [
+      "zstd",
+      381253
+     ],
+     [
+      "Brotli",
+      330596
+     ],
+     [
+      "xz",
+      291360
      ]
     ]
    }

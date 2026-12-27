@@ -15,6 +15,7 @@
       return ({
         'orange.stl': ['They did surgery on a grape. We squeezed an orange.', kb(d.raw) + ', down to ' + kb(d.pith) + '. Same orange.', 'No relation. Go on, give it a spin.'],
         'toutatis.stl': ['This is an asteroid. It is not a chicken wing.', 'NASA scanned it. ' + kb(d.raw) + ', now ' + kb(d.pith) + '.'],
+        'wing.stl': ['Now this is a chicken wing.', 'Throw it. Mind the sauce.'],
         'wrench.stl': ['NASA emailed this wrench to the space station.', 'With us, the email is ' + less(d) + ' smaller.'],
         'galileo.stl': ['Galileo. It flew to Jupiter.', less(d) + ' smaller. Same Jupiter.']
       })[d.file] || ['A 3D model. ' + less(d) + ' smaller.'];

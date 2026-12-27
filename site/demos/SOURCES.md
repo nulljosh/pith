@@ -6,6 +6,7 @@
 | `wrench.stl` | The ratchet wrench NASA emailed to the space station in 2014 | [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources), 3D Printing | "Free and without copyright" |
 | `galileo.stl` | The Galileo spacecraft | The same | The same |
 | `orange.stl` | An orange, with colours | [tools/gen-orange.py](../../tools/gen-orange.py) | Ours, CC0 |
+| `wing.stl` | A sauced chicken wing, left out of the chart | [tools/gen-wing.py](../../tools/gen-wing.py) | Ours, CC0 |
 | `march.wav` | "Jack Tar", John Philip Sousa, 1903. Seconds 4 to 16, one channel, 22,050 samples a second | [The US Marine Band, 2011](https://archive.org/details/JackTar) | Public domain mark |
 | `orange.bmp` | A picture from the book, 640 by 320, three bytes a dot | [The book's plates](../../book/plates.json) | CC0 from the museum |
 | `hohohorde.wasm` | Ho Ho Horde 0.1.0 | [nulljosh/hohohorde](https://github.com/nulljosh/hohohorde) | Apache 2.0 |

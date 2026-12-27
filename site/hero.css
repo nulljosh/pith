@@ -109,3 +109,4 @@
 }
 @media (max-width: 999px) { .copy .cta { display: none; } .lead { max-width: 34ch; } .rise { margin-top: 20px; } }
 @media (max-width: 640px) { .copy { padding-top: 96px; } .hero h1 { font-size: min(12.6vw, 60px); line-height: 1.02; } .lead { margin-top: 12px; font-size: 16px; } .was { font-size: 22px; } .pct b { font-size: 44px; line-height: 48px; } }
+@media (max-width: 380px) { .set { gap: 2px; } .set button { padding: 0 7px; font-size: 12px; } }   /* five models on a small phone */

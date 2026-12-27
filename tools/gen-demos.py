@@ -24,9 +24,10 @@ SHOWN = [
 # the 3D tab has a few: name, file, line, words for a screen reader, a colour if the file has none, and where to look from
 MODELS = [
     dict(name="Orange", file="orange.stl", what="An orange, cut open. The colours are in the file.", alt="An orange cut in half, one half tipped open like a lid.", look=[.5, .42]),
-    dict(name="Asteroid", file="toutatis.stl", what="The asteroid Toutatis, a 3D print file from NASA.", alt="The asteroid Toutatis, a lumpy rock, turning slowly."),
-    dict(name="Wrench", file="wrench.stl", what="A wrench NASA emailed to the space station in 2014, to print there.", alt="A ratchet wrench.", ink=[.72, .74, .78], look=[.4, 1.0]),
-    dict(name="Galileo", file="galileo.stl", what="Galileo, the spacecraft that orbited Jupiter.", alt="The Galileo spacecraft, with its dish and booms.", ink=[.86, .87, .9]),
+    dict(name="Asteroid", file="toutatis.stl", what="The asteroid Toutatis, a 3D print file from NASA.", alt="The asteroid Toutatis, a lumpy rock, tumbling slowly.", ink=[.56, .53, .5], rock=True, spin=[.35, 1.3, .6]),
+    dict(name="Wrench", file="wrench.stl", what="A wrench NASA emailed to the space station in 2014, to print there.", alt="A ratchet wrench.", ink=[.72, .74, .78], look=[.4, 1.0], spin=[1, 0, .7], zoom=.98),
+    dict(name="Galileo", file="galileo.stl", what="Galileo, the spacecraft that orbited Jupiter.", alt="The Galileo spacecraft, with its dish and booms.", ink=[.86, .87, .9], spin=[0, 0, 1.6], mid=[0, 0, .34]),
+    dict(name="Wing", file="wing.stl", what="A chicken wing, sauced. Not an asteroid. Throw it.", alt="A chicken drumette covered in orange sauce, the bone sticking out, rolling over.", look=[.5, .35], spin=[1.5, 0, 0], sauce=True, gag=True),
 ]
 PACKED = [("orange.jpg", "a JPEG photo"), ("march.mp3", "an MP3"), ("gertie.mp4", "an MP4")]     # chart only: these are packed already
 
@@ -84,9 +85,10 @@ if __name__ == "__main__":
                 m.update(measure(os.path.join(src, m["file"]), keep))
                 print(m["file"], m["raw"], m["pith"])
             demos.append(dict(id=id, name=name, show=show, set=MODELS))
-            both = {k: sum(m[k] for m in MODELS) for k in ("raw", "gzip", "xz", "pith")}
-            both["rivals"] = [[r[0], sum(m["rivals"][i][1] for m in MODELS)] for i, r in enumerate(MODELS[0]["rivals"])]
-            chart.append((label, f"{len(MODELS)} STL files", both))
+            real = [m for m in MODELS if not m.get("gag")]                  # the chart leaves the wing out
+            both = {k: sum(m[k] for m in real) for k in ("raw", "gzip", "xz", "pith")}
+            both["rivals"] = [[r[0], sum(m["rivals"][i][1] for m in real)] for i, r in enumerate(real[0]["rivals"])]
+            chart.append((label, f"{len(real)} STL files", both))
             continue
         keep = f"site/demos/{file}.pith"
         if os.path.exists(keep):
