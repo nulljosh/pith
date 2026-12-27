@@ -1,0 +1,28 @@
+# Maintainer: nulljosh <154791387+nulljosh@users.noreply.github.com>
+# The Arch Linux package. In a folder with only this file, `makepkg -si` builds the tagged release and installs it.
+pkgname=pith
+pkgver=12.0.0
+pkgrel=1
+pkgdesc='Lossless compressor that works from the middle outward'
+arch=(x86_64 aarch64)
+url='https://pith.jaybulb.com'
+license=(Apache-2.0)
+depends=(gcc-libs glibc zlib)
+makedepends=(git)
+source=("git+https://github.com/nulljosh/pith.git#tag=v$pkgver")
+sha256sums=(SKIP)
+
+build() {
+  # makepkg sets CXXFLAGS, which replaces the Makefile's own, so the two flags pith needs go back in.
+  make -C pith CXXFLAGS="$CXXFLAGS $LDFLAGS -std=c++17 -pthread"
+}
+
+check() {
+  cd pith
+  ./pith c pith - | ./pith d - - | cmp - pith
+}
+
+package() {
+  make -C pith install DESTDIR="$pkgdir" PREFIX=/usr
+  install -Dm644 pith/NOTICE "$pkgdir/usr/share/licenses/pith/NOTICE"
+}

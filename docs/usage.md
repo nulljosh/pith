@@ -26,6 +26,14 @@ sudo apt install ./pith_*.deb
 man pith
 ```
 
+## Arch Linux
+
+Save [linux/PKGBUILD](../linux/PKGBUILD) in an empty folder, then run this there:
+
+```sh
+makepkg -si
+```
+
 ## Build
 
 ```sh
