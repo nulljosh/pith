@@ -20,7 +20,8 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `src/folder.hpp`: a folder as a marked tar stream and back, cut into blocks where the kind of file changes. Unpacking trusts nothing in it: keep `tests/folder.py` passing.
 - `src/tui.hpp`: the terminal screen, plain ANSI. `src/files.hpp`: reads a piece at a time, and writes that only land when they are complete.
 - `src/main.cpp`: the `pith` command (`c`, `d`, `bench`, `tui`). Only `bench` uses zlib.
-- `tests/test.cpp`, `tests/cli.sh`, `tests/folder.py`, `tests/tui.py` (drives the screen through a pty): run with `make test`, print PASS or FAIL.
+- `tests/test.cpp`, `tests/cli.sh`, `tests/folder.py`, `tests/tui.py` (drives the screen through a pty), `tests/spec.py`: run with `make test`, print PASS or FAIL.
+- `docs/format.md`: the file format, RFC style. `tools/unpith.py` is a second reader written to it, sharing no code with `src/`; `tests/spec.py` checks they agree. Keep the three in step.
 - `book/book.md`: The Pith Book, a picture book: one idea a page, 80 words at most. `python3 tools/gen-book.py` makes `site/book/index.html`, and `make test` fails if it is stale. `book/plates.json` has the CC0 picture for each page (`tools/gen-plates.py` cuts them).
 - `brand/BRAND.md`: colour, Pith Sans (`tools/gen-font.py`), pictures, cartoons (`tools/gen-toon.py` draws `site/toon/` with `tools/toon.py`; needs `build/raster` from `tools/raster.swift`). `site/tokens.css` is the source; copy it to `brand/` and `site/brand/`.
 - `linux/deb.sh`: the `.deb`, made by the release workflow. Homebrew is `Formula/pith.rb` and `Casks/pith-app.rb` in `nulljosh/homebrew-tap`: update both after a release. The release number is in `src/main.cpp`, `mac/Info.plist` and `docs/pith.1`.
