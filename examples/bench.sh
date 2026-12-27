@@ -8,7 +8,6 @@
 #        examples/bench.sh <folder>       your own files
 # Set PITH_OPTIONS=-s for the small mode, or PITH_OPTIONS="-s -b 64" for its biggest blocks.
 # Give it one kind of file at a time to see whether that kind gets to half.
-# Set PITH_OPTIONS=-s for the small mode.
 # Every pith file is unpacked again and compared with the original.
 # The last lines say how fast pith packed, if the system has /usr/bin/time.
 set -eu
@@ -77,7 +76,6 @@ for f in "$dir"/*; do
     raw=$((raw + a)) gz=$((gz + b)) bz=$((bz + c)) x=$((x + d)) b3=$((b3 + g)) bs=$((bs + h)) pi=$((pi + e))
 done
 printf '%-14s %10d %10d %10d %10d %10d %10d %10d\n' total "$raw" "$gz" "$bz" "$x" "$b3" "$bs" "$pi"
-printf '%-14s %10d %10d %10d %10d %10d\n' total "$raw" "$gz" "$bz" "$x" "$pi"
 # rounded down, so 50 really is half or better
 [ "$raw" -eq 0 ] || echo "pith made the total $(((raw - pi) * 100 / raw))% smaller"
 echo "every file came back the same (0 means that tool is not installed)"
