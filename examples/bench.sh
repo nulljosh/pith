@@ -4,6 +4,7 @@
 #        examples/bench.sh silesia        fetch the Silesia corpus, 212 MB (takes minutes)
 #        examples/bench.sh enwik8         fetch the first 100 MB of the Large Text Compression Benchmark's text
 #        examples/bench.sh enwik9         the same, 1 GB, the file that benchmark ranks by (takes a long time)
+#                                         also adds pith's zipped source, as the benchmark counts the program too
 #        examples/bench.sh <folder>       your own files
 # Set PITH_OPTIONS=-s for the small mode, or PITH_OPTIONS="-s -b 64" for its biggest blocks.
 # Every pith file is unpacked again and compared with the original.
@@ -12,6 +13,7 @@ cd "$(dirname "$0")/.."
 make -s pith
 
 dir=${1:-}
+name=
 if [ -z "$dir" ]; then
     dir=${TMPDIR:-/tmp}/pith-corpus
     mkdir -p "$dir"
@@ -69,3 +71,8 @@ for f in "$dir"/*; do
 done
 printf '%-14s %10d %10d %10d %10d %10d %10d %10d\n' total "$raw" "$gz" "$bz" "$x" "$b3" "$bs" "$pi"
 echo "every file came back the same (0 means that tool is not installed)"
+if [ "$name" = enwik9 ] && have zip; then
+    zip -q -9 "$work/source.zip" Makefile src/main.cpp src/*.hpp
+    s=$(size "$work/source.zip")
+    echo "benchmark total: $pi packed + $s zipped source = $((pi + s)) bytes"
+fi
