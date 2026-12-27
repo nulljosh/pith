@@ -25,6 +25,7 @@
 #include "coder.hpp"
 #include "deep.hpp"
 #include "direct.hpp"
+#include "film.hpp"
 #include "mesh.hpp"
 #include "model.hpp"
 #include "records.hpp"
@@ -39,7 +40,8 @@ namespace pith {
 const uint8_t kVersion = 11;       // release 10, frozen: see tests/frozen
 const uint8_t kSmallVersion = 12;  // the same, and blocks may be deep: release 11
 const uint8_t kMeshVersion = 13;   // the same, and blocks may be meshes: release 12
-inline bool known_version(uint8_t v) { return v >= kVersion && v <= kMeshVersion; }
+const uint8_t kFilmVersion = 14;   // the same, and blocks may be film
+inline bool known_version(uint8_t v) { return v >= kVersion && v <= kFilmVersion; }
 const size_t kMaxBlock = size_t(64) << 20;
 const size_t kDefaultBlock = size_t(16) << 20;
 const size_t kInHand = size_t(32) << 20;  // input being worked on at once, unless one block is bigger
@@ -357,10 +359,47 @@ inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare,
     return out;
 }
 
-inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n, Spare& spare,
-                                         Progress* progress = nullptr, bool deep = true, bool meshes = true);
+const uint32_t kFilmCode = uint32_t(8 * kFilm + Shape::kDirect);
 
-// What pack_mesh wrote, after its code. A stream cannot be a mesh or deep.
+// A block of film, or the block packed as it is if that is smaller. lead is
+// how many of its bytes come before the first frame that starts in it.
+inline std::vector<uint8_t> pack_film(const uint8_t* s, size_t n, const film::Reel& reel, size_t lead, Spare& spare,
+                                      Progress* progress, bool small) {
+    Progress work(progress, uint64_t(small ? kSmallWork : 4) * n);
+    std::vector<uint8_t> out, block(s, s + n);
+    put_varint(out, kFilmCode);
+    put_varint(out, uint32_t(reel.width));
+    put_varint(out, uint32_t(reel.height));
+    put_varint(out, reel.layout);
+    put_varint(out, uint32_t(lead));
+    {
+        Encoder enc(out);
+        film::FilmModel(reel, n, lead).walk(enc, block.data(), &work, 2);
+        enc.finish();
+    }
+    std::vector<uint8_t> usual = pack_block(s, n, spare, &work, small);
+    if (usual.size() < out.size() || n / kMostBytes > out.size()) out = std::move(usual);
+    work.finish();
+    return out;
+}
+
+inline std::vector<uint8_t> unpack_film(Cursor& in, size_t n, Progress* progress) {
+    const size_t width = in.varint(), height = in.varint();
+    const uint32_t layout = in.varint();
+    const size_t lead = in.varint();
+    film::Reel reel;
+    if (!reel.set(width, height, layout) || lead > reel.stride) throw std::runtime_error("corrupt block");
+    std::vector<uint8_t> out(n);
+    Decoder dec(in.p, in.end);
+    film::FilmModel(reel, n, lead).walk(dec, out.data(), progress);
+    if (!dec.done()) throw std::runtime_error("corrupt block");
+    return out;
+}
+
+inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n, Spare& spare, Progress* progress = nullptr,
+                                         bool deep = true, bool meshes = true, bool films = true);
+
+// What pack_mesh wrote, after its code. A stream cannot be a mesh, a film or deep.
 inline std::vector<uint8_t> unpack_mesh(Cursor& in, size_t n, size_t kind, Spare& spare, Progress* progress) {
     auto damaged = [] { throw std::runtime_error("corrupt block"); };
     const size_t each = kind == kPly ? mesh::kFace : mesh::kTri;
@@ -379,7 +418,7 @@ inline std::vector<uint8_t> unpack_mesh(Cursor& in, size_t n, size_t kind, Spare
         const size_t raw = in.varint(), len = in.varint();
         if (raw > (kind == kPly ? mesh::most_faces(i, n, tris) : mesh::most(i, n, tris)) || len > raw || raw / kMostBytes > len || len > size_t(in.end - in.p)) damaged();
         if (len == raw) streams[i].assign(in.p, in.p + len);
-        else streams[i] = unpack_block(in.p, len, raw, spare, progress, false, false);
+        else streams[i] = unpack_block(in.p, len, raw, spare, progress, false, false, false);
         in.p += len;
     }
     if (in.p != in.end) damaged();
@@ -389,14 +428,18 @@ inline std::vector<uint8_t> unpack_mesh(Cursor& in, size_t n, size_t kind, Spare
 }
 
 // Deep blocks belong in version 12 and up, where the reader has counted their
-// memory, and meshes in version 13.
+// memory, meshes in version 13 and up, and film in version 14.
 inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n, Spare& spare, Progress* progress,
-                                         bool deep, bool meshes) {
+                                         bool deep, bool meshes, bool films) {
     Cursor in{p, p + len};
     Shape shape;
     if (!Shape::parse(in.varint(), shape)) throw std::runtime_error("corrupt block");
     if (shape.kind == Shape::kDeep && !deep) throw std::runtime_error("corrupt block");
     const size_t raw = n;
+    if (shape.kind == Shape::kDirect && shape.width == kFilm) {
+        if (!films) throw std::runtime_error("corrupt block");
+        return unpack_film(in, n, progress);
+    }
     if (shape.kind == Shape::kDirect && shape.width) {
         if (!meshes) throw std::runtime_error("corrupt block");
         Progress work(progress, 4 * uint64_t(raw));
@@ -465,15 +508,19 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
     if (block == 0 || block > kMaxBlock) throw std::runtime_error("bad block size");
     const size_t workers = worker_count(threads, small ? std::max(block, kDeepWeight) : block, size_t(-1));
     // The first block says which version this is, so the head waits for it.
+    // A film says at its start how the rest is laid out.
     bool meshes = true, begun = false;
+    film::Reel reel;
     auto begin = [&](bool mesh) {
         meshes = mesh, begun = true;
-        const uint8_t head[5] = {'P', 'I', 'T', 'H', mesh ? kMeshVersion : small ? kSmallVersion : kVersion};
+        const uint8_t head[5] = {'P', 'I', 'T', 'H', reel.stride ? kFilmVersion : mesh ? kMeshVersion : small ? kSmallVersion : kVersion};
         write(head, sizeof head);
     };
     uint32_t crc = 0;
+    uint64_t place = 0;  // in the input, where the next block starts
     for (bool more = true; more;) {
         std::vector<std::vector<uint8_t>> raw, packed;
+        std::vector<uint64_t> starts;
         std::vector<uint32_t> check;
         while (more && raw.size() < workers) {
             std::vector<uint8_t> b(block);
@@ -483,14 +530,21 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
             b.resize(got);
             crc = crc32(b.data(), got, crc);
             check.push_back(crc);
+            starts.push_back(place);
+            place += got;
             raw.push_back(std::move(b));
         }
         if (raw.empty()) break;
-        if (!begun) begin(meshes_inside || may_hold_meshes(raw[0].data(), raw[0].size()));
+        if (!begun) {
+            reel = film::find_reel(raw[0].data(), raw[0].size());
+            begin(!reel.stride && (meshes_inside || may_hold_meshes(raw[0].data(), raw[0].size())));
+        }
         packed.resize(raw.size());
         Spare spare(thread_count(threads) - raw.size());
-        run_jobs(raw.size(), workers, spare,
-                 [&](size_t i) { packed[i] = pack_block(raw[i].data(), raw[i].size(), spare, progress, small, meshes); });
+        run_jobs(raw.size(), workers, spare, [&](size_t i) {
+            packed[i] = reel.stride ? pack_film(raw[i].data(), raw[i].size(), reel, reel.lead(starts[i]), spare, progress, small)
+                                    : pack_block(raw[i].data(), raw[i].size(), spare, progress, small, meshes);
+        });
         for (size_t i = 0; i < raw.size(); i++) {
             const bool shrank = packed[i].size() + 4 < raw[i].size();
             const std::vector<uint8_t>& body = shrank ? packed[i] : raw[i];
@@ -554,7 +608,7 @@ void unpack_stream(Read read, Write write, int threads = 0, Progress* progress =
     while (next.type != 0) {
         std::vector<BlockHead> heads;
         std::vector<std::vector<uint8_t>> body, out;
-        const bool small = head[4] >= kSmallVersion, meshes = head[4] == kMeshVersion;
+        const bool small = head[4] >= kSmallVersion, meshes = head[4] >= kMeshVersion, films = head[4] >= kFilmVersion;
         const size_t least = small ? kDeepWeight : 0;
         size_t held = 0;
         // At least one block, and no more than 32 MiB of output at a time.
@@ -570,7 +624,7 @@ void unpack_stream(Read read, Write write, int threads = 0, Progress* progress =
         Spare spare(thread_count(threads) - heads.size());
         run_jobs(heads.size(), heads.size(), spare, [&](size_t i) {
             if (heads[i].type == 1) {
-                out[i] = unpack_block(body[i].data(), body[i].size(), heads[i].raw, spare, progress, small, meshes);
+                out[i] = unpack_block(body[i].data(), body[i].size(), heads[i].raw, spare, progress, small, meshes, films);
             } else {
                 out[i].swap(body[i]);
                 if (progress) progress->add(4 * heads[i].raw);

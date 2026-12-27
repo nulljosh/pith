@@ -443,6 +443,51 @@ int main() {
     const std::string plain_words(20000, 'x');
     check(pith::compress(reinterpret_cast<const uint8_t*>(plain_words.data()), plain_words.size())[4] == pith::kVersion, "no mesh, no new version");
 
+    // A film of a rough wall with some grain on it, in grey and in colour, with
+    // an odd size so the colour planes have to be rounded up.
+    for (bool colour : {false, true}) {
+        const std::string name = colour ? "a colour film" : "a grey film";
+        const std::string first = std::string("YUV4MPEG2 W95 H63 F10:1 Ip A1:1 ") + (colour ? "C420jpeg\n" : "Cmono\n");
+        std::vector<uint8_t> wall(95 * 63 + (colour ? 2 * 48 * 32 : 0)), reel(first.begin(), first.end());
+        for (auto& c : wall) c = uint8_t(20 + rng() % 200);
+        for (int f = 0; f < 20; f++) {
+            for (char c : std::string("FRAME\n")) reel.push_back(uint8_t(c));
+            for (uint8_t c : wall) reel.push_back(uint8_t(c + rng() % 3));
+        }
+        const std::vector<uint8_t> packed_film = pith::compress(reel.data(), reel.size());
+        check(packed_film[4] == pith::kFilmVersion && packed_film[kPayload] == pith::kFilmCode && packed_film.size() * 2 < reel.size(), name + " packs to less than half");
+        bool same = pith::decompress(packed_film.data(), packed_film.size()) == reel;
+        // Cut inside a frame, inside the first line and into less than a frame.
+        for (size_t blocks : {size_t(50021), size_t(4000)}) same = same && round_trip(reel, blocks);
+        const std::vector<uint8_t> start(reel.begin(), reel.begin() + 9000);
+        same = same && round_trip(start, 45) && round_trip(start, 700);
+        same = same && pith::compress(reel.data(), reel.size(), 30000, 1) == pith::compress(reel.data(), reel.size(), 30000, 8);
+        const std::vector<uint8_t> tiny = pith::compress(reel.data(), reel.size(), pith::kDefaultBlock, 0, nullptr, true);
+        same = same && tiny.size() <= packed_film.size() && pith::decompress(tiny.data(), tiny.size()) == reel;
+        check(same, name + " goes back as it was");
+        pith::Progress in_all, out_all;
+        pith::compress(reel.data(), reel.size(), pith::kDefaultBlock, 1, &in_all);
+        pith::decompress(packed_film.data(), packed_film.size(), 1, &out_all);
+        check(in_all.done == 4 * reel.size() && out_all.done == 4 * reel.size(), name + ": progress ends at the end");
+        std::vector<uint8_t> older_film = packed_film;
+        older_film[4] = pith::kMeshVersion;
+        check(refused(older_film), name + " in a version 13 file is refused");
+        // Straight at the block, past the checksum.
+        pith::Spare spare(0);
+        const pith::film::Reel found = pith::film::find_reel(start.data(), start.size());
+        const std::vector<uint8_t> block = pith::pack_film(start.data(), start.size(), found, found.lead(0), spare, nullptr, false);
+        for (int iter = 0; iter < 60; iter++) {
+            std::vector<uint8_t> bad = block;
+            if (iter % 5 == 0) bad.resize(1 + rng() % bad.size());
+            bad[iter % 2 ? rng() % bad.size() : rng() % std::min<size_t>(bad.size(), 8)] ^= uint8_t(1 + rng() % 255);
+            try {
+                pith::unpack_block(bad.data(), bad.size(), start.size(), spare);
+            } catch (const std::exception&) {
+            }
+        }
+        check(true, name + ": damaged blocks do no harm");
+    }
+
     // Every machine must write the same bytes, or a file packed on one would not
     // open on another. These were made on an Intel Mac. They change only when
     // the format does.

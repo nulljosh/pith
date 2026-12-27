@@ -24,7 +24,7 @@ Start by timing packing and unpacking and recording peak memory, then cap the bl
 
 - [ ] 13. Songs: each sample guessed from the ones before it. In tests, 63 percent off seven WAV clips, but two are still under 50. The released pith is 7 percent behind FLAC on the march `[fable]`
 - [ ] 14. Pictures: each pixel guessed from its neighbours. The BMP on the landing page is at 56 percent off, and JPEG XL gets 66 `[fable]`
-- [ ] 15. Film: each frame guessed from the one before. The raw film there is at 60, and FFV1 gets 66 `[fable]`
+- [ ] 15. Film: each frame guessed from the one before. The raw film there is at 60, and FFV1 gets 66. The film block is written. Left: measure it on that film, tune it, and look for things that move more than a dot `[fable]`
 - [ ] 16. An iPhone and iPad app, and the Mac app in the App Store `[opus]`
 - [ ] 17. Files that are packed already: open a PNG, a ZIP or a Word file, pack what is inside, and put the first file back byte for byte `[fable]`
 - [ ] 18. JPEG, MP3 and MP4. They have thrown away what is easy to pack, so half is out of reach. Take what is left `[fable]`
