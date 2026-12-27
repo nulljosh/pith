@@ -7,7 +7,7 @@ all: pith
 pith: src/main.cpp src/*.hpp
 	$(CXX) $(CXXFLAGS) -o $@ src/main.cpp -lz
 
-build/test: tests/test.cpp src/*.hpp
+build/test: tests/test.cpp src/*.hpp joshuatree/archive.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -o $@ tests/test.cpp
 
@@ -19,7 +19,7 @@ test: pith build/test
 	python3 tools/gen-book.py --check
 
 # The self-checks again with the compiler watching every read and write.
-build/test-san: tests/test.cpp src/*.hpp
+build/test-san: tests/test.cpp src/*.hpp joshuatree/archive.hpp
 	mkdir -p build
 	$(CXX) -O1 -g -std=c++17 -pthread -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/test.cpp
 

@@ -6,6 +6,8 @@
 #include <string>
 
 #include "../src/codec.hpp"
+#include "../src/folder.hpp"
+#include "../joshuatree/archive.hpp"
 
 static int failures = 0;
 static void check(bool ok, const std::string& what) {
@@ -539,6 +541,76 @@ int main() {
     const uint32_t known[5] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7, 0x15164e0e};
     check(std::equal(made, made + 5, known), "the same bytes as on every other machine");
     if (!std::equal(made, made + 5, known)) printf("made %08x %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3], made[4]);
+
+    // Several files packed as one on Joshua Tree. They have to open as a folder
+    // everywhere else, and a folder from elsewhere has to open there.
+    std::vector<uint8_t> all;
+    archive::begin(all);
+    archive::put(all, "NOTES.TXT", text.data(), text.size());
+    archive::put(all, "EMPTY", nullptr, 0);
+    archive::end(all);
+    const std::filesystem::path to = std::filesystem::temp_directory_path() / ("pith-test-" + std::to_string(std::random_device{}()));
+    bool folder_ok = FolderOutput::starts(all.data(), all.size());
+    std::vector<uint8_t> again(all.size() + 4096);
+    try {
+        FolderOutput folder(to.string(), "-");
+        folder.write(all.data(), all.size());
+        folder.finish();
+        folder_ok = folder_ok && read_all((to / "NOTES.TXT").string().c_str()) == text && read_all((to / "EMPTY").string().c_str()).empty();
+        FolderInput back(to.string(), "-", nullptr);
+        size_t got = 0;
+        for (size_t k; (k = back.read(again.data() + got, again.size() - got)) > 0;) got += k;
+        again.resize(got);
+    } catch (const std::exception& e) {
+        printf("%s\n", e.what());
+        folder_ok = false;
+    }
+    std::error_code gone;
+    std::filesystem::remove_all(to, gone);
+    check(folder_ok, "files from Joshua Tree open as a folder");
+    auto holds_both = [&](const std::vector<uint8_t>& in) {
+        bool notes = false, empty = false;
+        size_t count = 0;
+        try {
+            archive::Entry e;
+            for (archive::Reader files(in.data(), in.size()); files.next(e); count++) {
+                notes = notes || (std::string(e.name) == "NOTES.TXT" && std::vector<uint8_t>(e.data, e.data + e.size) == text);
+                empty = empty || (std::string(e.name) == "EMPTY" && e.size == 0);
+            }
+        } catch (const std::runtime_error&) {
+            return false;
+        }
+        return notes && empty && count == 2;
+    };
+    check(archive::Reader::starts(again.data(), again.size()) && holds_both(all) && holds_both(again), "a folder opens on Joshua Tree");
+    bool names_ok = archive::plain("A.TXT") && archive::same("a.txt", "A.TXT") && !archive::same("A", "AB");
+    for (const char* name : {"", ".", "..", "../A", "/A", "A/B", "A\\B", "A\nB"}) {
+        names_ok = names_ok && !archive::plain(name);
+        if (!*name) continue;  // that is the folder itself
+        std::vector<uint8_t> bad;
+        archive::begin(bad);
+        archive::put(bad, name, text.data(), 10);
+        archive::end(bad);
+        names_ok = names_ok && !holds_both(bad);
+        bool said_no = false;
+        try {
+            archive::Entry e;
+            archive::Reader(bad.data(), bad.size()).next(e);
+        } catch (const std::runtime_error&) {
+            said_no = true;
+        }
+        names_ok = names_ok && said_no;
+    }
+    check(names_ok, "a name that leads out of the folder is refused on Joshua Tree");
+    // A header with one wrong byte, or a stream cut short: refused, never read past its end.
+    bool cut_ok = true;
+    for (int iter = 0; iter < 400; iter++) {
+        std::vector<uint8_t> bad = all;
+        if (iter % 2) bad.resize(dice() % (all.size() - 2 * archive::kUnit));
+        else bad[2 * archive::kUnit + dice() % 148] ^= uint8_t(1 + dice() % 255);
+        cut_ok = cut_ok && !holds_both(bad);
+    }
+    check(cut_ok, "a damaged folder is refused on Joshua Tree");
 
     printf("%s\n", failures ? "FAILED" : "all checks passed");
     return failures ? 1 : 0;
