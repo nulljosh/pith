@@ -14,9 +14,9 @@ jobs:
   test:
     strategy:
       matrix:
-        os: [ubuntu-24.04, macos-15]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel]   # ARM is checked on Linux: GitHub often has no Apple-silicon Mac free
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - run: make test
