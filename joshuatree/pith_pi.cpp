@@ -1,12 +1,16 @@
 // pith on Joshua Tree (the Pi): pith c IN OUT, pith d IN OUT.
+// Several files as one: pith c IN IN ... OUT, and pith d IN puts each of them
+// back under its own name.
 //
 // A file is read and written whole, so it can be up to 6 MB, the kernel's
-// limit. There is no -s: the small mode needs 340 MB.
+// limit, and so can several together. There is no -s: the small mode needs
+// 340 MB.
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "archive.hpp"
 #include "codec.hpp"
 extern "C" {
 #include "jtsys.h"
@@ -45,19 +49,20 @@ void* operator new(size_t n) {
 void operator delete(void* p) noexcept { free(p); }
 void operator delete(void* p, size_t) noexcept { free(p); }
 
-static int run(int argc, char** argv) {
-    if (argc != 3 || (strcmp(argv[0], "c") != 0 && strcmp(argv[0], "d") != 0)) stop("use: pith c IN OUT, or pith d IN OUT");
-    const bool pack = argv[0][0] == 'c';
-    const int there = jt_open(argv[2], JT_O_RDONLY);
+static void need_free(const char* name) {
+    const int there = jt_open(name, JT_O_RDONLY);
+    if (there >= 0) jt_close(there);
     // open refuses a file too big for it, so only "no such file" means it is not there.
     if (there != -ENOENT) stop(there >= 0 || there == -EINVAL ? "that output file is already there" : "cannot use that output path");
+}
 
-    uint8_t* in = static_cast<uint8_t*>(operator new(kMostFile));
-    int n = jt_readfile(argv[1], in, kMostFile);
+// Reads a whole file into `in`, which has room for the biggest.
+static int load(const char* name, uint8_t* in) {
+    int n = jt_readfile(name, in, kMostFile);
     if (n < 0) n = 0;
     // readfile says "not found" for an empty file too, so ask open.
     if (n == 0) {
-        const int fd = jt_open(argv[1], JT_O_RDONLY);
+        const int fd = jt_open(name, JT_O_RDONLY);
         if (fd < 0) stop("cannot open the input file");
         uint8_t one;
         if (jt_read(fd, &one, 1) > 0) stop("cannot read the input file");
@@ -65,7 +70,58 @@ static int run(int argc, char** argv) {
     }
     uint8_t more;
     // readfile stops at its limit, or at a card error, without saying so.
-    if (jt_readat(argv[1], unsigned(n), &more, 1) > 0) stop(size_t(n) == kMostFile ? "the input is over 6 MB" : "cannot read all of the input");
+    if (jt_readat(name, unsigned(n), &more, 1) > 0) stop(size_t(n) == kMostFile ? "the input is over 6 MB" : "cannot read all of the input");
+    return n;
+}
+
+static void save(const char* name, const uint8_t* p, size_t n) {
+    const long wrote = jt_writefile(name, p, unsigned(n));
+    if (wrote != long(n)) stop(n > kMostFile ? "the output is over 6 MB" : "cannot write the output file");
+}
+
+// Puts several files together in `all`, one at a time by way of `in`.
+static void gather(int count, char** names, uint8_t* in, std::vector<uint8_t>& all) {
+    all.reserve(kMostFile);
+    archive::begin(all);
+    for (int i = 0; i < count; i++) {
+        if (!archive::plain(names[i])) stop("several files as one: each needs a plain name, with no folder in it");
+        for (int k = 0; k < i; k++)
+            if (archive::same(names[i], names[k])) stop("the same file is there twice");
+        const size_t n = size_t(load(names[i], in));
+        // Its header and padding, and the end, take up to five units.
+        if (all.size() + n + 5 * archive::kUnit > kMostFile) stop("the files come to over 6 MB together");
+        archive::put(all, names[i], in, n);
+    }
+    archive::end(all);
+}
+
+// Writes out every file, once all the names are known to be good and free.
+static void scatter(const std::vector<uint8_t>& all) {
+    if (!archive::Reader::starts(all.data(), all.size())) stop("that holds a single file: use pith d IN OUT");
+    archive::Entry e;
+    for (archive::Reader look(all.data(), all.size()); look.next(e);) need_free(e.name);
+    for (archive::Reader files(all.data(), all.size()); files.next(e);) {
+        need_free(e.name);  // the same name may be in there twice
+        save(e.name, e.data, e.size);
+        printf("%s: %lu bytes\n", e.name, (unsigned long)e.size);
+    }
+}
+
+static int run(int argc, char** argv) {
+    const bool pack = argc >= 3 && strcmp(argv[0], "c") == 0;
+    if (!pack && ((argc != 2 && argc != 3) || strcmp(argv[0], "d") != 0)) stop("use: pith c IN OUT, or pith d IN OUT. Several files: pith c IN IN OUT, then pith d IN");
+    if (argc > 2) need_free(argv[argc - 1]);
+
+    uint8_t* in = static_cast<uint8_t*>(operator new(kMostFile));
+    std::vector<uint8_t> all;
+    int n;
+    if (argc > 3) {
+        gather(argc - 2, argv + 1, in, all);
+        operator delete(in);
+        in = all.data(), n = int(all.size());
+    } else {
+        n = load(argv[1], in);
+    }
 
     std::vector<uint8_t> out;
     if (pack) {
@@ -87,20 +143,24 @@ static int run(int argc, char** argv) {
         if (size > kMostFile) stop("it unpacks to over 6 MB");
         out = pith::decompress(in, size_t(n), 1);
     }
-    const long wrote = jt_writefile(argv[2], out.data(), unsigned(out.size()));
-    if (wrote != long(out.size())) stop(out.size() > kMostFile ? "the output is over 6 MB" : "cannot write the output file");
+    if (argc == 2) {
+        scatter(out);
+        return 0;
+    }
+    save(argv[argc - 1], out.data(), out.size());
     printf("%d -> %lu bytes\n", n, (unsigned long)out.size());
     return 0;
 }
 
 static char line[256];
-static char* words[8];
+static char* words[128];  // as many as fit in the line
 
 extern "C" __attribute__((section(".text.start"), used)) void _start() {
     int n = jt_args(line, sizeof line - 1), argc = 0;
     if (n < 0) n = 0;
+    if (n >= int(sizeof line) - 1) stop("that line is too long");  // its last name may be cut short
     line[n] = 0;
-    for (char* p = line; *p && argc < 8;) {
+    for (char* p = line; *p && argc < 128;) {
         while (*p == ' ') p++;
         if (!*p) break;
         words[argc++] = p;

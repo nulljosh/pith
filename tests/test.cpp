@@ -6,6 +6,9 @@
 #include <string>
 
 #include "../src/codec.hpp"
+#include "../src/folder.hpp"
+#include "../joshuatree/archive.hpp"
+#include "../src/repair.hpp"
 
 static int failures = 0;
 static void check(bool ok, const std::string& what) {
@@ -177,6 +180,48 @@ int main() {
         }
     }
     check(chance_ok, "every chance a model gives is one the coder can take");
+
+    // The next piece: two of the shapes. Steps takes from each byte the one a
+    // width earlier, which by then is back as it was, so if every pair of bytes
+    // comes back, every block of every width does.
+    bool pair_ok = true;
+    pith::Shape step;
+    step.kind = pith::Shape::kSteps;
+    step.width = 1;
+    for (int two = 0; two < 65536; two++) {
+        const std::vector<uint8_t> in = {uint8_t(two >> 8), uint8_t(two)};
+        pair_ok = pair_ok && pith::restore(pith::arrange(in.data(), 2, step), step, 2) == in;
+    }
+    check(pair_ok, "steps are undone, for every pair of bytes");
+
+    // Program calls. A change stays inside its own call and leaves what marks it
+    // as one, and calls never overlap, so the way back finds the same ones. That
+    // leaves one call, with every distance it can hold. Its place is added going
+    // and taken off coming back, round the same circle, so one place stands for
+    // all: whichever it is, the sums are every number there is to write down.
+    bool x86_ok = true;
+    for (uint32_t d = 0; d < (uint32_t(1) << 25) && x86_ok; d++) {
+        const uint8_t was[5] = {0xE8, uint8_t(d), uint8_t(d >> 8), uint8_t(d >> 16), uint8_t(d >> 24 ? 0xFF : 0)};
+        uint8_t now[5];
+        std::copy(was, was + 5, now);
+        pith::x86_calls(now, 5, false);
+        x86_ok = now[0] == was[0] && (now[4] == 0 || now[4] == 0xFF);
+        pith::x86_calls(now, 5, true);
+        x86_ok = x86_ok && std::equal(was, was + 5, now);
+    }
+    check(x86_ok, "an x86 call is undone, for every distance");
+
+    bool arm_ok = true;
+    for (uint32_t d = 0; d < (uint32_t(1) << 26) && arm_ok; d++) {
+        const uint8_t was[8] = {0, 0, 0, 0, uint8_t(d), uint8_t(d >> 8), uint8_t(d >> 16), uint8_t(0x94 | d >> 24)};
+        uint8_t now[8];
+        std::copy(was, was + 8, now);
+        pith::arm_calls(now, 8, false);
+        arm_ok = pith::arm_call(pith::arm_word(now + 4));
+        pith::arm_calls(now, 8, true);
+        arm_ok = arm_ok && std::equal(was, was + 8, now);
+    }
+    check(arm_ok, "an ARM call is undone, for every distance");
 
     std::vector<std::pair<std::string, std::vector<uint8_t>>> cases;
     cases.push_back({"empty", {}});
@@ -444,6 +489,29 @@ int main() {
                    packed_small.size() <= pith::compress(in.data(), in.size()).size();
     }
     check(small_ok, "the small mode goes back as it was, and is never bigger");
+    // Text, records and a program, each longer than the stretch threads share.
+    bool shared_ok = true;
+    for (const std::vector<uint8_t>* in : {&prose, &rows, &program}) {
+        const std::vector<uint8_t> alone = small(*in, pith::kDefaultBlock, 1);
+        for (int threads : {2, 3, 8}) shared_ok = shared_ok && small(*in, pith::kDefaultBlock, threads) == alone;
+    }
+    // Straight at the block, since the small mode may keep the usual way.
+    for (auto kind : {pith::Shape::kPlain, pith::Shape::kX86, pith::Shape::kDirect})
+        for (size_t n : {size_t(1), size_t(8192), size_t(8193), program.size()})
+            for (int helpers : {1, 3}) {
+                pith::Spare spare{size_t(helpers)};
+                const size_t across = kind == pith::Shape::kDirect ? 7 : 0;
+                pith::Progress seen;
+                shared_ok = shared_ok && pith::pack_deep(program.data(), n, kind, across, &seen, &spare) == pith::pack_deep(program.data(), n, kind, across, nullptr);
+                shared_ok = shared_ok && seen.done == (pith::kSmallWork - 4) * n && spare.free == helpers;
+            }
+    check(shared_ok, "threads that share a small mode block write the same bytes");
+    // rows is smaller than the sample, so the choice is made on all of it.
+    const size_t picked = pith::pack_small(rows.data(), rows.size(), pith::pack_block(rows.data(), rows.size(), none), none, nullptr).size();
+    bool picked_ok = true;
+    for (size_t w : {size_t(0), size_t(11)})
+        picked_ok = picked_ok && picked <= pith::pack_deep(rows.data(), rows.size(), pith::Shape::kDirect, w, nullptr).size();
+    check(picked_ok, "the small mode picks the record width that packs best");
     bool deep_ok = true;
     for (auto kind : {pith::Shape::kPlain, pith::Shape::kX86, pith::Shape::kArm, pith::Shape::kDirect})
         for (size_t n : {1, 2, 3, 5, 6, 7, 100, 5000}) {
@@ -669,6 +737,145 @@ int main() {
     const uint32_t known[6] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7, 0x15164e0e, 0xb65911a8};
     check(std::equal(made, made + 6, known), "the same bytes as on every other machine");
     if (!std::equal(made, made + 6, known)) printf("made %08x %08x %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3], made[4], made[5]);
+
+    // Several files packed as one on Joshua Tree. They have to open as a folder
+    // everywhere else, and a folder from elsewhere has to open there.
+    std::vector<uint8_t> all;
+    archive::begin(all);
+    archive::put(all, "NOTES.TXT", text.data(), text.size());
+    archive::put(all, "EMPTY", nullptr, 0);
+    archive::end(all);
+    const std::filesystem::path to = std::filesystem::temp_directory_path() / ("pith-test-" + std::to_string(std::random_device{}()));
+    bool folder_ok = FolderOutput::starts(all.data(), all.size());
+    std::vector<uint8_t> again(all.size() + 4096);
+    try {
+        FolderOutput folder(to.string(), "-");
+        folder.write(all.data(), all.size());
+        folder.finish();
+        folder_ok = folder_ok && read_all((to / "NOTES.TXT").string().c_str()) == text && read_all((to / "EMPTY").string().c_str()).empty();
+        FolderInput back(to.string(), "-", nullptr);
+        size_t got = 0;
+        for (size_t k; (k = back.read(again.data() + got, again.size() - got)) > 0;) got += k;
+        again.resize(got);
+    } catch (const std::exception& e) {
+        printf("%s\n", e.what());
+        folder_ok = false;
+    }
+    std::error_code gone;
+    std::filesystem::remove_all(to, gone);
+    check(folder_ok, "files from Joshua Tree open as a folder");
+    auto holds_both = [&](const std::vector<uint8_t>& in) {
+        bool notes = false, empty = false;
+        size_t count = 0;
+        try {
+            archive::Entry e;
+            for (archive::Reader files(in.data(), in.size()); files.next(e); count++) {
+                notes = notes || (std::string(e.name) == "NOTES.TXT" && std::vector<uint8_t>(e.data, e.data + e.size) == text);
+                empty = empty || (std::string(e.name) == "EMPTY" && e.size == 0);
+            }
+        } catch (const std::runtime_error&) {
+            return false;
+        }
+        return notes && empty && count == 2;
+    };
+    check(archive::Reader::starts(again.data(), again.size()) && holds_both(all) && holds_both(again), "a folder opens on Joshua Tree");
+    bool names_ok = archive::plain("A.TXT") && archive::same("a.txt", "A.TXT") && !archive::same("A", "AB");
+    for (const char* name : {"", ".", "..", "../A", "/A", "A/B", "A\\B", "A\nB"}) {
+        names_ok = names_ok && !archive::plain(name);
+        if (!*name) continue;  // that is the folder itself
+        std::vector<uint8_t> bad;
+        archive::begin(bad);
+        archive::put(bad, name, text.data(), 10);
+        archive::end(bad);
+        names_ok = names_ok && !holds_both(bad);
+        bool said_no = false;
+        try {
+            archive::Entry e;
+            archive::Reader(bad.data(), bad.size()).next(e);
+        } catch (const std::runtime_error&) {
+            said_no = true;
+        }
+        names_ok = names_ok && said_no;
+    }
+    check(names_ok, "a name that leads out of the folder is refused on Joshua Tree");
+    // A header with one wrong byte, or a stream cut short: refused, never read past its end.
+    bool cut_ok = true;
+    for (int iter = 0; iter < 400; iter++) {
+        std::vector<uint8_t> bad = all;
+        if (iter % 2) bad.resize(dice() % (all.size() - 2 * archive::kUnit));
+        else bad[2 * archive::kUnit + dice() % 148] ^= uint8_t(1 + dice() % 255);
+        cut_ok = cut_ok && !holds_both(bad);
+    }
+    check(cut_ok, "a damaged folder is refused on Joshua Tree");
+
+    // Repair, on the file of 3000-byte blocks from above.
+    std::vector<uint8_t> saved;
+    bool proven = true;  // every write is zeros, or a block of the text further on than the last
+    auto repair = [&](const std::vector<uint8_t>& f) {
+        saved.clear();
+        size_t from = 0;
+        return pith::repair_stream(
+            [&](uint64_t at, uint8_t* to, size_t n) {
+                pith::FromMemory in{f.data() + std::min<uint64_t>(at, f.size()), size_t(f.size() - std::min<uint64_t>(at, f.size()))};
+                return in(to, n);
+            },
+            f.size(),
+            [&](const uint8_t* p, size_t n) {
+                saved.insert(saved.end(), p, p + n);
+                if (std::all_of(p, p + n, [](uint8_t c) { return c == 0; })) return;
+                while (from < text.size() && !(n <= text.size() - from && std::equal(p, p + n, text.begin() + ptrdiff_t(from)))) from += 3000;
+                proven = proven && from < text.size();
+                from += 3000;
+            },
+            1);
+    };
+    std::vector<size_t> heads;
+    for (size_t p = 5; many[p] != 0; p += 13 + pith::mesh::get32(many.data() + p + 5)) heads.push_back(p);
+    const size_t blocks = heads.size();
+    pith::Repaired got = repair(many);
+    check(got.whole == blocks && got.lost == 0 && saved == text, "repair gives back all of a whole file");
+    bool payload_ok = true, check_ok = true, head_ok = true;
+    for (size_t k : {size_t(0), size_t(7), blocks - 1}) {
+        const auto start = ptrdiff_t(3000 * k), stop = ptrdiff_t(std::min<size_t>(3000 * (k + 1), text.size()));
+        std::vector<uint8_t> bad = many, want = text;
+        for (size_t i = 20; i < 24; i++) bad[heads[k] + i] ^= 0xFF;
+        std::fill(want.begin() + start, want.begin() + stop, uint8_t(0));
+        got = repair(bad);
+        payload_ok = payload_ok && got.whole == blocks - 1 && got.lost == 1 && saved == want;
+        bad = many;
+        bad[heads[k] + 9] ^= 1;
+        got = repair(bad);
+        check_ok = check_ok && got.whole == blocks && got.lost == 0 && saved == text;
+        want = text;
+        want.erase(want.begin() + start, want.begin() + stop);
+        for (size_t field : {0, 4, 8}) {  // the type, and the top of each length
+            bad = many;
+            bad[heads[k] + field] ^= 0x40;
+            got = repair(bad);
+            head_ok = head_ok && got.whole == blocks - 1 && got.lost == 1 && saved == want;
+        }
+    }
+    check(payload_ok, "repair puts zeros for a broken block and gives back the rest");
+    check(check_ok, "repair gives back a block when only its checksum is broken");
+    check(head_ok, "repair finds the next block after a broken head");
+    std::vector<uint8_t> hurt = many;
+    std::fill(hurt.begin() + ptrdiff_t(heads[7]), hurt.begin() + ptrdiff_t(heads[7] + 13), uint8_t(0));
+    check(repair(hurt).whole == blocks - 2, "repair leaves out a block that nothing can prove");
+    hurt.assign(many.begin(), many.begin() + ptrdiff_t(heads[9] + 20));
+    got = repair(hurt);
+    check(got.whole == 9 && got.lost == 1 && saved == std::vector<uint8_t>(text.begin(), text.begin() + 27000), "repair gives back the start of a file cut short");
+    for (int iter = 0; iter < 50; iter++) {
+        hurt = many;
+        hurt[rng() % hurt.size()] ^= uint8_t(1 << (rng() % 8));
+        proven = proven && repair(hurt).whole + 1 >= blocks;
+        for (int k = 0; k < 6; k++) hurt[rng() % hurt.size()] = uint8_t(rng());
+        repair(hurt);
+    }
+    check(proven, "repair never gives out a wrong byte");
+    // A packed file inside a packed file, with the outer head broken.
+    std::vector<uint8_t> outer = pith::compress(three.data(), three.size());
+    outer[5] ^= 0x40;
+    check(repair(outer).whole == 0, "repair does not take a file inside for the file itself");
 
     printf("%s\n", failures ? "FAILED" : "all checks passed");
     return failures ? 1 : 0;

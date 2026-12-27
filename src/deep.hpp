@@ -111,7 +111,7 @@ struct DeepModel {
     // The page for a context. If neither of two belongs to it, the one used less
     // is cleared and taken.
     Page* page(int which, uint32_t h) {
-        const size_t i = (h * 0x9E3779B1u) >> (32 - bits);
+        const size_t i = slot(h);
         const uint16_t check = uint16_t(h | 1);
         Page* a = &pages[which][i];
         if (a->check != check) {
@@ -183,20 +183,115 @@ struct DeepModel {
         return c >= 'a' && c <= 'z' ? 1 : c >= 'A' && c <= 'Z' ? 2 : c >= '0' && c <= '9' ? 3 : c == ' ' ? 4 : c == '\n' ? 5 : c < 32 ? 6 : c >= 128 ? 7 : 8 + (c & 7);
     }
 
+    // All that is known about a byte before its first bit is guessed.
+    struct Sight {
+        uint32_t h[kContexts];
+        uint32_t last4;
+        int likely, reach, trusted;
+        size_t spot;
+    };
+
     template <class Coder>
     void walk(Coder& c, uint8_t* b, size_t count, Progress* progress = nullptr, uint64_t unit = 4) {
         uint64_t past = 0;
-        for (size_t i = 0; i < count; i++) {
-            if (binary) find_place(b, i);
-            const int now = symbol(c, b[i], past, length ? b[match] : -1);
-            b[i] = uint8_t(now);
-            uint32_t& next = after[past & 255];
-            next = next << 8 | uint32_t(now);
-            past = past << 8 | uint64_t(now);
-            if (!binary) read_text(b, i + 1, now);
-            follow(b, i + 1, past);
-            if (progress && (i % 8192 == 8191 || i + 1 == count)) progress->add(unit * (i % 8192 + 1));
+        walk_part(c, b, 0, count, past, progress, unit);
+    }
+
+    // The bytes from one place to another. past is the last eight, and is kept up.
+    template <class Coder>
+    void walk_part(Coder& c, uint8_t* b, size_t from, size_t to, uint64_t& past, Progress* progress, uint64_t unit) {
+        for (size_t i = from; i < to; i++) {
+            const Sight at = look(b, i, past);
+            b[i] = uint8_t(symbol(c, b[i], at));
+            keep_up(b, i, past);
+            if (progress && (i % 8192 == 8191 || i + 1 == to)) progress->add(unit * (i % 8192 + 1));
         }
+    }
+
+    // A packer has every byte already, and what one context knows never depends
+    // on another or on the blend. So the contexts can be asked about a stretch
+    // of bytes ahead of time, each on a thread of its own, and blended after.
+    // The bytes written are the same as from walk.
+    struct Ahead {
+        size_t from = 0, count = 0;
+        std::vector<Sight> sight;
+        std::vector<int16_t> in[kContexts];   // three inputs for each bit
+        std::vector<uint8_t> met[kContexts];  // for each half byte, whether its page was used before
+    };
+    static constexpr size_t kAhead = 8192;  // bytes in a stretch
+
+    // First, in order: what is known before each byte.
+    void look_ahead(Ahead& a, const uint8_t* b, size_t from, size_t count, uint64_t& past) {
+        a.from = from, a.count = count;
+        if (a.sight.size() < count) {
+            a.sight.resize(count);
+            for (int k = 0; k < kContexts; k++) a.in[k].resize(count * 8 * 3), a.met[k].resize(count * 2);
+        }
+        for (size_t i = 0; i < count; i++) {
+            a.sight[i] = look(b, from + i, past);
+            keep_up(b, from + i, past);
+        }
+    }
+
+    // Then each context, all at once if there are threads for it.
+    void ask_ahead(Ahead& a, const uint8_t* b, int k) {
+        const size_t early = 8;  // how many bytes ahead pages are fetched
+        int16_t* x = a.in[k].data();
+        for (size_t i = 0; i < a.count; i++) {
+            if (i + early < a.count) {
+                const uint32_t h = a.sight[i + early].h[k];
+                __builtin_prefetch(&pages[k][slot(stir(h, 0))]);
+                __builtin_prefetch(&pages[k][slot(stir(h, 16 | b[a.from + i + early] >> 4))]);
+            }
+            const int sym = b[a.from + i];
+            int node = 1;
+            for (int half = 0; half < 2; half++) {
+                Page* const p = page(k, stir(a.sight[i].h[k], half ? node : 0));
+                a.met[k][i * 2 + size_t(half)] = p->used > 1;
+                int leaf = 1;
+                for (int j = 3; j >= 0; j--, x += 3) {
+                    const int bit = sym >> (half ? j : j + 4) & 1;
+                    tell(ask(p, k, node, leaf, x), bit);
+                    leaf = leaf * 2 + bit;
+                    node = node * 2 + bit;
+                }
+            }
+        }
+    }
+
+    // Last, in order: blend and write.
+    template <class Coder>
+    void write_ahead(Coder& c, const Ahead& a, const uint8_t* b) {
+        for (size_t i = 0; i < a.count; i++) {
+            const Sight& at = a.sight[i];
+            const int sym = b[a.from + i];
+            slow_down();
+            int node = 1;
+            for (int half = 0; half < 2; half++) {
+                int known = 0;
+                for (int k = 0; k < kContexts; k++) known += a.met[k][i * 2 + size_t(half)];
+                for (int j = 3; j >= 0; j--) {
+                    fetch_fixes(at, node);
+                    const int shift = half ? j : j + 4;
+                    alignas(16) int16_t x[kInputs];
+                    for (int k = 0; k < kContexts; k++) {
+                        const int16_t* from = &a.in[k][(i * 8 + size_t(7 - shift)) * 3];
+                        for (int v = 0; v < 3; v++) x[k * 3 + v] = from[v];
+                    }
+                    node = node * 2 + settle(c, sym, at, node, shift, known, x);
+                }
+            }
+        }
+    }
+
+    // Byte i is now known: take it in.
+    void keep_up(const uint8_t* b, size_t i, uint64_t& past) {
+        const int now = b[i];
+        uint32_t& next = after[past & 255];
+        next = next << 8 | uint32_t(now);
+        past = past << 8 | uint64_t(now);
+        if (!binary) read_text(b, i + 1, now);
+        follow(b, i + 1, past);
     }
 
     // Keep up with the words and the lines. n bytes are written, now is the last.
@@ -234,11 +329,12 @@ struct DeepModel {
         place = uint32_t(n);
     }
 
-    template <class Coder>
-    int symbol(Coder& c, int sym, uint64_t past, int likely) {
+    // What is known before byte i, from the bytes written so far.
+    Sight look(const uint8_t* b, size_t i, uint64_t past) {
+        if (binary) find_place(b, i);
         const uint32_t last4 = uint32_t(past), last = last4 & 255;
         const uint32_t w = word * 0x2F0B4C47u, w1 = (w + before) * 0x1000193u;
-        uint32_t h[kContexts] = {
+        Sight at = {{
             last4 & 0xFFFF,
             last4 & 0xFFFFFF,
             last4,
@@ -249,7 +345,8 @@ struct DeepModel {
             last4 & 0xFFFF00,
             above * 0x3D4D51CBu + (last4 & 0xFFFF) * 0x1000193u,
             (last4 * 0x2F0B4C47u + uint32_t(past >> 32 & 0xFFFF)) * 0x1000193u,
-        };
+        }, last4, length ? b[match] : -1, 0, 0, 0};
+        uint32_t* h = at.h;
         if (binary) {
             const uint32_t far = uint32_t(past >> 32);
             h[3] = last | place << 8 | (last4 >> 24) << 16;
@@ -268,19 +365,68 @@ struct DeepModel {
             h[k] = (h[k] + uint32_t(k) * 0x3C6EF372u) * 0x9E3779B1u;
             h[k] ^= h[k] >> 15;
         }
-        const int reach = length < 16 ? length : length < 32 ? 16 + (length - 16) / 4 : length < kLongest ? 20 + length / 40 : 31;
-        const int trusted = length < 12 ? 1 : length < 28 ? 2 : 3;
-        const size_t spot = !binary ? (word ? 1 : 0) + 2 * (looks & 15) + 32 * (looks >> 4 & 7) : width ? column & 255 : place * 64 + (last >> 2);
+        at.reach = length < 16 ? length : length < 32 ? 16 + (length - 16) / 4 : length < kLongest ? 20 + length / 40 : 31;
+        at.trusted = length < 12 ? 1 : length < 28 ? 2 : 3;
+        at.spot = !binary ? (word ? 1 : 0) + 2 * (looks & 15) + 32 * (looks >> 4 & 7) : width ? column & 255 : place * 64 + (last >> 2);
+        return at;
+    }
+
+    // A context and the first half of the byte, or 0 while that is not known.
+    static uint32_t stir(uint32_t h, int node) {
+        const uint32_t m = (h + uint32_t(node) * 0xD6E8FEB9u) * 0x85EBCA6Bu;
+        return m ^ m >> 15;
+    }
+    size_t slot(uint32_t h) const { return (h * 0x9E3779B1u) >> (32 - bits); }
+
+    // One more byte: the weights move slower.
+    void slow_down() {
         asked += 8;
         if (asked > 32768) pace = int(std::max<int64_t>(32, (int64_t(256) << 15) / asked));
+    }
+
+    // What one context makes of the next bit: three inputs, and where they came from.
+    struct Asked {
+        Note* note;
+        uint16_t* went;
+    };
+    Asked ask(Page* page, int k, int node, int leaf, int16_t* x) {
+        Note& a = page->note[leaf - 1];
+        uint16_t& went = history[size_t(node * kContexts + k) * 256 + a.past];
+        const int v = a.p();
+        x[0] = int16_t(stretch(v));
+        x[1] = int16_t((v - 32768) >> kNotes.shift[a.seen]);
+        x[2] = int16_t(stretch(went ^ 0x8000));
+        return {&a, &went};
+    }
+    static void tell(const Asked& q, int bit) {
+        const int goal = bit ? 65503 : 32;
+        Note& a = *q.note;
+        const int was = a.p(), o = *q.went ^ 0x8000;
+        a.odds = uint16_t((was + (((goal - was) * kNotes.rate[a.seen]) >> 16)) ^ 0x8000);
+        a.seen = kNotes.seen[a.seen];
+        a.past = kNotes.past[a.past][bit];
+        *q.went = uint16_t((o + ((goal - o) >> 6)) ^ 0x8000);
+    }
+
+    static size_t last_three(const Sight& at, int node) {
+        const uint32_t three = (at.last4 & 0xFFFFFF) * 0x9E3779B1u;
+        return ((three >> 16) ^ uint32_t(node) * 0x2F0Bu) & 0xFFFF;
+    }
+    void fetch_fixes(const Sight& at, int node) {
+        __builtin_prefetch(&fix_last.t[((at.last4 & 255) * 256 + size_t(node)) * 33 + 16]);
+        __builtin_prefetch(&fix_three.t[last_three(at, node) * 33 + 16]);
+    }
+
+    template <class Coder>
+    int symbol(Coder& c, int sym, const Sight& at) {
+        slow_down();
         int node = 1;
         for (int half = 0; half < 2; half++) {
             Page* page_of[kContexts];
             uint32_t mixed[kContexts];
             for (int k = 0; k < kContexts; k++) {
-                uint32_t m = (h[k] + uint32_t(half ? node : 0) * 0xD6E8FEB9u) * 0x85EBCA6Bu;
-                mixed[k] = m ^= m >> 15;
-                __builtin_prefetch(&pages[k][(m * 0x9E3779B1u) >> (32 - bits)]);
+                mixed[k] = stir(at.h[k], half ? node : 0);
+                __builtin_prefetch(&pages[k][slot(mixed[k])]);
             }
             int known = 0;
             for (int k = 0; k < kContexts; k++) {
@@ -289,68 +435,58 @@ struct DeepModel {
             }
             int leaf = 1;
             for (int i = 3; i >= 0; i--) {
-                const int shift = half ? i : i + 4;
-                const bool matching = likely >= 0 && ((likely | 256) >> (shift + 1)) == node;
-                uint32_t three = (last4 & 0xFFFFFF) * 0x9E3779B1u;
-                three = ((three >> 16) ^ uint32_t(node) * 0x2F0Bu) & 0xFFFF;
-                __builtin_prefetch(&fix_last.t[(last * 256 + size_t(node)) * 33 + 16]);
-                __builtin_prefetch(&fix_three.t[three * 33 + 16]);
+                fetch_fixes(at, node);
                 alignas(16) int16_t x[kInputs];
-                Note* note[kContexts];
-                uint16_t* went[kContexts];
-                for (int k = 0; k < kContexts; k++) {
-                    Note& a = *(note[k] = &page_of[k]->note[leaf - 1]);
-                    went[k] = &history[size_t(node * kContexts + k) * 256 + a.past];
-                    const int v = a.p();
-                    x[k * 3] = int16_t(stretch(v));
-                    x[k * 3 + 1] = int16_t((v - 32768) >> kNotes.shift[a.seen]);
-                    x[k * 3 + 2] = int16_t(stretch(*went[k] ^ 0x8000));
-                }
-                Prob& plain = after_last[last * 256 + size_t(node)];
-                x[30] = int16_t(stretch(plain.p()));
-                Prob* follows = matching ? &after_match[size_t(reach * 2 + (likely >> shift & 1))] : nullptr;
-                x[31] = follows ? int16_t(stretch(follows->p())) : int16_t(0);
-
-                int32_t* use[kSets] = {
-                    &weights[0][size_t(node + 256 * (matching ? trusted : 0)) * kInputs],
-                    &weights[1][spot * kInputs],
-                    &weights[2][size_t((matching ? reach : 0) * 16 + known) * kInputs],
-                    &weights[3][size_t(shift * 32 + int(last >> 3)) * kInputs],
-                };
-                int p[kSets], s[kSets];
-                int32_t* t = &top[size_t(node) * kSets];
-                int64_t sum = 0;
-                for (int j = 0; j < kSets; j++) {
-                    p[j] = blend(use[j], x);
-                    s[j] = stretch(p[j]);
-                    sum += int64_t(t[j]) * s[j];
-                }
-                const int all = squash(int(sum >> 16));
-                const int q = (fix_last.refine(all, last * 256 + size_t(node)) + fix_three.refine(all, three)) / 2;
-                const int bit = c.code(sym >> shift & 1, uint32_t(q));
-
-                const int target = bit << 16, goal = bit ? 65503 : 32;
-                for (int j = 0; j < kSets; j++) {
-                    if (abs(target - p[j]) >= 200) lean(use[j], x, int16_t(((target - p[j]) * pace) >> 10));
-                    t[j] += (s[j] * ((target - all) >> 2)) >> 15;
-                }
-                fix_last.learn(bit);
-                fix_three.learn(bit);
-                for (int k = 0; k < kContexts; k++) {
-                    Note& a = *note[k];
-                    const int was = a.p(), o = *went[k] ^ 0x8000;
-                    a.odds = uint16_t((was + (((goal - was) * kNotes.rate[a.seen]) >> 16)) ^ 0x8000);
-                    a.seen = kNotes.seen[a.seen];
-                    a.past = kNotes.past[a.past][bit];
-                    *went[k] = uint16_t((o + ((goal - o) >> 6)) ^ 0x8000);
-                }
-                plain.update(bit);
-                if (follows) follows->update(bit);
+                Asked from[kContexts];
+                for (int k = 0; k < kContexts; k++) from[k] = ask(page_of[k], k, node, leaf, x + k * 3);
+                const int bit = settle(c, sym, at, node, half ? i : i + 4, known, x);
+                for (int k = 0; k < kContexts; k++) tell(from[k], bit);
                 leaf = leaf * 2 + bit;
                 node = node * 2 + bit;
             }
         }
         return node - 256;
+    }
+
+    // Blend what the contexts said, with two more inputs, write or read the bit
+    // and learn from it. known is how many of the contexts had been here before.
+    template <class Coder>
+    int settle(Coder& c, int sym, const Sight& at, int node, int shift, int known, int16_t* x) {
+        const uint32_t last = at.last4 & 255;
+        const bool matching = at.likely >= 0 && ((at.likely | 256) >> (shift + 1)) == node;
+        Prob& plain = after_last[last * 256 + size_t(node)];
+        x[30] = int16_t(stretch(plain.p()));
+        Prob* follows = matching ? &after_match[size_t(at.reach * 2 + (at.likely >> shift & 1))] : nullptr;
+        x[31] = follows ? int16_t(stretch(follows->p())) : int16_t(0);
+
+        int32_t* use[kSets] = {
+            &weights[0][size_t(node + 256 * (matching ? at.trusted : 0)) * kInputs],
+            &weights[1][at.spot * kInputs],
+            &weights[2][size_t((matching ? at.reach : 0) * 16 + known) * kInputs],
+            &weights[3][size_t(shift * 32 + int(last >> 3)) * kInputs],
+        };
+        int p[kSets], s[kSets];
+        int32_t* t = &top[size_t(node) * kSets];
+        int64_t sum = 0;
+        for (int j = 0; j < kSets; j++) {
+            p[j] = blend(use[j], x);
+            s[j] = stretch(p[j]);
+            sum += int64_t(t[j]) * s[j];
+        }
+        const int all = squash(int(sum >> 16));
+        const int q = (fix_last.refine(all, last * 256 + size_t(node)) + fix_three.refine(all, last_three(at, node))) / 2;
+        const int bit = c.code(sym >> shift & 1, uint32_t(q));
+
+        const int target = bit << 16;
+        for (int j = 0; j < kSets; j++) {
+            if (abs(target - p[j]) >= 200) lean(use[j], x, int16_t(((target - p[j]) * pace) >> 10));
+            t[j] += (s[j] * ((target - all) >> 2)) >> 15;
+        }
+        fix_last.learn(bit);
+        fix_three.learn(bit);
+        plain.update(bit);
+        if (follows) follows->update(bit);
+        return bit;
     }
 };
 

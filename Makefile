@@ -7,24 +7,54 @@ all: pith
 pith: src/main.cpp src/*.hpp
 	$(CXX) $(CXXFLAGS) -o $@ src/main.cpp -lz
 
-build/test: tests/test.cpp src/*.hpp
+build/test: tests/test.cpp src/*.hpp joshuatree/archive.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -o $@ tests/test.cpp
 
-test: pith build/test
+# The library the bindings call. A release is built with -static, which a shared library cannot be.
+ifeq ($(shell uname),Darwin)
+LIB = build/libpith.dylib
+LIBNAME = -Wl,-install_name,@rpath/libpith.dylib
+else
+LIB = build/libpith.so
+LIBNAME = -Wl,-soname,libpith.so
+endif
+
+lib: $(LIB)
+
+$(LIB): bindings/pith.cpp bindings/pith.h src/*.hpp
+	mkdir -p build
+	$(CXX) $(filter-out -static,$(CXXFLAGS)) -fPIC -shared $(LIBNAME) -o $@ bindings/pith.cpp
+
+test: pith build/test $(LIB)
 	./build/test
 	sh tests/cli.sh
 	python3 tests/folder.py
 	python3 tests/tui.py
+	python3 tests/bindings.py
 	python3 tools/gen-book.py --check
 
 # The self-checks again with the compiler watching every read and write.
-build/test-san: tests/test.cpp src/*.hpp
+build/test-san: tests/test.cpp src/*.hpp joshuatree/archive.hpp
 	mkdir -p build
 	$(CXX) -O1 -g -std=c++17 -pthread -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/test.cpp
 
 sanitize: build/test-san
 	./build/test-san
+
+# libFuzzer with the same checks, for a week unless FUZZ_TIME (seconds) says
+# otherwise. Needs a clang that has libFuzzer: Apple's does not.
+FUZZ_CXX ?= clang++
+FUZZ_TIME ?= 604800
+
+build/fuzz: tests/fuzz.cpp src/*.hpp
+	mkdir -p build
+	$(FUZZ_CXX) -O1 -g -std=c++17 -pthread -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all -o $@ tests/fuzz.cpp
+
+# New inputs and any crash stay in build/. The frozen files are the seeds.
+fuzz: build/fuzz
+	mkdir -p build/corpus
+	./build/fuzz -max_total_time=$(FUZZ_TIME) -max_len=65536 -timeout=300 -artifact_prefix=build/ build/corpus tests/frozen
 
 install: pith
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(PREFIX)/share/man/man1
@@ -34,4 +64,4 @@ install: pith
 clean:
 	rm -rf pith build
 
-.PHONY: all test sanitize install clean
+.PHONY: all lib test sanitize fuzz install clean

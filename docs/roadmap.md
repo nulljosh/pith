@@ -33,23 +33,23 @@ Tried in 12.1 and dropped: fetching the model's tables early (no gain) and a sec
 
 ## The road to 100
 
-- [ ] 25. Joshua Tree app: pith as a system archiver on the i386 and Pi builds `[opus]`
+- [ ] 25. Joshua Tree app: pith as a system archiver on the i386 and Pi builds. The Pi packs several files as one; folders inside folders and the i386 build are left `[opus]`
 - [ ] 30. Text at 5 MB a second on one core, from 3 to 4. A shortcut for long runs was tried and gained only 5 percent `[fable]`
-- [ ] 40. The small mode at 1 MB a second, on every core. Fetching tables early and AVX2 were tried: 4 and 1.5 percent. Needs fewer lookups, so a new kind of block `[fable]`
+- [ ] 40. The small mode at 1 MB a second, on every core. Fetching tables early and AVX2 were tried: 4 and 1.5 percent. Packing now shares each block between cores, same bytes out, not timed yet. Unpacking still uses one core a block: it needs fewer lookups, so a new kind of block `[fable]`
 - [ ] 50. Fuzzed: a week of libFuzzer and sanitizers with nothing found `[sonnet]`
-- [ ] 60. Bindings: C, Python, Rust and Swift, one test suite across all four `[opus]`
+- [x] 60. Bindings: C, Python, Rust and Swift, one test suite across all four `[opus]`
 - [ ] 70. Levels: a fast mode near bzip2's speed `[fable]`
-- [ ] 80. Repair: a damaged file gives back every block that is still whole `[opus]`
+- [x] 80. Repair: a damaged file gives back every block that is still whole `[opus]`
 - [ ] 90. The paper, second edition: every claim reproduced by one command `[opus]`
 - [ ] 100. Ahead of every block-sorting compressor on Canterbury, Silesia and enwik8, at 10 MB a second `[fable]`
 
 ## The road to 1000
 
 - [ ] 200. The rest of 3D: glTF, OBJ, point clouds and the pictures wrapped round them `[fable]`
-- [ ] 300. A proof, machine checked, that unpack(pack(x)) = x for every input. Begun: `make test` checks one step of the arithmetic coder for every chance a model can give. Left: the bytes the coder writes, the models, the sort, the shapes, the meshes and the file around them `[fable]`
+- [ ] 300. A proof, machine checked, that unpack(pack(x)) = x for every input. Begun: `make test` checks one step of the arithmetic coder for every chance a model can give, and that steps and program calls are undone. Left: the bytes the coder writes, the models, the sort, columns and sorted lines, the meshes, the sound and the file around them `[fable]`
 - [ ] 400. SIMD and GPU model, 100 MB a second `[fable]`
 - [ ] 500. Learned contexts: the model picks its own tables per file, and still needs nothing shipped `[fable]`
-- [ ] 600. Level with PAQ-class compressors on text, at a hundred times their speed `[fable]`
+- [ ] 600. Level with PAQ-class compressors on text, at a hundred times their speed. `sh examples/paq.sh` measures how far there is to go `[fable]`
 - [ ] 700. An RFC-style format spec and a second, independent implementation that agrees byte for byte `[opus]`
 - [ ] 800. In the package managers people already have, installed with one word `[sonnet]`
 - [ ] 900. A filesystem layer: a folder that is always packed and reads like any other `[opus]`

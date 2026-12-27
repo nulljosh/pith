@@ -26,6 +26,14 @@ sudo apt install ./pith_*.deb
 man pith
 ```
 
+## Arch Linux
+
+Save [linux/PKGBUILD](../linux/PKGBUILD) in an empty folder, then run this there:
+
+```sh
+makepkg -si
+```
+
 ## Build
 
 ```sh
@@ -45,6 +53,7 @@ Run `./pith` on its own, or `./pith tui <folder>`. Move with the arrow keys and 
 ```sh
 pith c <in> <out>            # compress a file or a folder
 pith d <in> <out>            # decompress
+pith r <in> <out>            # save what is whole in a damaged file
 pith bench <files>           # size and speed against gzip -6
 ```
 
@@ -67,6 +76,18 @@ What is inside is a plain tar file, so version 10 or later and any `tar` can ope
 pith d photos.pith - | tar xf -
 pith d photos.pith photos.tar
 ```
+
+### Damaged files
+
+```sh
+pith r broken.pith saved.txt     # every block that is still whole
+pith r photos.pith photos.tar    # a folder comes back as a tar file
+tar xif photos.tar               # -i reads on past the gaps
+```
+
+`pith d` stops at the first damaged block. `pith r` carries on, and gives back each block it can prove is right. A broken block becomes zeros, so the rest stays in its place. If the damage took the size of a block too, that block is left out and what follows moves up. If the damage wiped out the whole start of a block, the block after it cannot be proven, so it is not given back either.
+
+It says how many blocks came back, and exits with 1 if anything was lost. It never writes over a file that is there, and it cannot read from a pipe. Smaller blocks (`-b 1`) lose less to each bit of damage.
 
 Options:
 
@@ -95,10 +116,26 @@ std::vector<uint8_t> back   = pith::decompress(packed.data(), packed.size());
 
 `decompress` throws `std::runtime_error` if the input is not a pith file, is cut short, or fails its checksum. See [examples/roundtrip.cpp](../examples/roundtrip.cpp).
 
+### From C, Python, Rust and Swift
+
+`make lib` builds `build/libpith.so`, or `build/libpith.dylib` on a Mac. Each language has one small file in [bindings](../bindings) that calls it, with the same two calls: pack and unpack. They work on bytes in memory and make the same files as the command.
+
+| Language | File | Pack | Unpack | If it fails |
+|---|---|---|---|---|
+| C | `pith.h` | `pith_pack(data, size, 0, &out, &out_size)` | `pith_unpack(data, size, &out, &out_size)` | gives back the reason, or `NULL` if it worked |
+| Python | `pith.py` | `pith.pack(data)` | `pith.unpack(packed)` | raises `pith.PithError` |
+| Rust | `pith.rs` | `pith::pack(&data, false)` | `pith::unpack(&packed)` | `Err` with the reason |
+| Swift | `Pith.swift` | `try Pith.pack(data)` | `try Pith.unpack(packed)` | throws `PithError` |
+
+For the smallest file, pass 1 in C, `true` in Rust, `smallest=True` in Python or `smallest: true` in Swift. In C, hand the result to `pith_free_bytes` when you are done with it.
+
+Link C, Rust and Swift programs with `-L build -lpith`; Rust needs only the `-L`. Swift also needs `-I bindings`. The program has to find the library when it runs, so put it where your system looks or set an rpath. Python looks in `build`, or wherever `PITH_LIB` says. [tests/bindings.py](../tests/bindings.py) has the full command for each.
+
 ## Examples
 
 - [examples/roundtrip.cpp](../examples/roundtrip.cpp): compress and restore a buffer in memory.
 - [examples/logs.sh](../examples/logs.sh): pack a folder of logs and compare it with gzip.
+- [examples/paq.sh](../examples/paq.sh): size and speed on text next to zpaq and paq8px.
 
 ## How it works
 

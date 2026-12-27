@@ -74,13 +74,13 @@ new file mode 100644
 index 0000000..a75c7d1
 --- /dev/null
 +++ b/tools/checks/arm64-pith-check.py
-@@ -0,0 +1,104 @@
+@@ -0,0 +1,117 @@
 +#!/usr/bin/env python3
 +"""pith runs on the Pi: at the Terminal, `pith c` packs a 3D mesh (binary STL and text OBJ) and `pith d` gives back the same
 +bytes. Builds the virt kernel, puts the files on the check card (sdcard.py, mtools), boots headless, then reads the card.
 +A file already there is not written over, and a damaged file is refused. Discriminating: drop the `pith` word from cmd.c
 +and nothing runs; break __cxa_throw and the damaged file does not say why. Skips without clang, ld.lld, QEMU or mtools."""
-+import json, math, os, shutil, socket, struct, subprocess, sys, time
++import json, math, os, shutil, socket, struct, subprocess, sys, tarfile, time
 +from pathlib import Path
 +
 +sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -168,8 +168,21 @@ index 0000000..a75c7d1
 +    check("it does not write over a file", "already there" in out and "exit 1" in out, out)
 +    out = run("pith d BAD.PTH B.OUT")
 +    check("a damaged file is refused, with a reason", "pith: " in out and "exit 1" in out, out)
++    out = run("pith c M.STL M.OBJ A.PTH")
++    check("pith packs two files as one", "userrun pith: exit 0" in out, out)
++    out = run("pith d A.PTH")
++    check("putting them back does not write over a file", "already there" in out and "exit 1" in out, out)
++    out = run("pith d A.PTH A.TAR")
++    check("pith unpacks the two as a tar file", "userrun pith: exit 0" in out, out)
 +finally:
 +    q.kill(); q.wait()
++(tmp / "A.TAR").unlink(missing_ok=True)
++mt("mcopy", "::JT/A.TAR", str(tmp / "A.TAR"))
++try:
++    with tarfile.open(tmp / "A.TAR") as t: inside = {n: t.extractfile("files/" + n).read() for n in ("M.STL", "M.OBJ")}
++except (OSError, KeyError, tarfile.TarError) as e:
++    inside = str(e)
++check("both files are in it byte for byte", inside == {n: files[n] for n in ("M.STL", "M.OBJ")}, inside)
 +for stem, ext in (("S", "STL"), ("O", "OBJ")):
 +    for name in (stem + ".PTH", stem + ".OUT"):
 +        (tmp / name).unlink(missing_ok=True)

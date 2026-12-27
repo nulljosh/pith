@@ -20,6 +20,19 @@ struct Item: Identifiable {
     var ratio: Double { Double(max(from, to)) / Double(max(1, min(from, to))) }
     /// True when the result is the smaller file, or an unpacked one.
     var smaller: Bool { to < from }
+    /// The line under the name. Empty while it runs, when a bar is shown instead.
+    var detail: String {
+        switch state {
+        case .waiting: return "Waiting"
+        case .running: return ""
+        case .failed: return message
+        case .done:
+            let sizes = "\(from.formatted()) to \(to.formatted()) bytes"
+            let more = message.isEmpty ? "" : ", " + message
+            if unpacks { return sizes + ", checksum matches" + more }
+            return (smaller ? sizes : sizes + ", already as small as it gets") + more
+        }
+    }
 }
 
 /// The queue. One file runs at a time, because each one uses every core.
