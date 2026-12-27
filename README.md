@@ -33,6 +33,7 @@ make
 ./pith d book.pith book.txt
 ./pith c photos photos.pith   # a whole folder
 examples/bench.sh             # rebuild the table above
+sh examples/scan.sh big.file  # time and memory for one big file, there and back
 ```
 
 [The Pith Book](book/book.md) · [Usage](docs/usage.md) · [Whitepaper](docs/whitepaper.md) · [Roadmap](docs/roadmap.md) · [Philosophy](docs/philosophy.md) · [Soul](docs/soul.md) · [Examples](examples)
