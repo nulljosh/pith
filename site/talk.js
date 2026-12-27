@@ -115,7 +115,8 @@
   function aloud(text) { heard.textContent = text; }
   function label() {
     var t = mode === 'auto' ? 'Pause' : mode === 'yours' && !queue.length && !line ? 'Back in ' + Math.ceil(idle / 1000) : 'Resume';
-    if (stop.textContent !== t) stop.textContent = t; stop.setAttribute('aria-label', mode === 'auto' ? 'Pause the talk' : 'Resume the talk'); box.dataset.mode = mode;
+    var does = mode === 'auto' ? 'Pause the talk' : 'Resume the talk';   // written only when they change: this runs 25 times a second
+    if (stop.textContent !== t) stop.textContent = t; if (stop.getAttribute('aria-label') !== does) stop.setAttribute('aria-label', does); if (box.dataset.mode !== mode) box.dataset.mode = mode;
   }
   function start(l) { line = l; typed = 0; rest = l.hold; if (l.go) l.go(); host.classList.add('talk'); if (still) { typed = l.say.length; put(l.say); } }
   function tick(ms) {

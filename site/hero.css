@@ -16,7 +16,7 @@
 
 .rise { position: relative; max-width: 1060px; margin: 32px auto 0; padding: calc(var(--w) * var(--peek)) 20px 0; }
 .half { position: absolute; top: 0; left: 50%; width: var(--w); height: var(--w); margin-left: calc(var(--w) / -2); border-radius: 50%; cursor: pointer; will-change: transform; }
-.half img { display: block; width: 100%; height: 100%; will-change: transform; }
+.half img { display: block; width: 100%; height: 100%; will-change: transform; } .brand i { will-change: transform; }   /* it turns with the orange: its own layer, or the whole bar is painted again each frame */
 
 /* the demo: a real file on the left, its sizes on the right */
 .kinds { position: relative; z-index: 2; border: 0; border-radius: 28px; background: var(--bg); box-shadow: 0 0 0 1px var(--border), 0 32px 64px -32px rgba(0, 0, 0, .35); }

@@ -10,14 +10,14 @@
 
   var IDLE = 9, TOP = 1100, MOST = innerWidth < 700 ? 150 : 280, DROPS = ['#ff7a00', '#ff8c14', '#ffa62b', '#ffc04d'];
   var w = 0, h = 0, cx = 0, cy = 0, radius = 0, edge = 0, left = 0, right = 0;
-  var angle = 0, spin = 0, lift = 0, owed = 0, bitsOf = [], y = window.scrollY, px = 0, py = 0, sx = 0, sy = 0, last = 0, seen = true, running = false;
+  var angle = 0, spin = 0, lift = 0, owed = 0, bitsOf = [], y = window.scrollY, px = 0, py = 0, sx = 0, sy = 0, last = 0, seen = true, running = false, blank = true;
 
   function measure() {
     var at = hero.getBoundingClientRect(), r = rise.getBoundingClientRect(), c = card.getBoundingClientRect();
     w = hero.clientWidth; edge = c.top - at.top; left = c.left - at.left; right = c.right - at.left; h = Math.round(edge + 560);
     radius = half.offsetWidth / 2; cx = r.left - at.left + r.width / 2; cy = r.top - at.top + radius;
     var d = Math.min(devicePixelRatio || 1, 2);
-    sky.width = Math.round(w * d); sky.height = Math.round(h * d); sky.style.height = h + 'px'; pen.setTransform(d, 0, 0, d, 0, 0);
+    sky.width = Math.round(w * d); sky.height = Math.round(h * d); sky.style.height = h + 'px'; pen.setTransform(d, 0, 0, d, 0, 0); blank = true;
   }
 
   // One drop of juice, or one sac of pulp, thrown from a place on the rim.
@@ -49,6 +49,11 @@
 
   function step(now) {
     if (!seen || document.hidden) { running = false; return; }
+    requestAnimationFrame(step);
+    // Nothing thrown and nothing scrolled: the orange only drifts round, and thirty pictures a second is plenty.
+    // Never more than sixty, whatever the screen can do.
+    var calm = !bitsOf.length && Math.abs(spin - IDLE) < 1 && window.scrollY === y && Math.abs(px - sx) + Math.abs(py - sy) < .004;
+    if (now - last < (calm ? 30 : 12)) return;
     var dt = Math.min(.04, (now - last) / 1000 || .016), moved = window.scrollY - y; last = now; y += moved;
     spin = Math.max(-TOP, Math.min(TOP, spin + moved * 2.6));
     spin = IDLE + (spin - IDLE) * Math.exp(-1.9 * dt); angle += spin * dt;
@@ -65,7 +70,8 @@
       var a = ((angle + 90 * (Math.random() * 4 | 0)) % 360) * Math.PI / 180 + (Math.random() - .5) * .22, up = Math.sin(a);
       if (up < -.3) shoot(a, 320 + fast * 620, way); else if (Math.random() < .5) burst(1, 280 + fast * 480, way);
     }
-    pen.clearRect(0, 0, w, h);
+    // No juice in the air: wipe the sky once and leave it, or a blank sheet as big as the hero is repainted every frame.
+    if (bitsOf.length || !blank) { pen.clearRect(0, 0, w, h); blank = !bitsOf.length; }
     for (var i = bitsOf.length - 1; i >= 0; i--) {
       var p = bitsOf[i], was = p.y;
       p.vy += 1250 * dt; p.vx *= 1 - .35 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.t * dt;
@@ -75,7 +81,6 @@
       if (p.y > h || p.x < -40 || p.x > w + 40) { bitsOf.splice(i, 1); continue; }
       draw(p);
     }
-    requestAnimationFrame(step);
   }
   function go() { if (!running && seen && !document.hidden) { running = true; last = performance.now(); y = window.scrollY; requestAnimationFrame(step); } }
 

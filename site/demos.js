@@ -7,7 +7,7 @@
   var stage = document.getElementById('stage'), tabs = document.getElementById('kinds'), bars = document.getElementById('sizes');
   var pct = document.getElementById('pct'), was = document.getElementById('was'), after_ = document.getElementById('now'), what = document.getElementById('what'), how = document.getElementById('how'), save = document.getElementById('keep');
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches, INK = '#ff7a00';
-  var worker, waiting = {}, turn = 0, now = 0, stop = null, seen = true, link = '', kept = {};
+  var worker, waiting = {}, turn = 0, now = 0, stop = null, seen = true, link = '', kept = {}, shownP = '';
 
   function size(n) { return n < 1e6 ? Math.round(n / 1e3) + ' KB' : (n / 1e6).toFixed(2) + ' MB'; }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -28,16 +28,19 @@
   }
 
   // Runs f before each picture while the demo is on screen. Returns the way to stop it.
+  // Sixty times a second at most: a screen that asks for 120 would only do the same work twice.
   function loop(f) {
-    var on = true;
-    (function step(t) { if (!on) return; if (seen) f(t || 0); requestAnimationFrame(step); })();
+    var on = true, last = -99;
+    (function step(t) { if (!on) return; requestAnimationFrame(step); t = t || 0; if (seen && t - last > 12) { last = t; f(t); } })();
     return function () { on = false; };
   }
+  // How big each canvas is, kept up to date for us: asking every frame made the page lay itself out every frame.
+  var sizes = 'ResizeObserver' in window ? new ResizeObserver(function (es) { es.forEach(function (e) { e.target.box = e.contentRect; }); }) : null;
   function canvas(cls, label) {
-    var c = el('canvas', cls); c.setAttribute('role', 'img'); c.setAttribute('aria-label', label); stage.append(c); return c;
+    var c = el('canvas', cls); c.setAttribute('role', 'img'); c.setAttribute('aria-label', label); stage.append(c); if (sizes) sizes.observe(c); return c;
   }
   function fit(c) {
-    var r = c.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2), w = Math.max(1, Math.round(r.width * k)), h = Math.max(1, Math.round(r.height * k));
+    var r = c.box || c.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2), w = Math.max(1, Math.round(r.width * k)), h = Math.max(1, Math.round(r.height * k));
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     return k;
   }
@@ -80,17 +83,21 @@
     var u = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })), a = new Audio(u), p = playButton('Play the march');
     p.onclick = function () { a.paused ? a.play() : a.pause(); };
     a.onplay = a.onpause = a.onended = function () { p.setAttribute('aria-pressed', String(!a.paused)); };
+    var dark = matchMedia('(prefers-color-scheme: dark)'), rest = '', drawn = '';
+    function inks() { rest = getComputedStyle(stage).getPropertyValue('--sub'); drawn = ''; }
+    inks(); dark.addEventListener('change', inks);
     var end = loop(function () {
       var k = fit(c), w = c.width, h = c.height, bar = 3 * k, gap = 2 * k, n = Math.floor(w / (bar + gap)), per = Math.floor(s.length / n), done = a.duration ? a.currentTime / a.duration : 0;
+      // The wave only changes when the song moves on a bar, or the stage changes size.
+      var key = w + ' ' + h + ' ' + Math.floor(done * n); if (key === drawn) return; drawn = key;
       x.clearRect(0, 0, w, h);
-      var rest = getComputedStyle(stage).getPropertyValue('--sub');
       for (var i = 0; i < n; i++) {
         for (var j = 0, sum = 0, m = 0; j < per; j += 8, m++) { var q = s[i * per + j]; sum += q * q; }
         var tall = Math.max(bar, Math.min(1, Math.sqrt(sum / m) / 9000) * h * .8);
         x.fillStyle = i / n < done ? INK : rest; x.fillRect(i * (bar + gap), (h - tall) / 2, bar, tall);
       }
     });
-    return function () { end(); a.pause(); a.removeAttribute('src'); URL.revokeObjectURL(u); };
+    return function () { end(); dark.removeEventListener('change', inks); a.pause(); a.removeAttribute('src'); URL.revokeObjectURL(u); };
   };
   // Raw film: one line that says the size and speed, then each frame as grey dots.
   show.film = function (b, d) {
@@ -179,8 +186,8 @@
     scrap: { inks: ['#f6f7fa', '#dfe3ea', '#ff9a3d', '#cfd5df'], fall: 260, drag: 1.9, life: 4, fast: 520, big: 5, shed: 3000 }
   };
   function shedder(name) {
-    var c = el('canvas'), x = c.getContext('2d'), bits = [], owed = 0, hot = false, K = STUFF[name], R = Math.random;
-    c.setAttribute('aria-hidden', 'true'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; stage.append(c);
+    var c = el('canvas'), x = c.getContext('2d'), bits = [], owed = 0, hot = false, clear = true, K = STUFF[name], R = Math.random;
+    c.setAttribute('aria-hidden', 'true'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; stage.append(c); if (sizes) sizes.observe(c);
     function add(a, k, swirl) {
       var v = K.fast * (.35 + R()) * k, w = c.clientWidth, h = c.clientHeight - 48, co = Math.cos(a), si = Math.sin(a);
       bits.push({ x: w / 2 + co * h * (.12 + R() * .5), y: h / 2 + si * h * (.08 + R() * .16), vx: (co - si * swirl) * v, vy: (si + co * swirl) * v - (K.fall ? 90 : 0), r: 1.5 + K.big * (.2 + R() * .8), ink: K.inks[R() * K.inks.length | 0], a: R() * 6.3, t: (R() - .5) * 14, lean: R() - .5, fleck: R() < .25, age: 0, life: K.life * (.6 + R() * .6) });
@@ -243,6 +250,8 @@
       step: function (dt, body) {
         if (body.fast < .004) hot = false;
         if (hot) for (owed += body.fast * K.shed * dt; owed >= 1; owed--) add(R() * 6.3, .8, .8);
+        // Nothing in the air: wipe it once and leave it alone, or the page repaints a blank sheet sixty times a second.
+        if (!bits.length && clear) return; clear = !bits.length;
         var k = fit(c); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, c.width, c.height);
         for (var i = bits.length - 1; i >= 0; i--) {
           var p = bits[i], slow = Math.exp(-K.drag * dt); p.age += dt; p.vx *= slow; p.vy = p.vy * slow + K.fall * dt * (name === 'rock' && p.fleck ? .1 : 1); p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.t * dt;
@@ -401,7 +410,8 @@
   }
   function open(k, j) {
     var tab = list[k], set = tab.set, d = set ? set[j || 0] : tab, mine = ++turn; now = k;
-    if (stop) stop(); stop = null;
+    if (stop) stop(); stop = null; shownP = '';
+    if (sizes) Array.prototype.forEach.call(stage.querySelectorAll('canvas'), function (c) { sizes.unobserve(c); });
     Array.prototype.forEach.call(tabs.children, function (t) { var on = t.dataset.id === tab.id; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on) tabs.scrollTo({ left: t.offsetLeft - tabs.clientWidth / 2 + t.offsetWidth / 2, behavior: still ? 'auto' : 'smooth' }); });
     stage.setAttribute('aria-labelledby', 'kind-' + tab.id);
     var less = 100 * (1 - d.pith / d.raw);
@@ -435,7 +445,7 @@
   var api = window.PITH_STAGE = {
     list: list, open: open, onpick: null, kind: function () { return list[now].show; },
     busy: function () { return list[now].show === 'song' && !!stage.querySelector('.play[aria-pressed="true"]'); },
-    progress: function (p) { if (tabs.children[now]) tabs.children[now].style.setProperty('--p', (100 * p).toFixed(1) + '%'); }
+    progress: function (p) { var w = Math.round(200 * p) / 2 + '%'; if (w !== shownP && tabs.children[now]) { shownP = w; tabs.children[now].style.setProperty('--p', w); } }
   };
   if (!document.getElementById('pit')) open(0);
 })();
