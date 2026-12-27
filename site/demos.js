@@ -114,7 +114,7 @@
   function spinner(c, look, own) {
     var ca = Math.cos(look[0]), sa = Math.sin(look[0]), ce = Math.cos(look[1]), se = Math.sin(look[1]);
     var up = [0, -se, ce], m = new Float32Array([ca, sa * ce, sa * se, -sa, ca * ce, ca * se, 0, -se, ce]);
-    var w = null, at = [0, 0], v = [0, 0], held = null, TOP = .022, me = { m: m, at: at };   // w is in turns of a radian per millisecond
+    var w = null, at = [0, 0], v = [0, 0], held = null, TOP = .022, me = { m: m, at: at, rush: 1 };   // w is in turns of a radian per millisecond
     function idle() { return still ? 0 : window.PITH_TURN || .0004; }   // the README film sets PITH_TURN so one turn is one squeeze
     function speed() { return Math.hypot(w[0], w[1], w[2]); }
     function turn(x, y, z) {
@@ -161,43 +161,85 @@
         if (held || still) continue;
         var x = m[6], y = m[7], z = m[8], calm = own ? 0 : 6e-6 * Math.max(0, 1 - speed() / .006), slow = 1 - Math.exp(-dt * .00065), T = [y * up[2] - z * up[1], z * up[0] - x * up[2], x * up[1] - y * up[0]];
         for (i = 0; i < 3; i++) w[i] += T[i] * calm * dt + ((own ? m[i] * own[0] + m[3 + i] * own[1] + m[6 + i] * own[2] : up[i]) * idle() - w[i]) * slow;
-        turn(w[0] * dt, w[1] * dt, w[2] * dt);
+        turn(w[0] * dt * me.rush, w[1] * dt * me.rush, w[2] * dt * me.rush);
       }
       me.fast = speed();
     };
     return me;
   }
-  // Buffalo sauce, for the rock that looks like dinner. Throw it and drops fly off for as long as it is spinning fast.
-  function saucer() {
-    var c = el('canvas'), x = c.getContext('2d'), drops = [], owed = 0, hot = false, INKS = ['#f97c0c', '#ef6a06', '#ff9518'];
+  // What comes off a model when it is squeezed or thrown: sauce, chips of rock, sparks or glints of light.
+  var STUFF = {
+    sauce: { inks: ['#f97c0c', '#ef6a06', '#ff9518'], fall: 900, drag: .2, life: 9, fast: 300, big: 5.5, shed: 9000 },
+    rock: { inks: ['#8f877d', '#6f6961', '#a9a198', '#57524c'], fall: 760, drag: .3, life: 9, fast: 260, big: 5, shed: 4000 },
+    spark: { inks: ['#ffd98a', '#ffb347', '#ff8a1f'], fall: 420, drag: 2.2, life: .55, fast: 620, big: 1.2, shed: 5000 },
+    star: { inks: ['#ffc75a', '#9fa8ba', '#ffb347'], fall: 0, drag: 2.4, life: 1.5, fast: 330, big: 6, shed: 2600 }
+  };
+  function shedder(name) {
+    var c = el('canvas'), x = c.getContext('2d'), bits = [], owed = 0, hot = false, K = STUFF[name], R = Math.random;
     c.setAttribute('aria-hidden', 'true'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; stage.append(c);
-    function add(k) {
-      var a = Math.random() * 6.3, v = 120 + Math.random() * 300, w = c.clientWidth, h = c.clientHeight, r = Math.min(w, h) * .2;
-      drops.push({ x: w / 2 + Math.cos(a) * r, y: h / 2 + Math.sin(a) * r * .7, vx: (Math.cos(a) - Math.sin(a) * .8) * v * k, vy: (Math.sin(a) + Math.cos(a) * .8) * v * k - 90, r: 2.5 + Math.random() * 5.5, ink: INKS[Math.random() * 3 | 0], lean: Math.random() - .5, fleck: Math.random() < .25 });
+    function add(a, k, swirl) {
+      var v = K.fast * (.35 + R()) * k, w = c.clientWidth, h = c.clientHeight - 48, co = Math.cos(a), si = Math.sin(a);
+      bits.push({ x: w / 2 + co * h * (.12 + R() * .5), y: h / 2 + si * h * (.08 + R() * .16), vx: (co - si * swirl) * v, vy: (si + co * swirl) * v - (K.fall ? 90 : 0), r: 1.5 + K.big * (.2 + R() * .8), ink: K.inks[R() * K.inks.length | 0], a: R() * 6.3, t: (R() - .5) * 14, lean: R() - .5, fleck: R() < .25, age: 0, life: K.life * (.6 + R() * .6) });
     }
+    var draw = {
+      // A glob: three round lumps run together, strung out along the way it flies, with a wet shine.
+      sauce: function (p) {
+        var v = Math.hypot(p.vx, p.vy) || 1, ux = p.vx / v, uy = p.vy / v, gap = p.r * .75 + v * .006;
+        x.fillStyle = p.ink; x.beginPath();
+        [[0, 0, 1], [1, p.lean, .72], [1.9, -p.lean, .42]].forEach(function (q) {
+          var cx = p.x - ux * gap * q[0] - uy * p.r * q[1], cy = p.y - uy * gap * q[0] + ux * p.r * q[1];
+          x.moveTo(cx + p.r * q[2], cy); x.arc(cx, cy, p.r * q[2], 0, 6.3);
+        });
+        x.fill();
+        x.strokeStyle = 'rgba(255,230,160,.8)'; x.lineWidth = p.r * .22; x.lineCap = 'round'; x.beginPath(); x.arc(p.x, p.y, p.r * .6, 3.5, 4.6); x.stroke();
+        if (p.fleck && p.r > 4) { x.fillStyle = '#a82408'; x.fillRect(p.x + p.lean * p.r, p.y + p.r * .2, 2.5, 1.5); }   // chili
+      },
+      // A chip with one lit face, or a puff of dust.
+      rock: function (p) {
+        if (p.fleck) { var wide = p.r * 2 + p.age * 60, soft = x.createRadialGradient(p.x, p.y, 0, p.x, p.y, wide); soft.addColorStop(0, p.ink); soft.addColorStop(1, p.ink + '00'); x.globalAlpha = .5 * Math.max(0, 1 - p.age / .9); x.fillStyle = soft; x.fillRect(p.x - wide, p.y - wide, wide * 2, wide * 2); x.globalAlpha = 1; if (p.age > .9) p.age = 99; return; }
+        x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.scale(p.r, p.r * (.7 + p.lean * .4));
+        x.fillStyle = p.ink; x.beginPath(); x.moveTo(-1, -.2); x.lineTo(-.3, -1); x.lineTo(.8, -.7); x.lineTo(1, .3); x.lineTo(.1, 1); x.fill();
+        x.fillStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.moveTo(-1, -.2); x.lineTo(-.3, -1); x.lineTo(.8, -.7); x.lineTo(0, 0); x.fill(); x.restore();
+      },
+      spark: function (p) {
+        x.globalAlpha = Math.max(0, 1 - p.age / p.life); x.strokeStyle = p.ink; x.lineWidth = p.r; x.lineCap = 'round';
+        x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x - p.vx * .035, p.y - p.vy * .035); x.stroke(); x.globalAlpha = 1;
+      },
+      star: function (p) {
+        var k = p.r * Math.sin(Math.min(1, p.age / p.life) * 3.14) * (.75 + .25 * Math.sin(p.age * 18 + p.a)), i;
+        x.fillStyle = p.ink; x.beginPath();
+        for (i = 0; i < 8; i++) { var q = i * .7854, r = i % 2 ? k * .22 : k * 1.5; x.lineTo(p.x + Math.cos(q) * r, p.y + Math.sin(q) * r); }
+        x.fill();
+      }
+    }[name];
     return {
-      throw: function () { hot = true; for (var i = 0; i < 46; i++) add(1); },
+      throw: function () { hot = true; for (var i = 0; i < 46; i++) add(R() * 6.3, 1, .8); },
+      // Out of the sides, where the press is not.
+      burst: function (n, k) { while (n--) add((R() < .5 ? 0 : 3.14) + (R() + R() - 1) * 1.1, k, 0); },
       step: function (dt, body) {
         if (body.fast < .004) hot = false;
-        if (hot) for (owed += body.fast * 9000 * dt; owed >= 1; owed--) add(.8);
+        if (hot) for (owed += body.fast * K.shed * dt; owed >= 1; owed--) add(R() * 6.3, .8, .8);
         var k = fit(c); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, c.width, c.height);
-        for (var i = drops.length - 1; i >= 0; i--) {
-          var p = drops[i]; p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-          if (p.y > c.clientHeight + 20) { drops.splice(i, 1); continue; }
-          // A glob of sauce: three round lumps run together, strung out along the way it flies, with a wet shine.
-          var v = Math.hypot(p.vx, p.vy) || 1, ux = p.vx / v, uy = p.vy / v, gap = p.r * .75 + v * .006;
-          x.fillStyle = p.ink; x.beginPath();
-          [[0, 0, 1], [1, p.lean, .72], [1.9, -p.lean, .42]].forEach(function (q) {
-            var cx = p.x - ux * gap * q[0] - uy * p.r * q[1], cy = p.y - uy * gap * q[0] + ux * p.r * q[1];
-            x.moveTo(cx + p.r * q[2], cy); x.arc(cx, cy, p.r * q[2], 0, 6.3);
-          });
-          x.fill();
-          x.strokeStyle = 'rgba(255,230,160,.8)'; x.lineWidth = p.r * .22; x.lineCap = 'round'; x.beginPath(); x.arc(p.x, p.y, p.r * .6, 3.5, 4.6); x.stroke();
-          if (p.fleck && p.r > 4) { x.fillStyle = '#a82408'; x.fillRect(p.x + p.lean * p.r, p.y + p.r * .2, 2.5, 1.5); }   // chili
+        for (var i = bits.length - 1; i >= 0; i--) {
+          var p = bits[i], slow = Math.exp(-K.drag * dt); p.age += dt; p.vx *= slow; p.vy = p.vy * slow + K.fall * dt * (name === 'rock' && p.fleck ? .1 : 1); p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.t * dt;
+          if (p.y > c.clientHeight + 20 || p.age > p.life) { bits.splice(i, 1); continue; }
+          // Each one swells out of the surface.
+          var full = p.r; p.r *= Math.min(1, .15 + p.age / .1); draw(p); p.r = full;
         }
       }
     };
   }
+  // The squeeze, in seconds: pressed flat from 2.3, gives way at 2.9, waits, gathers itself, springs back at 6.6.
+  // It starts in the middle and runs outwards, as Pith does, so the shader works it out for every corner by how far
+  // from the middle it is. held() is the same sum for one place, for the number, the spin and the splash.
+  var GIVE = 2.9, BACK = 6.6, ROUND = 8.2;
+  var SQUEEZE = 'float held(float s){float c=max(s-2.9,0.),e=max(s-6.6,0.);return exp(-8.*e)*(cos(17.*e)+.47*sin(17.*e))-exp(-12.*c)*(cos(20.*c)+.6*sin(20.*c));}' +
+    'vec3 squeeze(vec3 q,float s,float m){' +
+    's-=length(q)*.12;float c=max(s-2.9,0.),e=max(s-6.6,0.),p=smoothstep(2.3,2.85,s)*exp(-9.*c),g=smoothstep(6.25,6.6,s)*exp(-14.*e);' +
+    'float k=(1.+(m-1.)*held(s))*(1.-.16*g),t=exp(-8.*c)*sin(18.*c)+exp(-6.*e)*sin(15.*e);' +
+    'float x=(1.+.24*p*(1.-.7*q.z*q.z)+.1*g-.1*t)*k,z=(1.-.36*p-.12*g+.17*t)*k;' +
+    'return vec3(q.x*x+.012*p*sin(s*75.),q.y*x,q.z*z);}';
+  function held(s) { var c = Math.max(s - GIVE, 0), e = Math.max(s - BACK, 0); return Math.exp(-8 * e) * (Math.cos(17 * e) + .47 * Math.sin(17 * e)) - Math.exp(-12 * c) * (Math.cos(20 * c) + .6 * Math.sin(20 * c)); }
   // An STL is 80 bytes of header, a count, then 50 bytes a triangle. WebGL draws it, lit from the front.
   show.model = function (b, d) {
     var v = new DataView(b.buffer, b.byteOffset, b.byteLength), n = v.getUint32(80, true), pos = new Float32Array(n * 9), nor = new Float32Array(n * 9), ink = new Float32Array(n * 9), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], i, j, k;
@@ -218,6 +260,11 @@
     for (i = 0; i < n * 9; i += 3) { var L = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1; nor[i] /= L; nor[i + 1] /= L; nor[i + 2] /= L; var w = key(i), a3 = sum.get(w); if (!a3) sum.set(w, a3 = [0, 0, 0]); a3[0] += nor[i]; a3[1] += nor[i + 1]; a3[2] += nor[i + 2]; }
     for (i = 0; i < n * 9; i += 3) { var u = sum.get(key(i)), M = Math.hypot(u[0], u[1], u[2]) || 1; if ((u[0] * nor[i] + u[1] * nor[i + 1] + u[2] * nor[i + 2]) / M > (d.rock ? .985 : .72)) { nor[i] = u[0] / M; nor[i + 1] = u[1] / M; nor[i + 2] = u[2] / M; } }
     sum = null;
+    if (d.soft) {
+      var mix = new Map();
+      for (i = 0; i < n * 9; i += 3) { var at3 = key(i), q3 = mix.get(at3); if (!q3) mix.set(at3, q3 = [0, 0, 0, 0]); q3[0] += ink[i]; q3[1] += ink[i + 1]; q3[2] += ink[i + 2]; q3[3]++; }
+      for (i = 0; i < n * 9; i += 3) { var q4 = mix.get(key(i)); ink[i] = q4[0] / q4[3]; ink[i + 1] = q4[1] / q4[3]; ink[i + 2] = q4[2] / q4[3]; }
+    }
     var c = canvas('model', d.alt + ' Drag to spin it, or use the arrow keys.'), g = c.getContext('webgl', { antialias: true, alpha: true });
     if (!g) { stage.replaceChildren(el('p', 'sorry', 'This browser cannot draw 3D, but the file arrived and matches.')); return; }
     // It turns about the middle of its box, or about a point of its own: a spacecraft spins on its dish, not halfway down a boom.
@@ -225,34 +272,41 @@
     if (d.mid) for (far = 0, i = 0; i < n * 9; i += 3) far = Math.max(far, Math.hypot(pos[i] - mid[0], pos[i + 1] - mid[1], pos[i + 2] - mid[2]));
     function shader(kind, src) { var s = g.createShader(kind); g.shaderSource(s, src); g.compileShader(s); g.attachShader(prog, s); }
     var prog = g.createProgram();
-    shader(g.VERTEX_SHADER, 'attribute vec3 p,n,k;uniform vec3 mid;uniform mat3 r;uniform vec2 s,z,o;varying vec3 l,c;void main(){vec3 q=r*((p-mid)*s.y);l=r*n;c=k;gl_Position=vec4(q.x*s.x*z.x+o.x,q.z*z.y+o.y,q.y*.5,1.);}');
-    shader(g.FRAGMENT_SHADER, 'precision mediump float;varying vec3 l,c;uniform vec4 ghost;void main(){if(ghost.a>.5){gl_FragColor=ghost;return;}vec3 n=normalize(l);float a=max(dot(n,normalize(vec3(-.5,-.7,.6))),0.),b=max(dot(n,normalize(vec3(.8,-.3,-.2))),0.);gl_FragColor=vec4(mix(c*c*vec3(.42,.36,.36)+c*.06,c*1.06,a)+b*c*.16,1.);}');
+    shader(g.VERTEX_SHADER, 'attribute vec3 p,n,k;uniform vec3 mid;uniform mat3 r;uniform vec2 s,o,z;varying vec3 l,c;' + SQUEEZE + 'void main(){vec3 q=squeeze(r*((p-mid)*s.y),z.x,z.y);l=r*n;c=k;gl_Position=vec4(q.x*s.x+o.x,q.z+o.y,q.y*.5,1.);}');
+    shader(g.FRAGMENT_SHADER, 'precision mediump float;varying vec3 l,c;uniform vec4 ghost;uniform float gloss;void main(){if(ghost.a>.5){gl_FragColor=ghost;return;}vec3 n=normalize(l);float a=max(dot(n,normalize(vec3(-.5,-.7,.6))),0.),b=max(dot(n,normalize(vec3(.8,-.3,-.2))),0.),h=pow(max(dot(n,normalize(vec3(-.25,-.92,.32))),0.),36.);gl_FragColor=vec4(mix(c*c*vec3(.42,.36,.36)+c*.06,c*1.06,a)+b*c*.16+h*gloss*vec3(1.,.95,.86),1.);}');
     g.linkProgram(prog); g.useProgram(prog); g.enable(g.DEPTH_TEST);
     [['p', pos], ['n', nor], ['k', ink]].forEach(function (a) { var at = g.getAttribLocation(prog, a[0]); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, a[1], g.STATIC_DRAW); g.enableVertexAttribArray(at); g.vertexAttribPointer(at, 3, g.FLOAT, false, 0, 0); });
     g.uniform3f(g.getUniformLocation(prog, 'mid'), mid[0], mid[1], mid[2]);
-    var R = g.getUniformLocation(prog, 'r'), S = g.getUniformLocation(prog, 's'), O = g.getUniformLocation(prog, 'o'), last = 0, body = spinner(c, d.look || [.6, .35], d.spin), sauce = d.sauce && !still ? saucer() : null;
-    body.grab = function () { var s = clock % 8200; if (s > 2500 && s < 6600) clock += 6600 - s; else if (s <= 2500) clock -= s; };   // a hand on it lets it spring back to full size
-    body.fling = function (x, y) { if (sauce) sauce.throw(); else if (window.pithSplash) window.pithSplash(x, y, 36); };
-    // The squeeze. Big for a moment, then flat, then as small as the packed file, drawn to scale by area, then back.
-    var Z = g.getUniformLocation(prog, 'z'), G = g.getUniformLocation(prog, 'ghost'), small = Math.sqrt(d.pith / d.raw), clock = 0, wet = false, tag = el('p', 'size'), grey = [];
+    var R = g.getUniformLocation(prog, 'r'), S = g.getUniformLocation(prog, 's'), O = g.getUniformLocation(prog, 'o'), last = 0, body = spinner(c, d.look || [.6, .35], d.spin), stuff = d.stuff && !still ? shedder(d.stuff) : null;
+    body.grab = function () { var s = clock % 8200; if (s > 2900 && s < 6600) clock += 6600 - s; else if (s <= 2900) clock -= s; };   // a hand on it lets it spring back to full size
+    body.fling = function (x, y) { if (stuff) stuff.throw(); else if (window.pithSplash) window.pithSplash(x, y, 36); };
+    // Full size, then as small as the packed file, drawn to scale by area, then back.
+    var Z = g.getUniformLocation(prog, 'z'), G = g.getUniformLocation(prog, 'ghost'), small = Math.sqrt(d.pith / d.raw), clock = 0, before = 0, tag = el('p', 'size'), under = [], grey = [];
+    g.uniform1f(g.getUniformLocation(prog, 'gloss'), d.gloss || 0);
     tag.setAttribute('aria-hidden', 'true'); stage.append(tag);
-    function shade() { var h = getComputedStyle(stage).getPropertyValue('--border').trim(); grey = [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16) / 255; }); }
+    function shade() { var css = getComputedStyle(stage), rgb = function (name) { var h = css.getPropertyValue(name).trim(); return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16) / 255; }); }; under = rgb('--card'); grey = rgb('--border'); }
     shade();
+    function splash(n, k) {
+      if (stuff) return stuff.burst(n, k); if (!window.pithSplash) return;
+      var r = c.getBoundingClientRect(); for (var i = 0; i < n; i += 3) window.pithSplash(r.left + r.width / 2 + (Math.random() - .5) * r.height * .9, r.top + r.height / 2 + (Math.random() - .5) * r.height * .3, 3);
+    }
     function ease(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
     function squeeze() {
-      var s = clock % 8200, down = ease(3000, 3350, s) * (1 - ease(6600, 6850, s)), press = ease(2500, 3000, s) * (1 - ease(3000, 3300, s)), wob = s > 6850 ? Math.exp(-(s - 6850) / 200) * Math.sin((s - 6850) / 45) * .1 : 0, k = 1 + (small - 1) * down;
-      if (s < 2900) wet = false; else if (!wet && s < 3400) { wet = true; if (window.pithSplash) { var r = c.getBoundingClientRect(); window.pithSplash(r.left + r.width / 2, r.top + r.height / 2, 90); } }
-      var words = size(Math.round(d.raw + (d.pith - d.raw) * down)); if (tag.textContent !== words) tag.textContent = words; tag.classList.toggle('done', down > .98);
-      return [k * (1 + press * .2 + wob), k * (1 - press * .3 - wob), down];
+      var s = clock % 8200 / 1000, down = Math.max(0, Math.min(1, held(s - .06))), said = ease(GIVE, 3.2, s) * (1 - ease(BACK, 6.85, s));
+      if (before < GIVE && s >= GIVE) splash(90, 1.25); else if (before < BACK && s >= BACK) splash(20, .8);
+      before = s; body.rush = window.PITH_TURN ? 1 : 1 + 2.6 * down;
+      var words = size(Math.round(d.raw + (d.pith - d.raw) * said)); if (tag.textContent !== words) tag.textContent = words; tag.classList.toggle('done', said > .97);
+      return [s, down];
     }
     var end = loop(function (t) {
-      var ms = Math.min(t - last, 50); last = t; body.step(ms); if (sauce) sauce.step(ms / 1000, body);
+      var ms = Math.min(t - last, 50); last = t; body.step(ms); if (stuff) stuff.step(ms / 1000, body);
       if (!body.busy() && !still) clock += ms;
       fit(c); g.viewport(0, 0, c.width, c.height); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
       g.uniformMatrix3fv(R, false, body.m); g.uniform2f(O, body.at[0], body.at[1]); g.uniform2f(S, c.height / c.width, Math.min(1, c.width / c.height) * (d.zoom || 1.12) / far);
       var z = squeeze();
-      if (z[2] > .02 && grey.length) { g.uniform4f(G, grey[0], grey[1], grey[2], 1); g.uniform2f(Z, 1, 1); g.drawArrays(g.TRIANGLES, 0, n * 3); g.clear(g.DEPTH_BUFFER_BIT); }
-      g.uniform4f(G, 0, 0, 0, 0); g.uniform2f(Z, z[0], z[1]); g.drawArrays(g.TRIANGLES, 0, n * 3);
+      // Its old outline stays behind, so you can see how much is gone.
+      if (z[1] > .02) { g.uniform4f(G, under[0] + (grey[0] - under[0]) * z[1], under[1] + (grey[1] - under[1]) * z[1], under[2] + (grey[2] - under[2]) * z[1], 1); g.uniform2f(Z, 0, small); g.drawArrays(g.TRIANGLES, 0, n * 3); g.clear(g.DEPTH_BUFFER_BIT); }
+      g.uniform4f(G, 0, 0, 0, 0); g.uniform2f(Z, z[0], small); g.drawArrays(g.TRIANGLES, 0, n * 3);
     });
     return function () { end(); var x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); };
   };

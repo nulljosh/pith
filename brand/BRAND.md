@@ -3,9 +3,9 @@
 An orange cut in half. The white middle is the pith, and the segments run out from it.
 
 ## The mark
-A slice on a black tile: orange peel, white pith, eight segments, one green leaf.
+The slice from the landing page on a black tile: orange peel, white pith, eight segments, one green leaf, inked and painted like the cartoons.
 
-- `icon.svg` here is the source of truth, and `site/icon.svg` is its copy for the landing nav and the favicon. The README opens with `orange.gif` (`orange-dark.gif` on a dark page): the 3D orange from the landing page being squeezed, filmed from the page itself.
+- `../tools/gen-icon.py` draws it and makes every size: `icon.svg` here and in `site/`, `site/icon-64.png` for a browser tab, `site/icon-180.png` for a phone, and `mac/Pith.icns`. At 64 px it has fewer, thicker lines. At 32 and under it is flat. Change the script, never a copy. The README opens with `orange.gif` (`orange-dark.gif` on a dark page): the 3D orange from the landing page being squeezed, filmed from the page itself.
 - `mark.svg` is the slice alone in `currentColor`, for your own background.
 - Clear space equal to the width of the peel. Smallest size 16 px.
 - Never recolour the slice, tilt it, or put text on the tile.
