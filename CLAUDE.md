@@ -15,7 +15,8 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `src/deep.hpp`: the model for `-s`, the small mode: no sort, one model for the whole block.
 - `src/coder.hpp`: binary arithmetic coder.
 - `src/codec.hpp`: block codec, container format, CRC-32.
-- `examples/bench.sh`: fetches the corpus, compares gzip, bzip2, xz and pith.
+- `examples/bench.sh`: fetches the corpus (Canterbury, Silesia, enwik8 or enwik9), compares gzip, bzip2, xz, bzip3, bsc and pith.
+- `examples/scan.sh`: packs and unpacks one big file and prints the time and peak memory of each.
 - `mac/`: the Mac app, SwiftUI over `src/job.hpp`. `mac/build.sh` builds it, `mac/qa.sh` tests it offscreen and leaves pictures in `build/qa`. `mac/attack.sh` drops harmful files on it (`tools/gen-attacks.py`) and must end ALL PASS. `mac/release.sh` signs the download, `mac/appstore.sh` the App Store package (sandboxed, so it saves in Downloads).
 - `src/job.hpp`: one file packed or unpacked on its own thread, shared by the terminal screen and the Mac app.
 - `src/folder.hpp`: a folder as a marked tar stream and back, cut into blocks where the kind of file changes. Unpacking trusts nothing in it: keep `tests/folder.py` passing.

@@ -1,9 +1,11 @@
 #!/bin/sh
-# Compare pith with gzip, bzip2 and xz.
+# Compare pith with gzip, bzip2, xz, bzip3 and bsc.
 # Usage: examples/bench.sh                fetch the Canterbury corpus, 2.8 MB
 #        examples/bench.sh silesia        fetch the Silesia corpus, 212 MB (takes minutes)
+#        examples/bench.sh enwik8         fetch the first 100 MB of the Large Text Compression Benchmark's text
+#        examples/bench.sh enwik9         the same, 1 GB, the file that benchmark ranks by (takes a long time)
 #        examples/bench.sh <folder>       your own files
-# Set PITH_OPTIONS=-s for the small mode.
+# Set PITH_OPTIONS=-s for the small mode, or PITH_OPTIONS="-s -b 64" for its biggest blocks.
 # Every pith file is unpacked again and compared with the original.
 set -eu
 cd "$(dirname "$0")/.."
@@ -26,6 +28,15 @@ elif [ "$dir" = silesia ]; then
         unzip -qo "$dir.zip" -d "$dir"
         rm -f "$dir.zip"
     fi
+elif [ "$dir" = enwik8 ] || [ "$dir" = enwik9 ]; then
+    name=$dir
+    dir=${TMPDIR:-/tmp}/pith-$name
+    if [ ! -s "$dir/$name" ]; then
+        mkdir -p "$dir"
+        curl -fsSL -o "$dir.zip" "https://mattmahoney.net/dc/$name.zip"
+        unzip -qo "$dir.zip" -d "$dir"
+        rm -f "$dir.zip"
+    fi
 fi
 
 work=$(mktemp -d)
@@ -34,24 +45,27 @@ trap 'rm -rf "${work:?}"' EXIT
 have() { command -v "$1" >/dev/null 2>&1; }
 size() { wc -c < "$1" | tr -d ' '; }
 
-raw=0 gz=0 bz=0 x=0 pi=0
-printf '%-14s %10s %10s %10s %10s %10s\n' file bytes gzip bzip2 xz pith
+raw=0 gz=0 bz=0 x=0 b3=0 bs=0 pi=0
+printf '%-14s %10s %10s %10s %10s %10s %10s %10s\n' file bytes gzip bzip2 xz bzip3 bsc pith
 for f in "$dir"/*; do
     [ -f "$f" ] || continue
-    # the other three at once, a core each, then pith with the machine to itself
-    : > "$work/gzip"; : > "$work/bzip2"; : > "$work/xz"
+    # the other five at once, then pith with the machine to itself
+    : > "$work/gzip"; : > "$work/bzip2"; : > "$work/xz"; : > "$work/bzip3"; : > "$work/bsc"
     have gzip  && gzip -6 -c "$f" > "$work/gzip" &
     have bzip2 && bzip2 -9 -c "$f" > "$work/bzip2" &
     have xz    && xz -6 -T1 -c "$f" > "$work/xz" &
+    have bzip3 && bzip3 -e -c < "$f" > "$work/bzip3" &
+    have bsc   && bsc e "$f" "$work/bsc" >/dev/null &
     wait
     a=$(size "$f") b=$(size "$work/gzip") c=$(size "$work/bzip2") d=$(size "$work/xz")
+    g=$(size "$work/bzip3") h=$(size "$work/bsc")
     # shellcheck disable=SC2086 # options, one per word
     ./pith c ${PITH_OPTIONS:-} "$f" "$work/packed" >/dev/null
     ./pith d "$work/packed" "$work/back" >/dev/null
     cmp -s "$f" "$work/back" || { echo "FAIL $f did not come back the same" >&2; exit 1; }
     e=$(size "$work/packed")
-    printf '%-14s %10d %10d %10d %10d %10d\n' "$(basename "$f")" "$a" "$b" "$c" "$d" "$e"
-    raw=$((raw + a)) gz=$((gz + b)) bz=$((bz + c)) x=$((x + d)) pi=$((pi + e))
+    printf '%-14s %10d %10d %10d %10d %10d %10d %10d\n' "$(basename "$f")" "$a" "$b" "$c" "$d" "$g" "$h" "$e"
+    raw=$((raw + a)) gz=$((gz + b)) bz=$((bz + c)) x=$((x + d)) b3=$((b3 + g)) bs=$((bs + h)) pi=$((pi + e))
 done
-printf '%-14s %10d %10d %10d %10d %10d\n' total "$raw" "$gz" "$bz" "$x" "$pi"
+printf '%-14s %10d %10d %10d %10d %10d %10d %10d\n' total "$raw" "$gz" "$bz" "$x" "$b3" "$bs" "$pi"
 echo "every file came back the same (0 means that tool is not installed)"
