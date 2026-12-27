@@ -49,7 +49,7 @@ Tried in 12.1 and dropped: fetching the model's tables early (no gain) and a sec
 - [ ] 300. A proof, machine checked, that unpack(pack(x)) = x for every input `[fable]`
 - [ ] 400. SIMD and GPU model, 100 MB a second `[fable]`
 - [ ] 500. Learned contexts: the model picks its own tables per file, and still needs nothing shipped `[fable]`
-- [ ] 600. Level with PAQ-class compressors on text, at a hundred times their speed `[fable]`
+- [ ] 600. Level with PAQ-class compressors on text, at a hundred times their speed. `sh examples/paq.sh` measures how far there is to go `[fable]`
 - [ ] 700. An RFC-style format spec and a second, independent implementation that agrees byte for byte `[opus]`
 - [ ] 800. In the package managers people already have, installed with one word `[sonnet]`
 - [ ] 900. A filesystem layer: a folder that is always packed and reads like any other `[opus]`

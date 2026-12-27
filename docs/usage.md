@@ -99,6 +99,7 @@ std::vector<uint8_t> back   = pith::decompress(packed.data(), packed.size());
 
 - [examples/roundtrip.cpp](../examples/roundtrip.cpp): compress and restore a buffer in memory.
 - [examples/logs.sh](../examples/logs.sh): pack a folder of logs and compare it with gzip.
+- [examples/paq.sh](../examples/paq.sh): size and speed on text next to zpaq and paq8px.
 
 ## How it works
 
