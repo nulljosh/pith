@@ -26,7 +26,7 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `linux/deb.sh`: the `.deb`, made by the release workflow. Homebrew is `Formula/pith.rb` and `Casks/pith-app.rb` in `nulljosh/homebrew-tap`: update both after a release. The release number is in `src/main.cpp`, `mac/Info.plist` and `docs/pith.1`.
 - `web/`: the codec for the landing page. `web/build.sh` makes `site/pith.wasm`: run it when `src/` changes, then `node web/test.mjs <files>`. `site/try.js` and `site/try-worker.js` use it.
 - `site/`: the landing page, live with `npx wrangler deploy` from the root. `talk.js` is the presenter and the hecklers, `demos.js` the demo card (`window.PITH_STAGE`), `juice.js` the hero juice, `footer-band.js` the dotted footer, `page.js` the rest. No inline scripts: `site/_headers` forbids them. Bump the `?v=` in `index.html` when one changes.
-- `site/demos/`: real packed files, made by `tools/gen-demos.py` (`tools/gen-orange.py` draws the 3D orange). Every size on the page comes from `list.js`. Public domain or our own only, listed in `SOURCES.md`.
+- `site/demos/`: real packed files, made by `tools/gen-demos.py` (`tools/gen-orange.py`, `gen-wing.py` and `gen-junk.py` draw our 3D models). Every size on the page comes from `list.js`. Public domain or our own only, listed in `SOURCES.md`.
 - `docs/whitepaper.md`: the design and the measured results. `docs/roadmap.md`: what is next. `docs/philosophy.md`: what Pith believes. `docs/soul.md`: its character and voice, for any copy or art.
 
 ## Rules

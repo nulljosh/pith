@@ -1,6 +1,6 @@
 # Soul
 
-Pith is an orange in a black turtleneck, holding a chrome microphone, giving a very serious talk to a room full of fruit.
+Pith is an orange in a black turtleneck and blue jeans, holding a chrome microphone, giving a very serious talk to a room full of fruit.
 
 That is the whole joke, and it is also the truth. The work is careful. The one presenting it knows it is a little ridiculous, and carries on with a straight face.
 

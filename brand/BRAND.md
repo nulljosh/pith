@@ -73,7 +73,7 @@ The speaker, the crowd and the fruit in the air are drawn like a cartoon short f
 - A thick ink line that swells and thins, in dark brown or dark green, never pure black on fruit.
 - Pie-cut eyes, white gloves, noodle arms and legs, flat colour with a soft airbrushed shadow and paper grain.
 - Twelve drawings a second, held on a still frame for reduced motion.
-- The speaker is an orange in a black turtleneck with a chrome microphone. The crowd is other fruit in hats. They are our own characters: never copy one from a film or a game.
+- The speaker is an orange in a black turtleneck, blue jeans and white trainers, with a chrome microphone. The crowd is other fruit in hats. They are our own characters: never copy one from a film or a game.
 - Cartoons are for characters and the fruit around them. A result is always the real thing: a real file, a real screenshot, a real painting.
 - On a black page the ink gets a thin light edge so the turtleneck does not vanish.
 

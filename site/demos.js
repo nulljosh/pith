@@ -167,12 +167,16 @@
     };
     return me;
   }
-  // What comes off a model when it is squeezed or thrown: sauce, chips of rock, sparks or glints of light.
+  // What comes off a model when it is squeezed or thrown: sauce, chips of rock, sparks, glints of light, soap bubbles,
+  // water or scraps of paper.
   var STUFF = {
     sauce: { inks: ['#f97c0c', '#ef6a06', '#ff9518'], fall: 900, drag: .2, life: 9, fast: 300, big: 5.5, shed: 9000 },
     rock: { inks: ['#8f877d', '#6f6961', '#a9a198', '#57524c'], fall: 760, drag: .3, life: 9, fast: 260, big: 5, shed: 4000 },
     spark: { inks: ['#ffd98a', '#ffb347', '#ff8a1f'], fall: 420, drag: 2.2, life: .55, fast: 620, big: 1.2, shed: 5000 },
-    star: { inks: ['#ffc75a', '#9fa8ba', '#ffb347'], fall: 0, drag: 2.4, life: 1.5, fast: 330, big: 6, shed: 2600 }
+    star: { inks: ['#ffc75a', '#9fa8ba', '#ffb347'], fall: 0, drag: 2.4, life: 1.5, fast: 330, big: 6, shed: 2600 },
+    bubble: { inks: ['#8fd3ff', '#b9e6ff', '#ffd1a1'], fall: -170, drag: 2.6, life: 2.4, fast: 420, big: 11, shed: 2600 },
+    drop: { inks: ['#3d9df2', '#6bb8ff', '#2b7fd0'], fall: 900, drag: .2, life: 9, fast: 320, big: 4, shed: 5000 },
+    scrap: { inks: ['#f6f7fa', '#dfe3ea', '#ff9a3d', '#cfd5df'], fall: 260, drag: 1.9, life: 4, fast: 520, big: 5, shed: 3000 }
   };
   function shedder(name) {
     var c = el('canvas'), x = c.getContext('2d'), bits = [], owed = 0, hot = false, K = STUFF[name], R = Math.random;
@@ -210,6 +214,26 @@
         x.fillStyle = p.ink; x.beginPath();
         for (i = 0; i < 8; i++) { var q = i * .7854, r = i % 2 ? k * .22 : k * 1.5; x.lineTo(p.x + Math.cos(q) * r, p.y + Math.sin(q) * r); }
         x.fill();
+      },
+      // A film of soap: a thin rim, a bright patch, and it pops.
+      bubble: function (p) {
+        var near = p.life - p.age, r = p.r * (near < .08 ? 1.35 : 1), wob = 1 + .06 * Math.sin(p.age * 9 + p.a);
+        x.globalAlpha = near < .08 ? near / .08 : 1; x.strokeStyle = p.ink; x.lineWidth = 1.4; x.fillStyle = p.ink + '26';
+        x.beginPath(); x.ellipse(p.x + Math.sin(p.age * 3 + p.t) * 6, p.y, r * wob, r / wob, 0, 0, 6.3); x.fill(); x.stroke();
+        if (r > 4) { x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = r * .16; x.lineCap = 'round'; x.beginPath(); x.arc(p.x + Math.sin(p.age * 3 + p.t) * 6, p.y, r * .64, 3.6, 4.5); x.stroke(); }
+        x.globalAlpha = 1;
+      },
+      drop: function (p) {
+        x.save(); x.translate(p.x, p.y); x.rotate(Math.atan2(p.vy, p.vx)); x.fillStyle = p.ink;
+        x.beginPath(); x.arc(0, 0, p.r, -1.57, 1.57); x.quadraticCurveTo(-p.r * 1.2, p.r * .8, -p.r * 3, 0); x.quadraticCurveTo(-p.r * 1.2, -p.r * .8, 0, -p.r); x.fill();
+        x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.arc(p.r * .2, -p.r * .35, p.r * .25, 0, 6.3); x.fill(); x.restore();
+      },
+      // A bit of paper, turning over as it comes down.
+      scrap: function (p) {
+        var turn = Math.cos(p.age * 7 + p.lean * 9);
+        x.save(); x.translate(p.x + Math.sin(p.age * 4 + p.a) * 8, p.y); x.rotate(p.a * .4 + p.lean); x.scale(1, Math.abs(turn) * .9 + .1);
+        x.globalAlpha = Math.min(1, (p.life - p.age) * 3); x.fillStyle = p.ink; x.fillRect(-p.r, -p.r * .7, p.r * 2, p.r * 1.4);
+        if (turn < 0) { x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(-p.r, -p.r * .7, p.r * 2, p.r * 1.4); } x.restore();
       }
     }[name];
     return {
@@ -368,7 +392,7 @@
     unpack(d).then(function (r) {
       if (mine !== turn) return;
       stage.replaceChildren(); stop = show[tab.show](r.bytes, d) || null;
-      if (set) { var row = el('div', 'set'); set.forEach(function (one, n) { var b = el('button', '', one.name); b.type = 'button'; b.setAttribute('aria-pressed', String(one === d)); b.onclick = function () { open(k, n); if (api.onpick) api.onpick(k, n); }; row.append(b); }); stage.append(row); }
+      if (set) { var row = el('div', 'set'); set.forEach(function (one, n) { var b = el('button', '', one.name); b.type = 'button'; b.setAttribute('aria-pressed', String(one === d)); b.onclick = function () { open(k, n); if (api.onpick) api.onpick(k, n); }; row.append(b); if (one === d) requestAnimationFrame(function () { row.scrollLeft = b.offsetLeft - row.clientWidth / 2 + b.offsetWidth / 2; }); }); stage.append(row); }
       var after = set && set[(j || 0) + 1] || (list[(k + 1) % list.length].set || [list[(k + 1) % list.length]])[0]; if (!still) unpack(after).catch(function () {});
       how.textContent = 'Fetched ' + size(d.pith) + ' and unpacked it here in ' + (r.seconds < .1 ? 'under 0.1' : r.seconds.toFixed(1)) + ' seconds.';
       if (link) URL.revokeObjectURL(link);

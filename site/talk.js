@@ -17,7 +17,17 @@
         'toutatis.stl': ['This is an asteroid. It is not a chicken wing.', 'NASA scanned it. ' + kb(d.raw) + ', now ' + kb(d.pith) + '.'],
         'wing.stl': ['Now this is a chicken wing.', 'Throw it. Mind the sauce.'],
         'wrench.stl': ['NASA emailed this wrench to the space station.', 'With us, the email is ' + less(d) + ' smaller.'],
-        'galileo.stl': ['Galileo. It flew to Jupiter.', less(d) + ' smaller. Same Jupiter.']
+        'galileo.stl': ['Galileo. It flew to Jupiter.', less(d) + ' smaller. Same Jupiter.'],
+        'battery.stl': ['I found this in a drawer. Do not lick it.', less(d) + ' smaller. Still no idea if it works.'],
+        'duck.stl': ['This is a professional demonstration.', 'The duck was ' + kb(d.raw) + '. Now it is ' + kb(d.pith) + '. Quack.'],
+        'cap.stl': ['A bottle cap. I am keeping it.', less(d) + ' smaller. Tiny treasure.'],
+        'bulb.stl': ['I had an idea.', 'This was it. ' + less(d) + ' smaller.'],
+        'pin.stl': ['Nobody walk around barefoot.', kb(d.raw) + ' of pin, down to ' + kb(d.pith) + '.'],
+        'die.stl': ['Roll it. I have all night.', less(d) + ' smaller. The odds have not changed.'],
+        'plunger.stl': ['I can explain.', 'It also makes things fit. ' + less(d) + ' smaller.'],
+        'key.stl': ['This opens something. I forget what.', less(d) + ' smaller. The lock is still lost.'],
+        'teeth.stl': ['Whose are these?', kb(d.raw) + ', down to ' + kb(d.pith) + '. Quite a bite.'],
+        'roll.stl': ['Over. Not under. We are not animals.', less(d) + ' smaller, and not one sheet missing.']
       })[d.file] || ['A 3D model. ' + less(d) + ' smaller.'];
     },
     song: function (d) { return ['A march, from the US Marine Band.', 'Press play. I will not sing.', less(d) + ' smaller, and every note comes back.']; },
@@ -65,7 +75,7 @@
     pen.drawImage(sheet, (k % 8) * fw, (k >> 3) * fh, fw, fh, 0, 0, w, h);
   }
   var pen = cel.getContext('2d'), sheet = new Image(), dark = matchMedia('(prefers-color-scheme: dark)');
-  sheet.onload = function () { shown = -1; drawn(performance.now()); }; sheet.src = 'toon/speaker.webp?v=3';
+  sheet.onload = function () { shown = -1; drawn(performance.now()); }; sheet.src = 'toon/speaker.webp?v=4';
   var many = Math.min(64, Math.ceil(innerWidth / 84) + 2), heads = [];
   for (var i = 0; i < many; i++) {
     var f = document.createElement('i'); f.style.setProperty('--n', (i * 37 % 10) / 10); f.style.setProperty('--h', 116 + (i * 53 % 34) + 'px'); f.style.setProperty('--f', (i * 7 + 3) % 6);
@@ -87,13 +97,15 @@
   }
 
   // ---- the running order. One clock drives it all, and it only runs while the stage is in view.
-  var mode = still || (navigator.connection && navigator.connection.saveData) ? 'paused' : 'auto', at = -1, part = 0, queue = [], line = null, typed = 0, rest = 0, idle = 0, spent = 0, whole = 1, spots = [.06, .72, .3, .06, .8, .4], strolls = 0, held = false;
+  var mode = still || (navigator.connection && navigator.connection.saveData) ? 'paused' : 'auto', at = -1, part = 0, queue = [], line = null, typed = 0, rest = 0, idle = 0, spent = 0, whole = 1, spots = [.06, .72, .3, .06, .8, .4], strolls = 0, drawer = 0, held = false;
   function cost(l) { return l.say.length * 30 + l.hold; }
   function say(text, hold, go) { return { say: text, hold: hold || 1900, go: go }; }
   function items(k) { return list[k].set || [list[k]]; }
   function slide(k, from, before) {
-    var set = items(k), out = (before || []).map(function (t) { return say(t, 1100); });
-    for (var j = from; j < set.length; j++) (function (j) {
+    var set = items(k), out = (before || []).map(function (t) { return say(t, 1100); }), junk = set.map(function (d, j) { return d.gag && d.file !== 'wing.stl' ? j : -1; }).filter(function (j) { return j >= 0; });
+    // One thing from the junk drawer each time round. The rest are there to be picked.
+    var one = junk.length ? junk[drawer++ % junk.length] : -1;
+    for (var j = from; j < set.length; j++) if (junk.indexOf(j) < 0 || j === one) (function (j) {
       LINES[list[k].id](set[j]).forEach(function (t, n, all) { out.push(say(t, n === all.length - 1 ? 2600 : 1700, n === 0 ? function () { at = k; part = j; show.open(k, j); walk(spots[strolls++ % spots.length]); } : null)); });
     })(j);
     queue = out; line = null; spent = 0; whole = out.reduce(function (s, l) { return s + cost(l); }, 0);

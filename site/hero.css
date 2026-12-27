@@ -26,9 +26,10 @@
 .kinds .tabs button[aria-selected="true"] { background: var(--solid); color: var(--on-solid); box-shadow: none; }
 .show { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
 .stage { position: relative; min-height: 440px; overflow: hidden; background: var(--card); }
-.stage canvas, .stage .photo { display: block; width: 100%; height: 100%; }
+/* out of the flow: a canvas sized to its box must never make that box bigger, or the two grow each other for ever */
+.stage canvas, .stage .photo { position: absolute; top: 0; left: 0; display: block; width: 100%; height: 100%; }
 .stage .photo { object-fit: cover; }
-.stage .model { height: calc(100% - 48px); cursor: grab; touch-action: pan-y; } .stage .model:active { cursor: grabbing; }
+.stage .model { height: calc(100% - 88px); cursor: grab; touch-action: pan-y; } .stage .model:active { cursor: grabbing; }
 .stage .wave { padding: 0 24px 32px; box-sizing: border-box; }
 .stage[data-kind="film"] { background: #000; } .stage .reel { object-fit: cover; }
 .stage .game { image-rendering: pixelated; touch-action: none; outline-offset: -2px; background: #000; }
@@ -58,8 +59,8 @@
 .size { position: absolute; left: 24px; top: 20px; font-size: 28px; line-height: 32px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none; } .size.done { color: var(--hot); }
 
 /* which of a set is on, and the talk's own controls */
-.set { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; justify-content: center; gap: 4px; pointer-events: none; }
-.set button { pointer-events: auto; height: 32px; padding: 0 16px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--bg) 80%, transparent); color: var(--sub); font: 500 13px/20px var(--font); cursor: pointer; }
+.set { position: absolute; left: 0; right: 0; bottom: 12px; padding: 0 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; pointer-events: none; }
+.set button { flex: none; pointer-events: auto; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--bg) 80%, transparent); color: var(--sub); font: 500 13px/20px var(--font); cursor: pointer; }
 .set button[aria-pressed="true"] { background: var(--solid); color: var(--on-solid); }
 .kinds .tabs button { position: relative; flex: none; overflow: hidden; }
 .kinds .tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--p, 0%); background: var(--peel); }
@@ -92,7 +93,7 @@
 @media (prefers-reduced-motion: reduce) { .host *, .crowd i, #keep.look { animation: none !important; transition: none; } }
 #walk { max-width: 900px; margin: 0 auto 48px; } #walk #term { height: 240px; }
 @media (max-width: 860px) {
-  .show { grid-template-columns: minmax(0, 1fr); } .stage { min-height: 0; height: 320px; } .size { left: 16px; top: 12px; font-size: 20px; line-height: 24px; } .set button { height: 40px; padding: 0 12px; } .host { --tall: 156px; left: 12px; right: 12px; } .bubble { max-width: min(230px, 56vw); padding: 8px 12px; font-size: 15px; line-height: 20px; border-radius: 18px 18px 18px 4px; } .hero { --peek: .4; } .pause { min-width: 80px; height: 44px; padding: 0 12px; } .heckles button { height: 44px; padding: 0 12px; } .pit { height: 170px; } .tally { padding: 24px 20px; }
+  .show { grid-template-columns: minmax(0, 1fr); } .stage { min-height: 0; height: 320px; } .size { left: 16px; top: 12px; font-size: 20px; line-height: 24px; } .stage .model { height: calc(100% - 56px); } .set { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; pointer-events: auto; } .set button { height: 40px; padding: 0 12px; } .host { --tall: 156px; left: 12px; right: 12px; } .bubble { max-width: min(230px, 56vw); padding: 8px 12px; font-size: 15px; line-height: 20px; border-radius: 18px 18px 18px 4px; } .hero { --peek: .4; } .pause { min-width: 80px; height: 44px; padding: 0 12px; } .heckles button { height: 44px; padding: 0 12px; } .pit { height: 170px; } .tally { padding: 24px 20px; }
   .kinds .bar { padding: 8px; } .kinds .tabs button { padding: 8px 12px; min-height: 44px; } .rise { padding-left: 12px; padding-right: 12px; }
   .what { min-height: 0; } .how { display: none; } .tally .btn { margin-top: 16px; }
 }
@@ -109,4 +110,3 @@
 }
 @media (max-width: 999px) { .copy .cta { display: none; } .lead { max-width: 34ch; } .rise { margin-top: 20px; } }
 @media (max-width: 640px) { .copy { padding-top: 96px; } .hero h1 { font-size: min(12.6vw, 60px); line-height: 1.02; } .lead { margin-top: 12px; font-size: 16px; } .was { font-size: 22px; } .pct b { font-size: 44px; line-height: 48px; } }
-@media (max-width: 380px) { .set { gap: 2px; } .set button { padding: 0 7px; font-size: 12px; } }   /* five models on a small phone */

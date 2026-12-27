@@ -15,6 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BROWN, BLACK = '#4a1703', '#15110f'
 PEEL, DEEP, GLOW = '#ff8412', '#d94a00', '#ffc65c'
 GLOVE, GLOVE_LOW = '#fffdf8', '#cfd4de'
+DENIM, WORN, INDIGO, STITCH = '#4a7ebb', '#a9c8ea', '#22426f', '#f0a040'
 W, H = 530, 484   # one frame of the speaker, who stands with its middle at x = 185
 
 
@@ -161,23 +162,41 @@ def mic(c, x, y, turn):
 def speaker(seed, bob=0, turn=0, say='smile', look=(.25, 0), lid=0, brow=0, left=(92, 292, -150, 'relax'), right=(272, 246, 14, 'fist'),
             feet=((158, 432, 0), (212, 432, 0)), lean=0, squash=0, leaf=0, splat=0, stick=True, bend=0, stride=False):
     c = Cel(W, H, seed, .9, -80, -26)
-    cx, hip = 185 + lean * .4, 352 + bob * .5
-    # legs: noodles, bending outward as the body comes down
+    cx, hip = 185 + lean * .4, 348 + bob * .5
+    # legs: straight blue jeans, turned up once, bending outward as the body comes down
+    legs, navy = [], '#0f1a2e'
     for i, (fx, fy, ft) in enumerate(feet):
         s = -1 if i == 0 else 1
         lift = 432 - fy
-        c.tube([(cx + s * 19, hip - 12), (lerp(cx + s * 19, fx, .5) + s * (6 + bob * .7 + lift * .5), lerp(hip, fy - 16, .55) - lift * .2), (fx, fy - 16)], 8.5, 7.5, '#26272d', BLACK, 5, '#6b6f7c')
+        leg = c.smooth([(cx + s * 20, hip - 12), (lerp(cx + s * 20, fx, .5) + s * (5 + bob * .6 + lift * .4), lerp(hip, fy - 20, .55) - lift * .2), (fx, fy - 20)], False)
+        legs.append(leg)
+        c.tube(leg[::4] + leg[-1:], 17, 15, DENIM, navy, 5.5, WORN)
+        c.line([(x + s * 9, y) for x, y in leg[::7]], 2.6, INDIGO)
+        c.tube([(fx, fy - 27), (fx, fy - 18)], 16.5, 16.5, WORN, navy, 5)
+        c.line([(fx - 13, fy - 22), (fx, fy - 20), (fx + 13, fy - 22)], 1.8, STITCH)
         shoe(c, fx - (14 if stride else 0), fy, ft, 1 if stride else s)
+    # the seat, inked like the rest, then the tops of the legs painted over its lower edge so it is all one garment
+    top, low = 328 + bob * .5, 384 + bob * .4
+    c.blob([(cx - 38, top), (cx - 39, low - 20), (cx - 30, low - 6), (cx - 8, low - 6), (cx, low - 9), (cx + 8, low - 6), (cx + 30, low - 6), (cx + 39, low - 20), (cx + 38, top)], DENIM, navy, 5.5, steady=True)
+    for leg in legs:
+        part = [q for q in leg[:len(leg) * 45 // 100] if q[1] < low + 3]
+        c.tube(part[::4] + part[-1:], 16.4, 15.6, DENIM, 'none', 0)
+    c.blob([(cx - 34, top), (cx - 34, low - 22), (cx, low - 14), (cx + 34, low - 22), (cx + 34, top)], DENIM, None, 0,
+           shade=[([(cx + 12, top), (cx + 44, top), (cx + 44, low - 18), (cx + 28, low - 18), (cx + 24, low - 34)], INDIGO, .5, 7)], light=[(c.oval(cx - 20, low - 26, 8, 12), WORN, .6, 5)])
+    c.line([(cx, top + 12), (cx, low - 3)], 3.4, navy)
+    c.line([(cx + 5, top + 14), (cx + 7, low - 28), (cx + 1, low - 18)], 1.8, STITCH)
+    for s in (-1, 1):
+        c.line([(cx + s * 20, top + 16), (cx + s * 25, top + 30), (cx + s * 36, top + 33)], 2, STITCH)
     sx, sy = cx + lean * .5, 262 + bob
     lx, ly, lt, lp = left
     c.tube([(sx - 34, sy + 4), (lerp(sx - 34, lx, .5) - 18, lerp(sy, ly, .5) + 20 + bend), (lx, ly)], 9, 7.5, '#26272d', BLACK, 5, '#6b6f7c')
     glove(c, lx, ly, lt, lp)
     # the turtleneck
-    c.blob([(sx - 26, 236 + bob), (sx - 46, 276 + bob), (cx - 52, 322 + bob * .7), (cx - 40, 360 + bob * .4), (cx, 370 + bob * .4), (cx + 40, 360 + bob * .4), (cx + 52, 322 + bob * .7), (sx + 46, 276 + bob), (sx + 26, 236 + bob), (sx, 230 + bob)],
-           '#34363e', BLACK, 6.5, shade=[([(sx + 10, 232 + bob), (cx + 66, 270), (cx + 66, 384), (cx - 40, 384), (cx + 14, 346), (cx + 30, 300)], '#0d0d11', .85, 9)],
+    c.blob([(sx - 26, 236 + bob), (sx - 46, 276 + bob), (cx - 51, 310 + bob * .7), (cx - 42, 338 + bob * .5), (cx, 346 + bob * .5), (cx + 42, 338 + bob * .5), (cx + 51, 310 + bob * .7), (sx + 46, 276 + bob), (sx + 26, 236 + bob), (sx, 230 + bob)],
+           '#34363e', BLACK, 6.5, shade=[([(sx + 10, 232 + bob), (cx + 66, 270), (cx + 66, 362), (cx - 40, 362), (cx + 14, 326), (cx + 30, 288)], '#0d0d11', .85, 9)],
            light=[(c.oval(cx - 26, 300 + bob, 11, 32, .12), '#8d93a3', .8, 8)])
     for k in (-26, 0, 26):
-        c.line([(cx + k - 3, 356 + bob * .4 - abs(k) * .14), (cx + k, 366 + bob * .4 - abs(k) * .16)], 3, '#0b0b0e')
+        c.line([(cx + k - 3, 332 + bob * .5 - abs(k) * .14), (cx + k, 342 + bob * .5 - abs(k) * .16)], 3, '#0b0b0e')
     head(c, sx + lean, 146 + bob, turn, squash, say, look, lid, brow, leaf, splat)
     # the roll of the collar sits over the chin
     c.blob([(sx - 32, 232 + bob), (sx - 34, 246 + bob), (sx, 256 + bob), (sx + 34, 246 + bob), (sx + 32, 232 + bob), (sx, 241 + bob)], '#3f424b', BLACK, 5.5,

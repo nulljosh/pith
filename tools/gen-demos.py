@@ -28,6 +28,17 @@ MODELS = [
     dict(name="Wrench", file="wrench.stl", what="A wrench NASA emailed to the space station in 2014, to print there.", alt="A ratchet wrench.", ink=[.72, .74, .78], look=[.4, 1.0], spin=[1, 0, .7], zoom=.98, stuff="spark", gloss=.5),
     dict(name="Galileo", file="galileo.stl", what="Galileo, the spacecraft that orbited Jupiter.", alt="The Galileo spacecraft, with its dish and booms.", ink=[.86, .87, .9], spin=[0, 0, 1.6], mid=[0, 0, .34], stuff="star", gloss=.35),
     dict(name="Wing", file="wing.stl", what="A chicken wing, sauced. Not an asteroid. Throw it.", alt="A chicken drumette covered in orange sauce, the bone sticking out, rolling over.", look=[.5, .35], spin=[1.5, 0, 0], stuff="sauce", gloss=.6, soft=True, gag=True),
+    # the junk drawer, all from tools/gen-junk.py
+    dict(name="Battery", file="battery.stl", what="A battery. It was in the drawer. It is probably flat.", alt="A fat black battery with an orange top and PITH down the side, rolling.", look=[.45, .3], spin=[1.6, 0, 0], stuff="spark", gloss=.7, gag=True),
+    dict(name="Duck", file="duck.stl", what="A rubber duck. Every drawer has one.", alt="A yellow rubber duck with an orange bill, turning.", look=[-.6, .25], stuff="bubble", gloss=.6, gag=True),
+    dict(name="Cap", file="cap.stl", what="A bottle cap. No bottle.", alt="A red bottle cap with a white star, tumbling.", look=[.2, .9], spin=[1.1, 0, .5], zoom=1, stuff="bubble", gloss=.6, gag=True),
+    dict(name="Bulb", file="bulb.stl", what="A light bulb. It may still work.", alt="A light bulb with a screw base, turning.", look=[.3, .15], spin=[.5, .3, 1.2], stuff="star", gloss=.9, gag=True),
+    dict(name="Pin", file="pin.stl", what="A push pin. Mind your thumb.", alt="A blue push pin with a steel point, tumbling.", look=[.3, .5], spin=[.8, .5, .6], stuff="spark", gloss=.6, gag=True),
+    dict(name="Die", file="die.stl", what="One die. The other one is under the couch.", alt="A white die with a red spot for the one, tumbling.", look=[.6, .5], spin=[.7, .9, .4], zoom=1, stuff="scrap", gloss=.5, gag=True),
+    dict(name="Plunger", file="plunger.stl", what="A plunger. We do not talk about it.", alt="A plunger with a red rubber cup and a wooden handle, turning.", look=[.4, .3], spin=[.5, .4, 1], stuff="drop", gloss=.4, soft=True, gag=True),
+    dict(name="Key", file="key.stl", what="A house key. Not to this house.", alt="A brass door key with a round head, turning over.", look=[.4, .5], spin=[.5, .2, 1.1], stuff="star", gloss=.9, gag=True),
+    dict(name="Teeth", file="teeth.stl", what="False teeth. Nobody has asked for them.", alt="A set of false teeth, pink gums and white teeth, a little open.", look=[.35, .2], stuff="drop", gloss=.8, gag=True),
+    dict(name="Roll", file="roll.stl", what="Toilet paper, one sheet loose. Over, not under.", alt="A roll of toilet paper with a loose sheet hanging off the front.", look=[.7, .3], stuff="scrap", gloss=.08, gag=True),
 ]
 PACKED = [("orange.jpg", "a JPEG photo"), ("march.mp3", "an MP3"), ("gertie.mp4", "an MP4")]     # chart only: these are packed already
 
@@ -85,7 +96,7 @@ if __name__ == "__main__":
                 m.update(measure(os.path.join(src, m["file"]), keep))
                 print(m["file"], m["raw"], m["pith"])
             demos.append(dict(id=id, name=name, show=show, set=MODELS))
-            real = [m for m in MODELS if not m.get("gag")]                  # the chart leaves the wing out
+            real = [m for m in MODELS if not m.get("gag")]                  # the chart leaves the wing and the junk out
             both = {k: sum(m[k] for m in real) for k in ("raw", "gzip", "xz", "pith")}
             both["rivals"] = [[r[0], sum(m["rivals"][i][1] for m in real)] for i, r in enumerate(real[0]["rivals"])]
             chart.append((label, f"{len(real)} STL files", both))
