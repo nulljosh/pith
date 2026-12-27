@@ -45,7 +45,9 @@ public:
     }
     void put(const std::string& path) const {
 #ifdef __APPLE__
-        if (!mark.empty() && setxattr(path.c_str(), "com.apple.quarantine", mark.data(), mark.size(), 0, XATTR_NOFOLLOW) != 0)
+        if (mark.empty() || setxattr(path.c_str(), "com.apple.quarantine", mark.data(), mark.size(), 0, XATTR_NOFOLLOW) == 0) return;
+        // An app in a sandbox may not set the mark, but the system has already put one on all it writes.
+        if (getxattr(path.c_str(), "com.apple.quarantine", nullptr, 0, 0, XATTR_NOFOLLOW) <= 0)
             throw std::runtime_error("cannot mark " + path + " as a download");
 #else
         (void)path;
