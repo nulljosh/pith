@@ -10,9 +10,9 @@ extension Color {
                            blue: CGFloat(hex & 255) / 255, alpha: 1)
         })
     }
-    static let accent = Color(0xa84300, 0xff9a3d)
-    static let page = Color(0xffffff, 0x0f1012)
-    static let card = Color(0xf3f4f6, 0x191b1f)
+    static let accent = Color(0xbd4b00, 0xff9a3d)
+    static let page = Color(0xffffff, 0x000000)
+    static let card = Color(0xf5f5f7, 0x161719)
     static let second = Color(0x565b66, 0xa3a8b3)
     static let line = Color(0xe3e5e9, 0x2a2d33)
     static let peel = Color(0xff7a00, 0xff7a00)
@@ -247,8 +247,8 @@ struct Quiet: ButtonStyle {
 /// The 48 point capsule from the brand kit, at Mac size.
 struct Capsuled: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.fontWeight(.semibold).foregroundColor(Color(0xffffff, 0x1f1004))
+        configuration.label.fontWeight(.semibold).foregroundColor(Color(0xffffff, 0x000000))
             .padding(.horizontal, 20).frame(height: 36)
-            .background(Capsule().fill(Color.accent)).opacity(configuration.isPressed ? 0.8 : 1)
+            .background(Capsule().fill(Color(0x000000, 0xffffff))).opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
