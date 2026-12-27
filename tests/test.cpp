@@ -180,6 +180,48 @@ int main() {
     }
     check(chance_ok, "every chance a model gives is one the coder can take");
 
+    // The next piece: two of the shapes. Steps takes from each byte the one a
+    // width earlier, which by then is back as it was, so if every pair of bytes
+    // comes back, every block of every width does.
+    bool pair_ok = true;
+    pith::Shape step;
+    step.kind = pith::Shape::kSteps;
+    step.width = 1;
+    for (int two = 0; two < 65536; two++) {
+        const std::vector<uint8_t> in = {uint8_t(two >> 8), uint8_t(two)};
+        pair_ok = pair_ok && pith::restore(pith::arrange(in.data(), 2, step), step, 2) == in;
+    }
+    check(pair_ok, "steps are undone, for every pair of bytes");
+
+    // Program calls. A change stays inside its own call and leaves what marks it
+    // as one, and calls never overlap, so the way back finds the same ones. That
+    // leaves one call, with every distance it can hold. Its place is added going
+    // and taken off coming back, round the same circle, so one place stands for
+    // all: whichever it is, the sums are every number there is to write down.
+    bool x86_ok = true;
+    for (uint32_t d = 0; d < (uint32_t(1) << 25) && x86_ok; d++) {
+        const uint8_t was[5] = {0xE8, uint8_t(d), uint8_t(d >> 8), uint8_t(d >> 16), uint8_t(d >> 24 ? 0xFF : 0)};
+        uint8_t now[5];
+        std::copy(was, was + 5, now);
+        pith::x86_calls(now, 5, false);
+        x86_ok = now[0] == was[0] && (now[4] == 0 || now[4] == 0xFF);
+        pith::x86_calls(now, 5, true);
+        x86_ok = x86_ok && std::equal(was, was + 5, now);
+    }
+    check(x86_ok, "an x86 call is undone, for every distance");
+
+    bool arm_ok = true;
+    for (uint32_t d = 0; d < (uint32_t(1) << 26) && arm_ok; d++) {
+        const uint8_t was[8] = {0, 0, 0, 0, uint8_t(d), uint8_t(d >> 8), uint8_t(d >> 16), uint8_t(0x94 | d >> 24)};
+        uint8_t now[8];
+        std::copy(was, was + 8, now);
+        pith::arm_calls(now, 8, false);
+        arm_ok = pith::arm_call(pith::arm_word(now + 4));
+        pith::arm_calls(now, 8, true);
+        arm_ok = arm_ok && std::equal(was, was + 8, now);
+    }
+    check(arm_ok, "an ARM call is undone, for every distance");
+
     std::vector<std::pair<std::string, std::vector<uint8_t>>> cases;
     cases.push_back({"empty", {}});
     cases.push_back({"one byte", {42}});
