@@ -161,6 +161,16 @@ struct CountSteps {
 };
 static constexpr CountSteps kSteps;
 
+// How far back a byte is, 0 to 63, on a scale of 0 to 7. Looked up, since it is
+// asked for every bit spelled out and the answer is hard to foresee.
+struct BackSteps {
+    uint8_t t[kWindow];
+    constexpr BackSteps() : t() {
+        for (int at = 0; at < kWindow; at++) t[at] = uint8_t(at < 3 ? at : at < 5 ? 3 : at < 9 ? 4 : at < 17 ? 5 : at < 33 ? 6 : 7);
+    }
+};
+static constexpr BackSteps kBacks;
+
 // Lets another thread watch the work and call it off. The unit is a quarter
 // of an input byte: one for the sort, three for the model.
 struct Progress {
@@ -241,7 +251,7 @@ struct Model {
         int found = 0, ways = 0, back = 0;
         for (; alike && found < 3; found++, alike &= alike - 1) {
             const int at = lowest(alike);
-            if (found == 0) back = at < 3 ? at : at < 5 ? 3 : at < 9 ? 4 : at < 17 ? 5 : at < 33 ? 6 : 7;
+            if (found == 0) back = kBacks.t[at];
             ways |= int(went >> at & 1) << found;
         }
         return size_t((found * 8 + ways) * 8 + back);
