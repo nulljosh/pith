@@ -53,4 +53,4 @@ Tried in 12.1 and dropped: fetching the model's tables early (no gain) and a sec
 - [ ] 700. An RFC-style format spec and a second, independent implementation that agrees byte for byte `[opus]`
 - [ ] 800. In the package managers people already have, installed with one word `[sonnet]`
 - [ ] 900. A filesystem layer: a folder that is always packed and reads like any other `[opus]`
-- [ ] 1000. On the Large Text Compression Benchmark's first page, with the order still starting in the middle `[fable]`
+- [ ] 1000. On the Large Text Compression Benchmark's first page, with the order still starting in the middle. `examples/bench.sh enwik9` gives the size, times and memory an entry needs. Left: a full run, a small enough total, and sending it in `[fable]`
