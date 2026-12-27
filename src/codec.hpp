@@ -28,6 +28,11 @@
 #include "model.hpp"
 #include "records.hpp"
 
+// A web page and Joshua Tree give a program one thread.
+#if defined(__wasm__) && !defined(PITH_ONE_THREAD)
+#define PITH_ONE_THREAD
+#endif
+
 namespace pith {
 
 const uint8_t kVersion = 11;       // release 10, frozen: see tests/frozen
@@ -94,8 +99,8 @@ struct Cursor {
 
 // How many threads to use. 0 asks for one per core.
 inline size_t thread_count(int threads) {
-#if defined(__wasm__)
-    return threads > 0 ? size_t(threads) : 1;  // a web page has one thread to give
+#if defined(PITH_ONE_THREAD)
+    return threads > 0 ? size_t(threads) : 1;
 #else
     return threads > 0 ? size_t(threads) : std::max(1u, std::thread::hardware_concurrency());
 #endif
@@ -126,7 +131,7 @@ struct Spare {
 // with nothing left to do goes to `spare`.
 template <class Job>
 void run_jobs(size_t count, size_t workers, Spare& spare, Job job) {
-#if defined(__wasm__)
+#if defined(PITH_ONE_THREAD)
     (void)workers;
     for (size_t i = 0; i < count; i++) job(i);
     spare.give();
