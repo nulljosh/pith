@@ -23,9 +23,10 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `ios/`: the iPhone and iPad app, on `mac/Model.swift`, `mac/Views.swift` (the parts outside `#if os(macOS)`) and `mac/Bridge.cpp`. `sh ios/build.sh` builds it for the simulator (needs Xcode). CI does not build it.
 - `src/job.hpp`: one file packed or unpacked on its own thread, shared by the terminal screen and the apps.
 - `src/folder.hpp`: a folder as a marked tar stream and back, cut into blocks where the kind of file changes. Unpacking trusts nothing in it: keep `tests/folder.py` passing.
+- `src/look.hpp`: `ls` and `cat`, reading a packed folder where it is, opening only the blocks needed.
 - `src/tui.hpp`: the terminal screen, plain ANSI. `src/files.hpp`: reads a piece at a time, and writes that only land when they are complete.
 - `src/repair.hpp`: `pith r`, every block of a damaged file that can be proven whole. It must never give out a wrong byte.
-- `src/main.cpp`: the `pith` command (`c`, `d`, `r`, `bench`, `tui`). Only `bench` uses zlib.
+- `src/main.cpp`: the `pith` command (`c`, `d`, `r`, `ls`, `cat`, `bench`, `tui`). Only `bench` uses zlib.
 - `bindings/`: C (`pith.h`), Python, Rust and Swift, all over the library `make lib` builds from `bindings/pith.cpp`. `tests/bindings.py` runs the same cases through all four, each by a small program in `tests/bindings/`. It skips a language with no compiler, and says so.
 - `tests/test.cpp`, `tests/cli.sh`, `tests/folder.py`, `tests/bindings.py`, `tests/tui.py` (drives the screen through a pty), `tests/spec.py`: run with `make test`, print PASS or FAIL.
 - `tests/fuzz.cpp`: the libFuzzer target. `make fuzz` runs it for a week (`FUZZ_TIME` in seconds for less), with crashes left in `build/`.

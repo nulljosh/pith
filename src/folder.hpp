@@ -65,6 +65,48 @@ inline std::string with_records(char type, const std::string& body) {
     return header("pax_header", type, body.size(), 0644, 0) + body + std::string(padding(body.size()), '\0');
 }
 
+// Reading it back. Whatever does not add up is refused.
+[[noreturn]] inline void damaged() { throw std::runtime_error("this folder is damaged"); }
+
+inline uint64_t octal(const std::string& h, size_t at, size_t n) {
+    uint64_t v = 0;
+    size_t i = at;
+    for (; i < at + n && h[i] >= '0' && h[i] <= '7'; i++) v = v << 3 | uint64_t(h[i] - '0');
+    if (i == at || (i < at + n && h[i] != '\0' && h[i] != ' ')) damaged();
+    return v;
+}
+inline std::string words(const std::string& h, size_t at, size_t n) { return h.substr(at, std::min(n, h.find('\0', at) - at)); }
+
+inline void check_header(const std::string& h) {
+    unsigned sum = 8 * ' ';
+    for (size_t i = 0; i < h.size(); i++) sum += i >= 148 && i < 156 ? 0 : (unsigned char)h[i];
+    if (h.compare(257, 5, "ustar") != 0 || octal(h, 148, 8) != sum) damaged();
+}
+
+// What a record says about the entry after it.
+struct Long {
+    std::string name, link;
+    uint64_t size = 0;
+    bool has_size = false;
+
+    void read(const std::string& records) {
+        for (size_t at = 0; at < records.size();) {
+            size_t n = 0, i = at;
+            for (; i < records.size() && records[i] >= '0' && records[i] <= '9' && n < records.size(); i++) n = n * 10 + size_t(records[i] - '0');
+            const size_t eq = records.find('=', i);
+            if (n == 0 || n > records.size() - at || records[at + n - 1] != '\n' || records[i] != ' ' || eq >= at + n) damaged();
+            const std::string key = records.substr(i + 1, eq - i - 1), value = records.substr(eq + 1, at + n - eq - 2);
+            if (key == "path") name = value;
+            else if (key == "linkpath") link = value;
+            else if (key == "size") {
+                if (value.empty() || value.size() > 18 || value.find_first_not_of("0123456789") != std::string::npos) damaged();
+                size = std::stoull(value), has_size = true;
+            }
+            at += n;
+        }
+    }
+};
+
 }  // namespace tar
 
 // Reads a folder as one stream. The list is made once, at the start.
@@ -250,29 +292,20 @@ class FolderOutput {
     };
     Download download;
     std::filesystem::path target, part;
-    std::string unit, root, records, long_name, long_link;
+    std::string unit, root, records;
+    tar::Long longer;
     std::vector<Later> folders;
     std::set<std::filesystem::path> made, listed;  // every folder so far, and the ones the stream has named
     std::vector<std::pair<std::filesystem::path, std::string>> links;
-    uint64_t left = 0, big_size = 0;
+    uint64_t left = 0;
     size_t skip = 0;
     FILE* f = nullptr;
     Later file;
-    bool in_records = false, keep_records = false, has_size = false, ended = false, done = false;
+    bool in_records = false, keep_records = false, ended = false, done = false;
 
-    [[noreturn]] static void damaged() { throw std::runtime_error("this folder is damaged"); }
     static void need(bool ok, const std::filesystem::path& p) {
         if (!ok) throw std::runtime_error("cannot write " + p.string());
     }
-
-    static uint64_t octal(const std::string& h, size_t at, size_t n) {
-        uint64_t v = 0;
-        size_t i = at;
-        for (; i < at + n && h[i] >= '0' && h[i] <= '7'; i++) v = v << 3 | uint64_t(h[i] - '0');
-        if (i == at || (i < at + n && h[i] != '\0' && h[i] != ' ')) damaged();
-        return v;
-    }
-    static std::string words(const std::string& h, size_t at, size_t n) { return h.substr(at, std::min(n, h.find('\0', at) - at)); }
 
     // Where a name in the stream belongs. The first part is the folder's own name.
     std::filesystem::path place(std::string name) {
@@ -283,10 +316,10 @@ class FolderOutput {
         for (size_t at = 0, n = 0;; n++) {
             const size_t end = std::min(name.find('/', at), name.size());
             const std::string one = name.substr(at, end - at);
-            if (one.empty() || one == "." || one == ".." || one.find('\0') != std::string::npos) damaged();
+            if (one.empty() || one == "." || one == ".." || one.find('\0') != std::string::npos) tar::damaged();
             if (n > 0) p /= one;
             else if (root.empty()) root = one;
-            else if (root != one) damaged();
+            else if (root != one) tar::damaged();
             if (end == name.size()) return p;
             at = end + 1;
         }
@@ -303,23 +336,6 @@ class FolderOutput {
         }
     }
 
-    void read_records() {
-        for (size_t at = 0; at < records.size();) {
-            size_t n = 0, i = at;
-            for (; i < records.size() && records[i] >= '0' && records[i] <= '9' && n < records.size(); i++) n = n * 10 + size_t(records[i] - '0');
-            const size_t eq = records.find('=', i);
-            if (n == 0 || n > records.size() - at || records[at + n - 1] != '\n' || records[i] != ' ' || eq >= at + n) damaged();
-            const std::string key = records.substr(i + 1, eq - i - 1), value = records.substr(eq + 1, at + n - eq - 2);
-            if (key == "path") long_name = value;
-            else if (key == "linkpath") long_link = value;
-            else if (key == "size") {
-                if (value.empty() || value.size() > 18 || value.find_first_not_of("0123456789") != std::string::npos) damaged();
-                big_size = std::stoull(value), has_size = true;
-            }
-            at += n;
-        }
-    }
-
     void entry() {
         const std::string h = std::move(unit);
         unit.clear();
@@ -327,35 +343,34 @@ class FolderOutput {
             ended = true;
             return;
         }
-        unsigned sum = 8 * ' ';
-        for (size_t i = 0; i < h.size(); i++) sum += i >= 148 && i < 156 ? 0 : (unsigned char)h[i];
-        if (ended || h.compare(257, 5, "ustar") != 0 || octal(h, 148, 8) != sum) damaged();
+        if (ended) tar::damaged();
+        tar::check_header(h);
         const char type = h[156];
-        uint64_t size = octal(h, 124, 12);
+        uint64_t size = tar::octal(h, 124, 12);
         if (type == 'x' || type == 'g') {
-            if (size > (1 << 20)) damaged();
+            if (size > (1 << 20)) tar::damaged();
             in_records = true, keep_records = type == 'x';
             records.clear();
             left = size, skip = tar::padding(size);
             return;
         }
-        std::string name = words(h, 0, 100), link = words(h, 157, 100);
-        const std::string before = words(h, 345, 155);
+        std::string name = tar::words(h, 0, 100), link = tar::words(h, 157, 100);
+        const std::string before = tar::words(h, 345, 155);
         if (!before.empty()) name = before + "/" + name;
-        if (!long_name.empty()) name = long_name;
-        if (!long_link.empty()) link = long_link;
-        if (has_size) size = big_size;
-        long_name.clear(), long_link.clear(), has_size = false;
-        const Later it{place(name), unsigned(octal(h, 100, 8) & 0777), octal(h, 136, 12)};
-        if (it.path == part && type != '5') damaged();
+        if (!longer.name.empty()) name = longer.name;
+        if (!longer.link.empty()) link = longer.link;
+        if (longer.has_size) size = longer.size;
+        longer = tar::Long();
+        const Later it{place(name), unsigned(tar::octal(h, 100, 8) & 0777), tar::octal(h, 136, 12)};
+        if (it.path == part && type != '5') tar::damaged();
         if (it.path != part) make(it.path.parent_path());
         if (type == '5') {
-            if (size != 0) damaged();
+            if (size != 0) tar::damaged();
             make(it.path);
-            if (!listed.insert(it.path).second) damaged();
+            if (!listed.insert(it.path).second) tar::damaged();
             folders.push_back(it);
         } else if (type == '2') {
-            if (size != 0 || link.empty()) damaged();
+            if (size != 0 || link.empty()) tar::damaged();
             links.emplace_back(it.path, link);
         } else if (type == '0' || type == '\0') {
             const int fd = open(it.path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
@@ -368,7 +383,7 @@ class FolderOutput {
             bytes += size;
             if (left == 0) close_file();
         } else {
-            damaged();
+            tar::damaged();
         }
     }
 
@@ -426,7 +441,7 @@ public:
                 left -= k;
                 if (left == 0 && in_records) {
                     in_records = false;
-                    if (keep_records) read_records();
+                    if (keep_records) longer.read(records);
                 } else if (left == 0) {
                     close_file();
                 }
@@ -444,7 +459,7 @@ public:
     }
 
     void finish() {
-        if (!ended || !unit.empty() || folders.size() != made.size()) damaged();
+        if (!ended || !unit.empty() || folders.size() != made.size()) tar::damaged();
         for (const auto& [at, to] : links) need(symlink(to.c_str(), at.c_str()) == 0, at);
         std::sort(folders.begin(), folders.end(), [](const Later& a, const Later& b) { return b.path < a.path; });  // from the inside out
         for (const Later& d : folders) stamp(d);

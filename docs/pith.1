@@ -16,6 +16,12 @@ pith \- compress files from the middle outward
 .B pith r
 .RI [ options ] " in out"
 .br
+.B pith ls
+.RI [ options ] " in"
+.br
+.B pith cat
+.RI [ options ] " in name"
+.br
 .B pith bench
 .RI [ options ] " files"
 .SH DESCRIPTION
@@ -61,6 +67,16 @@ which must not be there already.
 A broken block becomes zeros if its size is known, and is left out if not.
 A folder comes back as a tar file.
 The exit status is 1 if anything was lost.
+.TP
+.B ls
+List the names in a packed folder, without unpacking it.
+.TP
+.B cat
+Write one file from a packed folder to standard output.
+.I name
+is as
+.B ls
+prints it.
 .TP
 .B bench
 Compare size and speed with gzip \-6.
