@@ -777,7 +777,7 @@ int main() {
     glb.insert(glb.end(), points.begin(), points.end());
     glb.insert(glb.end(), corners.begin(), corners.end());
     const std::vector<uint8_t> obj_bytes(obj.begin(), obj.end());
-    for (const std::vector<uint8_t>* in : {&obj_bytes, &glb, &cloud}) {
+    for (const std::vector<uint8_t>* in : std::initializer_list<const std::vector<uint8_t>*>{&obj_bytes, &glb, &cloud}) {
         const std::string name = in == &obj_bytes ? "OBJ" : in == &glb ? "binary glTF" : "point cloud";
         const std::vector<uint8_t> packed_3d = pith::compress(in->data(), in->size());
         check(packed_3d.size() < in->size() && pith::decompress(packed_3d.data(), packed_3d.size()) == *in && round_trip(*in, 7001),
