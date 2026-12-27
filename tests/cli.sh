@@ -29,6 +29,10 @@ cmp "$dir/a" "$dir/b"
 ./pith c -s "$dir/in" "$dir/small"
 ./pith d "$dir/small" - | cmp - "$dir/in"
 [ "$(wc -c < "$dir/small")" -lt "$(wc -c < "$dir/packed")" ] || { echo "FAIL -s is not smaller"; exit 1; }
+./pith c -f "$dir/in" "$dir/fast"
+./pith d "$dir/fast" - | cmp - "$dir/in"
+[ "$(wc -c < "$dir/fast")" -lt "$(wc -c < "$dir/in")" ] || { echo "FAIL -f does not shrink"; exit 1; }
+if ./pith c -f -s "$dir/in" "$dir/nope" 2>/dev/null; then echo "FAIL took -f and -s together"; exit 1; fi
 : > "$dir/empty"; ./pith c "$dir/empty" - | ./pith d - - | cmp - "$dir/empty"
 cp "$dir/in" "$dir/self"
 chmod 600 "$dir/self"

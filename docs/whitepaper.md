@@ -75,6 +75,8 @@ One long walk from the front is smaller than two walks from the middle, but only
 
 **The small mode.** `pith c -s` packs each block the usual way and then a second way, with no sort and one bigger set of guessers for the whole block. It keeps the smaller of the two. It takes about ten times as long.
 
+**The fast mode.** `pith c -f` skips the tidying up, sorts blocks of 1 MB and uses two guessers for each answer, with no judge. The files are bigger. Its speed and sizes are not in the tables below yet.
+
 ## 4. Results
 
 Every number here is a real file that was packed, unpacked and checked against the original. `examples/bench.sh` makes the tables again. Sizes are in bytes.
@@ -153,6 +155,7 @@ file    "PITH"  version (1 byte)
                 11  the usual way
                 12  made with -s
                 13  holds 3D blocks (Pith 12)
+                14  made with -f
         block*
         0x00    check of the whole file
 
@@ -185,6 +188,9 @@ payload what was done before the sort (varint):
         seven streams for STL, four for PLY. Each is:
           raw length (varint)  packed length (varint)
           a payload as above, or the raw bytes if the two lengths are equal
+
+        or, in version 14 only:
+        8 (varint), then the same as for 0, with the walks guessed the fast way
 ```
 
 The seven streams of an STL block are the bytes that are not triangles, one code for each corner (new, one of the likely corners, or far back), how far back, the places of new corners as the difference from the guess, which arrow was guessed, the arrows as the difference from the guess, and the two spare bytes of each triangle. A PLY block has the first three and the numbers of new corners.

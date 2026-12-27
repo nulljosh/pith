@@ -12,6 +12,7 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `src/model.hpp`: the middle-out walk and the model (same as the last byte? if not, spell it out), blended by a mixer. Integer only.
 - `src/direct.hpp`: the model for programs and other binary files, which are walked middle-out but not sorted.
 - `src/deep.hpp`: the model for `-s`, the small mode: no sort, one model for the whole block.
+- `src/fast.hpp`: the model for `-f`, the fast mode: sorted, then two estimates for each answer and no mixer.
 - `src/coder.hpp`: binary arithmetic coder.
 - `src/codec.hpp`: block codec, container format, CRC-32.
 - `examples/bench.sh`: fetches the corpus, compares gzip, bzip2, xz and pith.
@@ -30,7 +31,7 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `docs/whitepaper.md`: the design and the measured results. `docs/roadmap.md`: what is next. `docs/philosophy.md`: what Pith believes. `docs/soul.md`: its character and voice, for any copy or art.
 
 ## Rules
-- The format is version 11 (release 10), 12 for files made with `-s` (release 11), 13 for files with a mesh block (release 12), and frozen. Files in `tests/frozen` must open forever: never remake them. A new idea is a new kind of block beside the old ones, with `kVersion` bumped and older versions still read.
+- The format is version 11 (release 10), 12 for files made with `-s` (release 11), 13 for files with a mesh block (release 12), and frozen. 14 is for files made with `-f`, not released yet: add one to `tests/frozen` when it is. Files in `tests/frozen` must open forever: never remake them. A new idea is a new kind of block beside the old ones, with `kVersion` bumped and older versions still read.
 - Numbers in the README and whitepaper are measured on the Canterbury corpus (11 files, 2,810,784 bytes). Re-run `./pith bench` on it and update both when the codec changes.
 - Say what does not shrink too: JPEG, MP3 and MP4 stay where they are. Half off is for raw files.
 - `tests` does not run by itself on a side branch: `gh workflow run tests --ref <branch>`.

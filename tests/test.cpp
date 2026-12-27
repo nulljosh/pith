@@ -339,6 +339,48 @@ int main() {
     }
     check(silent == 0, "damaged small files are always refused");
 
+    // The fast mode.
+    auto fast = [](const std::vector<uint8_t>& in, size_t block, int threads) {
+        return pith::compress(in.data(), in.size(), block, threads, nullptr, false, true);
+    };
+    const std::vector<uint8_t> text_fast = fast(text, pith::kFastBlock, 1);
+    check(text_fast[4] == pith::kFastVersion && text_fast[kPayload] == 8 && text_fast.size() * 2 < text.size(), "the fast mode shrinks text");
+    bool fast_ok = true;
+    for (const auto& c : cases)
+        for (size_t block : {pith::kFastBlock, size_t(1000), size_t(7)}) {
+            if (block == 7 && c.second.size() > 600) continue;
+            const std::vector<uint8_t> packed_fast = fast(c.second, block, 0);
+            fast_ok = fast_ok && pith::decompress(packed_fast.data(), packed_fast.size()) == c.second;
+        }
+    for (const std::vector<uint8_t>& in : {rows, program, flat}) {
+        const std::vector<uint8_t> packed_fast = fast(in, pith::kDefaultBlock, 0);
+        fast_ok = fast_ok && pith::decompress(packed_fast.data(), packed_fast.size()) == in;
+    }
+    for (int threads : {2, 8}) {
+        const std::vector<uint8_t> cut = fast(text, 9000, threads);
+        fast_ok = fast_ok && cut == fast(text, 9000, 1) && pith::decompress(cut.data(), cut.size(), threads) == text;
+    }
+    check(fast_ok, "the fast mode goes back as it was, on any number of threads");
+    bool fast_refused = true;
+    for (uint8_t version : {pith::kVersion, pith::kSmallVersion, pith::kMeshVersion}) {
+        std::vector<uint8_t> wrong = text_fast;
+        wrong[4] = version;
+        fast_refused = fast_refused && refused(wrong);
+    }
+    mislabelled[4] = pith::kFastVersion;
+    check(fast_refused && refused(mislabelled), "a fast block in an older version is refused, and a small mode block in a fast file");
+    silent = 0;
+    for (int iter = 0; iter < 200; iter++) {
+        std::vector<uint8_t> bad = text_fast;
+        if (iter % 3 == 0) bad.resize(rng() % bad.size());
+        else bad[rng() % bad.size()] ^= uint8_t(1 << (rng() % 8));
+        try {
+            if (pith::decompress(bad.data(), bad.size()) != text) silent++;
+        } catch (const std::exception&) {
+        }
+    }
+    check(silent == 0, "damaged fast files are always refused");
+
     // Our float32 has to agree with the hardware's, one operation at a time.
     bool soft_ok = true;
     auto bits = [](float f) { uint32_t u; memcpy(&u, &f, 4); return u; };

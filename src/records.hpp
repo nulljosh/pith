@@ -19,6 +19,7 @@ namespace pith {
 
 const size_t kMaxWidth = 1024;
 const size_t kStl = 1, kPly = 2;  // widths of a kDirect shape that is a mesh: see mesh.hpp
+const size_t kFast = 1;           // width of a kPlain shape packed the fast way: see fast.hpp
 
 struct Shape {
     enum Kind { kPlain, kColumns, kSteps, kX86, kArm, kLines, kDirect, kDeep };
@@ -34,8 +35,10 @@ struct Shape {
         if (kind == kColumns || kind == kSteps) return s.width > 0 && s.width <= kMaxWidth;
         if (kind == kDeep) return s.width == kPlain || s.width == kX86 || s.width == kArm || s.width == kDirect;
         if (kind == kDirect) return s.width <= kPly;
+        if (kind == kPlain) return s.width <= kFast;
         return s.width == 0;
     }
+    bool fast() const { return kind == kPlain && width == kFast; }
     // Sorted before it is modelled? Programs and the like are not.
     bool sorts() const { return kind != kX86 && kind != kArm && kind != kDirect && kind != kDeep; }
 };

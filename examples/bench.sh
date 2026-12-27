@@ -3,7 +3,7 @@
 # Usage: examples/bench.sh                fetch the Canterbury corpus, 2.8 MB
 #        examples/bench.sh silesia        fetch the Silesia corpus, 212 MB (takes minutes)
 #        examples/bench.sh <folder>       your own files
-# Set PITH_OPTIONS=-s for the small mode.
+# Set PITH_OPTIONS=-s for the small mode, or -f for the fast one.
 # Every pith file is unpacked again and compared with the original.
 set -eu
 cd "$(dirname "$0")/.."

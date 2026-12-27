@@ -18,14 +18,14 @@ static double now() {
     return duration<double>(steady_clock::now().time_since_epoch()).count();
 }
 
-static int bench(int argc, char** argv, size_t block, int threads, bool small) {
+static int bench(int argc, char** argv, size_t block, int threads, bool small, bool fast) {
     printf("%-16s %10s %10s %7s %7s %8s %8s %8s\n", "file", "bytes", "pith", "ratio", "gzip",
            "pack s", "unpack s", "gzip s");
     for (int i = 0; i < argc; i++) {
         Bytes in = read_all(argv[i]);
         if (in.empty()) continue;
         double t0 = now();
-        Bytes packed = pith::compress(in.data(), in.size(), block, threads, nullptr, small);
+        Bytes packed = pith::compress(in.data(), in.size(), block, threads, nullptr, small, fast);
         double t1 = now();
         Bytes back = pith::decompress(packed.data(), packed.size(), threads);
         double t2 = now();
@@ -55,7 +55,8 @@ static int usage(FILE* to = stderr) {
             "       pith c [options] <in> <out>   compress a file or a folder\n"
             "       pith d [options] <in> <out>   decompress\n"
             "       pith bench [options] <files>  compare against gzip -6\n"
-            "options: -b <MiB>  block size, 1 to 64 (default 16)\n"
+            "options: -b <MiB>  block size, 1 to 64 (default 16, or 1 with -f)\n"
+            "         -f        fast: less work, bigger file\n"
             "         -s        smallest file, about ten times slower\n"
             "         -t <n>    threads, 1 to 256 (default one per core)\n"
             "Use - for stdin or stdout. pith --version says which release this is.\n");
@@ -76,9 +77,9 @@ int main(int argc, char** argv) {
         fprintf(stderr, "pith: the screen needs a terminal\n");
         return 1;
     }
-    size_t block = pith::kDefaultBlock;
+    size_t block = 0;  // 0 until -b says
     int threads = 0;
-    bool small = false;
+    bool small = false, fast = false;
     int a = 2;
     for (; a < argc && argv[a][0] == '-' && argv[a][1]; a++) {
         if (strcmp(argv[a], "-b") == 0 && a + 1 < argc) {
@@ -91,19 +92,23 @@ int main(int argc, char** argv) {
             threads = int(t);
         } else if (strcmp(argv[a], "-s") == 0) {
             small = true;
+        } else if (strcmp(argv[a], "-f") == 0) {
+            fast = true;
         } else {
             return usage();
         }
     }
+    if (small && fast) return usage();
+    if (block == 0) block = fast ? pith::kFastBlock : pith::kDefaultBlock;
     try {
-        if (cmd == "bench" && a < argc) return bench(argc - a, argv + a, block, threads, small);
+        if (cmd == "bench" && a < argc) return bench(argc - a, argv + a, block, threads, small, fast);
         if (argc - a != 2) return usage();
         if (cmd != "c" && cmd != "d") return usage();
         if (cmd == "c") {
             Source in(argv[a], argv[a + 1]);
             Output out(argv[a + 1], argv[a]);
             pith::pack_stream([&](uint8_t* to, size_t n) { return in.read(to, n); },
-                              [&](const uint8_t* from, size_t n) { out.write(from, n); }, block, threads, nullptr, small, in.meshes_inside());
+                              [&](const uint8_t* from, size_t n) { out.write(from, n); }, block, threads, nullptr, small, in.meshes_inside(), fast);
             out.finish();
             for (const std::string& name : in.left_out()) fprintf(stderr, "pith: left out %s, which is not a file, a folder or a link\n", printable(name).c_str());
         } else {

@@ -2,7 +2,7 @@
 
 ## Download
 
-Files packed by version 10 open in every later version. Version 10 opens files from later ones unless they were made with `-s`, which needs 11, or hold 3D models, which need 12. Files from before 10 open only with the version that made them.
+Files packed by version 10 open in every later version. Version 10 opens files from later ones unless they were made with `-s`, which needs 11, hold 3D models, which need 12, or were made with `-f`, which needs a release after 12.0.0. Files from before 10 open only with the version that made them.
 
 The [latest release](https://github.com/nulljosh/pith/releases/latest) has the Mac app (macOS 13 or later, Apple silicon and Intel) and a Linux program for x86-64 and arm64 that needs nothing installed.
 
@@ -72,7 +72,8 @@ Options:
 
 | Option | What it does |
 |---|---|
-| `-b <MiB>` | Block size, 1 to 64. Default 16. Bigger blocks pack better, take longer and use more memory; 4 is quicker. For `c` and `bench`. |
+| `-b <MiB>` | Block size, 1 to 64. Default 16, or 1 with `-f`. Bigger blocks pack better, take longer and use more memory; 4 is quicker. For `c` and `bench`. |
+| `-f` | Fast. Less work and a bigger file. It skips the search for tables, lists, programs and 3D models, so those grow the most. Not with `-s`. For `c` and `bench`. |
 | `-s` | The smallest file. About 9 percent smaller on text, and about ten times slower to pack and unpack. For `c` and `bench`. |
 | `-t <n>` | Threads, 1 to 256. Default one per core. The output is the same whatever you pick. |
 

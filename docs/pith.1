@@ -58,7 +58,12 @@ Open the screen, starting in
 .SH OPTIONS
 .TP
 .BI \-b " MiB"
-Block size, 1 to 64. The default is 16.
+Block size, 1 to 64. The default is 16, or 1 with
+.BR \-f .
+.TP
+.B \-f
+Fast. Do less work and make a bigger file. It cannot be used with
+.BR \-s .
 .TP
 .B \-s
 Make the smallest file. It takes about ten times as long, both ways.
