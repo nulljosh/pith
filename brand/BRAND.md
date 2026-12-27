@@ -11,7 +11,7 @@ The slice from the landing page on a black tile: orange peel, white pith, eight 
 - Never recolour the slice, tilt it, or put text on the tile.
 
 ## Name
-Written "Pith" in sentences and `pith` as a command. Never "PITH", except as the four bytes that open a file.
+Written "Pith" in sentences and `pith` as a command. Never "PITH", except as the four bytes that open a file, or lettered on an object in a picture.
 
 ## Colour
 | Role | Light | Dark |

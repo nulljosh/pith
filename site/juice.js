@@ -17,7 +17,7 @@
     w = hero.clientWidth; edge = c.top - at.top; left = c.left - at.left; right = c.right - at.left; h = Math.round(edge + 560);
     radius = half.offsetWidth / 2; cx = r.left - at.left + r.width / 2; cy = r.top - at.top + radius;
     var d = Math.min(devicePixelRatio || 1, 2);
-    sky.width = Math.round(w * d); sky.height = Math.round(h * d); sky.style.height = h + 'px'; pen.setTransform(d, 0, 0, d, 0, 0); blank = true;
+    if (sky.width !== Math.round(w * d) || sky.height !== Math.round(h * d)) { sky.width = Math.round(w * d); sky.height = Math.round(h * d); sky.style.height = h + 'px'; pen.setTransform(d, 0, 0, d, 0, 0); blank = true; sky.style.visibility = 'hidden'; }
   }
 
   // One drop of juice, or one sac of pulp, thrown from a place on the rim.
@@ -71,7 +71,7 @@
       if (up < -.3) shoot(a, 320 + fast * 620, way); else if (Math.random() < .5) burst(1, 280 + fast * 480, way);
     }
     // No juice in the air: wipe the sky once and leave it, or a blank sheet as big as the hero is repainted every frame.
-    if (bitsOf.length || !blank) { pen.clearRect(0, 0, w, h); blank = !bitsOf.length; }
+    if (bitsOf.length || !blank) { pen.clearRect(0, 0, w, h); blank = !bitsOf.length; sky.style.visibility = blank ? 'hidden' : ''; }
     for (var i = bitsOf.length - 1; i >= 0; i--) {
       var p = bitsOf[i], was = p.y;
       p.vy += 1250 * dt; p.vx *= 1 - .35 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.t * dt;

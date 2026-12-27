@@ -14,11 +14,11 @@ import filecmp, html, json, os, re, subprocess, sys, tempfile
 # id, tab, file, how the page shows it, a line about it, words for a screen reader, and its name in the chart
 SHOWN = [
     ("3d", "3D", "", "model", "", "", "3D models"),
-    ("song", "Song", "march.wav", "song", "Jack Tar by Sousa, played by the US Marine Band. A WAV file.", "", "a song, as WAV"),
-    ("picture", "Picture", "orange.bmp", "picture", "An orange, drawn and cut in half. A BMP file.", "A ridged orange beside the same fruit cut in half", "a picture, as BMP"),
-    ("game", "Game", "hohohorde.wasm", "game", "Ho Ho Horde, a whole Christmas game we made.", "Ho Ho Horde, the game. Arrow keys to move, Enter to choose.", "a game"),
-    ("film", "Film", "gertie.y4m", "film", "Gertie the Dinosaur, drawn by hand in 1914.", "Gertie, a dinosaur drawn in ink, moving", "a cartoon, as frames"),
-    ("sheet", "Spreadsheet", "kennedy.xls", "sheet", "A spreadsheet from the Canterbury test set.", "", "a spreadsheet"),
+    ("song", "Song", "march.wav", "song", "Sousa's Jack Tar, US Marine Band, as WAV. FLAC keeps every sample too.", "", "a song, as WAV"),
+    ("picture", "Picture", "orange.bmp", "picture", "An orange cut in half, as BMP. WebP and JPEG XL keep every pixel here.", "A ridged orange beside the same fruit cut in half", "a picture, as BMP"),
+    ("game", "Game", "hohohorde.wasm", "game", "Ho Ho Horde, our Christmas game, with our other games inside.", "Ho Ho Horde, the game. Arrow keys to move, Enter to choose.", "a game"),
+    ("film", "Film", "gertie.y4m", "film", "Gertie the Dinosaur, 1914. FFV1 and H.265 keep every pixel here.", "Gertie, a dinosaur drawn in ink, moving", "a cartoon, as frames"),
+    ("sheet", "Spreadsheet", "kennedy.xls", "sheet", "An old Excel sheet that compressors are tested on.", "", "a spreadsheet"),
     ("text", "Text", "alice.txt", "text", "Alice in Wonderland, the whole book.", "", "a book"),
 ]
 # the 3D tab has a few: name, file, line, words for a screen reader, a colour if the file has none, and where to look from
@@ -29,7 +29,7 @@ MODELS = [
     dict(name="Galileo", file="galileo.stl", what="Galileo, the spacecraft that orbited Jupiter.", alt="The Galileo spacecraft, with its dish and booms.", ink=[.86, .87, .9], spin=[0, 0, 1.6], mid=[0, 0, .34], stuff="star", gloss=.35),
     dict(name="Wing", file="wing.stl", what="A chicken wing, sauced. Not an asteroid. Throw it.", alt="A chicken drumette covered in orange sauce, the bone sticking out, rolling over.", look=[.5, .35], spin=[1.5, 0, 0], stuff="sauce", gloss=.6, soft=True, gag=True),
     # the junk drawer, all from tools/gen-junk.py
-    dict(name="Battery", file="battery.stl", what="A battery. It was in the drawer. It is probably flat.", alt="A fat black battery with an orange top and PITH down the side, rolling.", look=[.45, .3], spin=[1.6, 0, 0], stuff="spark", gloss=.7, gag=True, drawer=True),
+    dict(name="Battery", file="battery.stl", what="A battery. It was in the drawer. It is probably flat.", alt="A fat black battery with an orange top and Pith lettered down the side, rolling.", look=[.45, .3], spin=[1.6, 0, 0], stuff="spark", gloss=.7, gag=True, drawer=True),
     dict(name="Duck", file="duck.stl", what="A rubber duck. Every drawer has one.", alt="A yellow rubber duck with an orange bill, turning.", look=[-.6, .25], stuff="bubble", gloss=.6, gag=True, drawer=True),
     dict(name="Cap", file="cap.stl", what="A bottle cap. No bottle.", alt="A red bottle cap with a white star, tumbling.", look=[.2, .9], spin=[1.1, 0, .5], zoom=1, stuff="bubble", gloss=.6, gag=True, drawer=True),
     dict(name="Bulb", file="bulb.stl", what="A light bulb. It may still work.", alt="A light bulb with a screw base, turning.", look=[.3, .15], spin=[.5, .3, 1.2], stuff="star", gloss=.9, gag=True, drawer=True),
@@ -82,6 +82,31 @@ def best(m):
     return min(m["rivals"], key=lambda r: r[1])
 
 
+def size(n):
+    """As size() in demos.js writes it: halves go up."""
+    return f"{int(n / 1e3 + .5)} KB" if n < 999500 else f"{n / 1e6 + 1e-9:.2f} MB"
+
+
+def card(page, demos):
+    """The demo as it first opens, in the HTML itself: what a slow line or a reader without scripts gets."""
+    d = demos[0]["set"][0]
+    less = 100 * (1 - d["pith"] / d["raw"])
+    said = f"{less:.1f}" if less > 99 or less < 10 else f"{int(less + .5)}"
+    tabs = "".join(f'<button type="button" id="kind-{t["id"]}" data-id="{t["id"]}" role="tab" aria-controls="stage" aria-selected="{"true" if i == 0 else "false"}">{t["name"]}</button>' for i, t in enumerate(demos))
+    field = sorted(d["rivals"] + [["pith", d["pith"], "us"]], key=lambda r: -r[1])
+    bars = "".join(f'<div class="{r[2] if len(r) > 2 else ""}" style="--w:{max(.5, 100 * r[1] / field[0][1]):.1f}"><b>{r[0]}</b><i></i><span>{size(r[1])}</span></div>' for r in field)
+    for pattern, inside in [(r'(<span id="big">)[^<]*(</span>)', size(d["raw"])), (r'(<span id="small">)[^<]*(</span>)', size(d["pith"])),
+                            (r'(<div class="tabs" id="kinds"[^>]*>).*?(</div>)', tabs), (r'(<p class="was" id="was">).*?(</p>)', size(d["raw"])),
+                            (r'(<b id="now">).*?(</b>)', size(d["pith"])), (r'(<span id="pct">).*?(</span>)', said + "% smaller"),
+                            (r'(<p class="what" id="what">).*?(</p>)', html.escape(d["what"])), (r'(<div class="bars" id="sizes">).*?(</div>)(?=<p class="how")', None)]:
+        if inside is None:
+            page, n = re.subn(r'(<div class="bars" id="sizes">).*?(</div>)(?=<p class="how")', lambda k: k[1] + bars + k[2], page)
+        else:
+            page, n = re.subn(pattern, lambda k: k[1] + inside + k[2], page)
+        assert n == 1, "missing from site/index.html: " + pattern
+    return page
+
+
 if __name__ == "__main__":
     os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     src = sys.argv[1]
@@ -122,4 +147,5 @@ if __name__ == "__main__":
     page = open("site/index.html").read()
     page, n = re.subn(r"(<!-- kinds -->\n).*?(    <!-- /kinds -->)", lambda k: k[1] + "\n".join(rows) + "\n" + k[2], page, flags=re.S)
     assert n == 1, "the marks for the chart are missing from site/index.html"
+    page = card(page, demos)
     open("site/index.html", "w").write(page)

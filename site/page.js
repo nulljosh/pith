@@ -10,8 +10,13 @@ document.getElementById('copy').onclick = function () {
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches, timers = [];
   for (var i = 0; i < N; i++) cells.appendChild(document.createElement('i'));
   var el = cells.children;
+  var looking = true, owed = false;
   function later(f, ms) { timers.push(setTimeout(f, ms)); }
   function show(i, state) { if (i < 0 || i >= N) return; el[i].textContent = LINE[i] === ' ' ? '\u00b7' : LINE[i]; el[i].className = state; }
+  // Off screen or in a hidden tab it does not start over; it does when somebody comes back.
+  function again() { if (looking && !document.hidden) run(); else owed = true; }
+  function back() { if (owed && looking && !document.hidden) { owed = false; run(); } }
+  document.addEventListener('visibilitychange', back);
   function run() {
     timers.forEach(clearTimeout); timers = [];
     for (var i = 0; i < N; i++) { el[i].textContent = ''; el[i].className = ''; }
@@ -32,8 +37,11 @@ document.getElementById('copy').onclick = function () {
       term.textContent += '\n' + N + ' bytes, each guessed from the ones just written\n\n$ pith c alice29.txt\n152,089 bytes in, 40,165 out\n$ ';
       term.className = 'cursor';
     }, t);
-    if (!still) later(run, t + 6000);
+    if (!still) later(again, t + 6000);
   }
   document.getElementById('replay').onclick = function () { term.className = ''; run(); };
-  if ('IntersectionObserver' in window && !still) { var io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { io.disconnect(); run(); } }, { threshold: .3 }); io.observe(cells); } else run();
+  if ('IntersectionObserver' in window && !still) {
+    var ran = false;
+    new IntersectionObserver(function (es) { looking = es[0].isIntersecting; if (looking && !ran && es[0].intersectionRatio >= .3) { ran = true; run(); } else back(); }, { threshold: [0, .3] }).observe(cells);
+  } else run();
 })();

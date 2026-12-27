@@ -6,3 +6,10 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Cross-Origin-Opener-Policy: same-origin
+
+/demos/*.pith
+  Cache-Control: public, max-age=31536000, immutable
+/toon/*
+  Cache-Control: public, max-age=31536000, immutable
+/pith.wasm
+  Cache-Control: public, max-age=31536000, immutable

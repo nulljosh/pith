@@ -23,7 +23,8 @@
 <link rel="preload" href="/fonts/PithSans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tokens.css?v=3">
 <link rel="stylesheet" href="landing.css?v=15">
-<link rel="stylesheet" href="hero.css?v=21">
+<link rel="stylesheet" href="hero.css?v=22">
+  <link rel="preload" as="image" href="toon/speaker.webp?v=4">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -38,7 +39,7 @@
 <main id="main">
 <header class="hero">
   <div class="bits" aria-hidden="true">
-    <i class="bit" style="--x:-7%;--y:80%;--s:230px;--px:-22%;--py:50%" data-far="0.85" data-turn="0.1"><b style="--b:0"></b></i>
+    <i class="bit wide" style="--x:-7%;--y:80%;--s:230px" data-far="0.1" data-turn="0.1"><b style="--b:0"></b></i>
     <i class="bit" style="--x:89%;--y:4%;--s:200px;--px:88%;--py:-1%" data-far="0.7" data-turn="-0.09"><b style="--b:0"></b></i>
     <i class="bit" style="--x:31%;--y:9%;--s:84px;--px:4%;--py:3%" data-far="0.32" data-turn="0.16"><b style="--b:0"></b></i>
     <i class="bit wide" style="--x:3%;--y:9%;--s:92px" data-far="0.42" data-turn="-0.14"><b style="--b:0"></b></i>
@@ -59,9 +60,9 @@
   <div class="rise">
     <div class="half" aria-hidden="true"><img src="toon/orange.webp?v=1" width="1280" height="1280" alt="" fetchpriority="high"></div>
     <div class="demo kinds" id="demo">
-      <div class="bar"><div class="tabs" id="kinds" role="tablist" aria-label="Kinds of file"></div><button type="button" class="pause" id="pause">Pause</button></div>
+      <div class="bar"><div class="tabs" id="kinds" role="tablist" aria-label="Kinds of file"><button type="button" id="kind-3d" data-id="3d" role="tab" aria-controls="stage" aria-selected="true">3D</button><button type="button" id="kind-song" data-id="song" role="tab" aria-controls="stage" aria-selected="false">Song</button><button type="button" id="kind-picture" data-id="picture" role="tab" aria-controls="stage" aria-selected="false">Picture</button><button type="button" id="kind-game" data-id="game" role="tab" aria-controls="stage" aria-selected="false">Game</button><button type="button" id="kind-film" data-id="film" role="tab" aria-controls="stage" aria-selected="false">Film</button><button type="button" id="kind-sheet" data-id="sheet" role="tab" aria-controls="stage" aria-selected="false">Spreadsheet</button><button type="button" id="kind-text" data-id="text" role="tab" aria-controls="stage" aria-selected="false">Text</button></div><button type="button" class="pause" id="pause">Pause</button></div>
       <div class="show"><div class="stage" id="stage" role="tabpanel"></div>
-        <div class="tally"><p class="was" id="was"></p><p class="pct"><b id="now"></b><span id="pct"></span></p><p class="what" id="what"></p><div class="bars" id="sizes"></div><p class="how" id="how" role="status"></p><a class="btn quiet" id="keep" hidden>Save the original</a></div>
+        <div class="tally"><p class="was" id="was">1.22 MB</p><p class="pct"><b id="now">119 KB</b><span id="pct">90% smaller</span></p><p class="what" id="what">An orange, cut open. The colours are in the file.</p><div class="bars" id="sizes"><div class="" style="--w:100.0"><b>gzip</b><i></i><span>482 KB</span></div><div class="" style="--w:88.7"><b>zstd</b><i></i><span>428 KB</span></div><div class="" style="--w:77.6"><b>Brotli</b><i></i><span>374 KB</span></div><div class="" style="--w:73.1"><b>xz</b><i></i><span>352 KB</span></div><div class="us" style="--w:24.7"><b>pith</b><i></i><span>119 KB</span></div></div><p class="how" id="how" role="status"></p><a class="btn quiet" id="keep" hidden>Save the original</a></div>
       </div>
     </div>
     <div class="heckles" role="group" aria-label="Heckle the speaker"><button type="button" data-heckle="boo">Boo</button><button type="button" data-heckle="clap">Clap</button><button type="button" data-heckle="fast">Is it fast?</button><button type="button" data-heckle="gzip">Who beats you?</button><button type="button" data-heckle="prove">Prove it</button></div>
@@ -178,13 +179,13 @@
   <p class="fine">Pith 12 &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC &middot; <a href="/privacy">Privacy</a></p>
   <div class="word-band" aria-hidden="true"><canvas class="word-canvas"></canvas></div>
 </footer>
-<script src="demos/list.js?v=7" defer></script>
-<script src="demos.js?v=15" defer></script>
+<script src="demos/list.js?v=8" defer></script>
+<script src="demos.js?v=16" defer></script>
 <script src="motion.js?v=3" defer></script>
-<script src="juice.js?v=5" defer></script>
-<script src="talk.js?v=12" defer></script>
+<script src="juice.js?v=6" defer></script>
+<script src="talk.js?v=13" defer></script>
 <script src="footer-band.js?v=2" defer></script>
 <script src="try.js?v=3" defer></script>
-<script src="page.js?v=1" defer></script>
+<script src="page.js?v=9" defer></script>
 </body>
 </html>
