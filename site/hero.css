@@ -150,12 +150,13 @@
 /* equal gutters until the card reaches its full width */
 @media (min-width: 1000px) and (max-width: 1485px) { .rise { padding-right: 32px; } .rise > .host { right: 32px; } }
 /* a laptop's window is short: a smaller speaker and a tighter card, so all of it is on the screen with the crowd under it */
-@media (min-width: 1000px) and (max-height: 960px) {
+@media (min-width: 1000px) and (max-height: 1079px) {
   .rise { margin-top: 52px; } .host { --tall: 170px; } .stage { min-height: 416px; }
   .tally { min-height: 416px; padding: 18px 24px 16px; } .size { top: 18px; left: 24px; }
   .pct b { font-size: 44px; line-height: 48px; } .what { margin-top: 8px; } .tally .bars { margin-top: 12px; } .how { margin: 6px 0 8px; }
   .pit { height: 196px; }
 }
+.stage .size { z-index: 2; }   /* what flies off a model never hides its size */
 /* until the talk is running its buttons would do nothing, so they wait, keeping their room */
 .demo:not([data-mode]) .pause, .demo:not([data-mode]) ~ .heckles { visibility: hidden; }
 /* a narrow laptop: the row of chips fits the stage */
