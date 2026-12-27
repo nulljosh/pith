@@ -15,21 +15,24 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `src/coder.hpp`: binary arithmetic coder.
 - `src/codec.hpp`: block codec, container format, CRC-32.
 - `examples/bench.sh`: fetches the corpus, compares gzip, bzip2, xz and pith.
-- `examples/`, `docs/usage.md`, `icon.svg`, `brand/`.
 - `mac/`: the Mac app, SwiftUI over `src/job.hpp`. `mac/build.sh` builds it, `mac/qa.sh` tests it offscreen and leaves pictures in `build/qa`.
 - `src/job.hpp`: one file packed or unpacked on its own thread, shared by the terminal screen and the Mac app.
 - `src/folder.hpp`: a folder as a marked tar stream and back, cut into blocks where the kind of file changes. Unpacking trusts nothing in it: keep `tests/folder.py` passing.
 - `src/tui.hpp`: the terminal screen, plain ANSI. `src/files.hpp`: reads a piece at a time, and writes that only land when they are complete.
 - `src/main.cpp`: the `pith` command (`c`, `d`, `bench`, `tui`). Only `bench` uses zlib.
 - `tests/test.cpp`, `tests/cli.sh`, `tests/folder.py`, `tests/tui.py` (drives the screen through a pty): run with `make test`, print PASS or FAIL.
-- `book/*.md`: The Pith Book. `python3 tools/gen-book.py` makes `site/book/`, `--fill` writes in what the programs print, `--pdf` prints it (do that before a deploy). A release that changes how pith works gets its lines there. `book/plates.json` has the CC0 picture for each chapter (`tools/gen-plates.py` cuts them).
+- `book/book.md`: The Pith Book, a picture book: one idea a page, 80 words at most. `python3 tools/gen-book.py` makes `site/book/index.html`, and `make test` fails if it is stale. `book/plates.json` has the CC0 picture for each page (`tools/gen-plates.py` cuts them).
 - `brand/BRAND.md`: colour, Pith Sans (`tools/gen-font.py`), pictures. `site/tokens.css` is the source; copy it to `brand/` and `site/brand/`.
 - `linux/deb.sh`: the `.deb`, made by the release workflow. Homebrew is `Formula/pith.rb` and `Casks/pith-app.rb` in `nulljosh/homebrew-tap`: update both after a release. The release number is in `src/main.cpp`, `mac/Info.plist` and `docs/pith.1`.
 - `web/`: the codec for the landing page. `web/build.sh` makes `site/pith.wasm`: run it when `src/` changes, then `node web/test.mjs <files>`. `site/try.js` and `site/try-worker.js` use it.
-- `docs/whitepaper.md`: the design and the measured results.
+- `site/`: the landing page, live with `npx wrangler deploy` from the root. `talk.js` is the presenter and the hecklers, `demos.js` the demo card (`window.PITH_STAGE`), `juice.js` the hero juice, `footer-band.js` the dotted footer. Bump the `?v=` in `index.html` when one changes.
+- `site/demos/`: real packed files, made by `tools/gen-demos.py` (`tools/gen-orange.py` draws the 3D orange). Every size on the page comes from `list.js`. Public domain or our own only, listed in `SOURCES.md`.
+- `docs/whitepaper.md`: the design and the measured results. `docs/roadmap.md`: what is next.
 
 ## Rules
 - The format is version 11 (release 10), 12 for files made with `-s` (release 11), 13 for files with a mesh block (release 12), and frozen. Files in `tests/frozen` must open forever: never remake them. A new idea is a new kind of block beside the old ones, with `kVersion` bumped and older versions still read.
 - Numbers in the README and whitepaper are measured on the Canterbury corpus (11 files, 2,810,784 bytes). Re-run `./pith bench` on it and update both when the codec changes.
+- Say what does not shrink too: JPEG, MP3 and MP4 stay where they are. Half off is for raw files.
+- `tests` does not run by itself on a side branch: `gh workflow run tests --ref <branch>`.
 - The decoder must refuse damaged input, never crash. Keep the damage test passing.
 - No TV show references anywhere: not in the repo, the site or the GitHub description.

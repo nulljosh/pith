@@ -5,7 +5,7 @@ An orange cut in half. The white middle is the pith, and the segments run out fr
 ## The mark
 A slice on a black tile: orange peel, white pith, eight segments, one green leaf.
 
-- `../icon.svg` is the source of truth. The README, the landing nav and the favicon all use it.
+- `../icon.svg` is the source of truth. The landing nav and the favicon use it. The README opens with `orange.gif` (`orange-dark.gif` on a dark page): the 3D orange from the landing page being squeezed, filmed from the page itself.
 - `mark.svg` is the slice alone in `currentColor`, for your own background.
 - Clear space equal to the width of the peel. Smallest size 16 px.
 - Never recolour the slice, tilt it, or put text on the tile.

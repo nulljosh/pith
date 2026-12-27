@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: make test
-      - run: node web/test.mjs src/codec.hpp book/05-*.md pith tests/frozen/small-rows.pith
+      - run: node web/test.mjs src/codec.hpp book/book.md pith tests/frozen/small-rows.pith
       - if: runner.os == 'Linux'
         run: |
           sh linux/deb.sh

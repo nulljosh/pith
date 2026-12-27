@@ -156,7 +156,7 @@
     }
     var end = loop(function (t) {
       if (!held && !still) clock += Math.min(t - last, 50);
-      if (!held && !still) a += Math.min(t - last, 50) * .0004; last = t;
+      if (!held && !still) a += Math.min(t - last, 50) * (window.PITH_TURN || .0004); last = t;   // the README film sets PITH_TURN so one turn is one squeeze
       fit(c); g.viewport(0, 0, c.width, c.height); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
       g.uniform4f(R, Math.cos(a), Math.sin(a), Math.cos(e), Math.sin(e)); g.uniform2f(S, c.height / c.width, Math.min(1, c.width / c.height) * 1.12 / far);
       var z = squeeze();

@@ -1,10 +1,10 @@
-<img src="icon.svg" width="80" alt="Pith logo">
+<picture><source media="(prefers-color-scheme: dark)" srcset="brand/orange-dark.gif"><img src="brand/orange.gif" width="640" alt="A 3D orange of 1.22 MB squeezed down to 119 KB, then back again"></picture>
 
 # pith
 
 [![tests](https://img.shields.io/github/actions/workflow/status/nulljosh/pith/test.yml?label=tests)](https://github.com/nulljosh/pith/actions) ![license](https://img.shields.io/badge/license-Apache%202.0-blue) ![ratio](https://img.shields.io/badge/Canterbury%20corpus-up%20to%208.08x-orange)
 
-Middle-out compression. Pith starts at the middle of a file and works outward both ways at once, guessing each byte from the ones it has just written.
+Middle-out compression. Pith starts at the middle of a file and works outward both ways at once, guessing each byte from the ones it has just written. Every byte comes back.
 
 | Canterbury corpus | Bytes | Ratio |
 |---|---:|---:|
@@ -14,7 +14,15 @@ Middle-out compression. Pith starts at the middle of a file and works outward bo
 | bzip2 -9 | 542,710 | 5.18 |
 | gzip -6 | 731,193 | 3.84 |
 
-Lossless, and checked: every file carries a checksum of the original. It packs 3 to 4 MB a second on one core, or 0.8 for programs, which get a deeper model. It uses two for a small file and four past 16 MiB. `-s` makes the smallest file and takes about ten times as long. gzip is still far quicker.
+| 3D models (STL) | Bytes | Smaller by |
+|---|---:|---:|
+| **pith**, from version 12 | 431,207 | 88% |
+| xz | 984,304 | 72% |
+| gzip | 1,440,311 | 58% |
+
+That is four models, 3,465,986 bytes: an orange, an asteroid, a wrench and a spacecraft. JPEG, MP3 and MP4 files are packed already and barely shrink.
+
+It packs 3 to 4 MB a second on one core, or 0.8 for programs. `-s` makes the smallest file and takes about ten times as long. gzip is still far quicker.
 
 Run `brew install nulljosh/tap/pith`, or make it yourself:
 
@@ -27,4 +35,4 @@ make
 examples/bench.sh             # rebuild the table above
 ```
 
-[The Pith Book](https://pith.jaybulb.com/book/) · [Usage](docs/usage.md) · [Whitepaper](docs/whitepaper.md) · [Examples](examples)
+[The Pith Book](https://pith.jaybulb.com/book/) · [Usage](docs/usage.md) · [Whitepaper](docs/whitepaper.md) · [Roadmap](docs/roadmap.md) · [Examples](examples)
