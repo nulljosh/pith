@@ -47,9 +47,9 @@
 .was { color: var(--sub); font-size: 28px; line-height: 32px; font-weight: 600; text-decoration: line-through; text-decoration-thickness: 2px; font-variant-numeric: tabular-nums; }
 .pct { font-size: 17px; line-height: 24px; font-weight: 600; color: var(--hot); } .pct b { display: block; color: var(--text); font-size: 56px; line-height: 60px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .what { margin-top: 12px; min-height: 48px; color: var(--sub); font-size: 15px; line-height: 22px; }
-.tally .bars { width: 100%; margin: 24px 0 0; gap: 8px; }
-.tally .bars div { grid-template-columns: 72px 1fr 64px; font-size: 14px; }
-.tally .bars i { height: 16px; border-radius: 0 4px 4px 0; transition: width .4s ease; }
+.tally .bars { width: 100%; margin: 20px 0 0; gap: 4px; }
+.tally .bars div { grid-template-columns: 72px 1fr 64px; font-size: 13px; line-height: 18px; }
+.tally .bars i { height: 10px; border-radius: 0 4px 4px 0; transition: width .4s ease; }
 .js .tally .bars i { transform: none; }
 .how { margin: 16px 0 24px; min-height: 40px; color: var(--sub); font-size: 13px; line-height: 20px; }
 .tally .btn { margin-top: auto; } .tally .btn[hidden] { display: inline-flex; visibility: hidden; }

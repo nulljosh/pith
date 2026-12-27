@@ -36,7 +36,12 @@
     prove: ['Save the original and compare. I will wait.', 'Every byte. There is a checksum and everything.']
   };
   var POKE = ['Hey. I am working.', 'That tickles.', 'You will get juice on the slides.'];
-  function rival(d) { return 'gzip gets this to ' + kb(d.gzip) + '. I get ' + kb(d.pith) + '. Sit down.'; }
+  var ONLY = { song: 'It only does songs.', picture: 'It only does pictures.', film: 'It only does film.' };
+  function rival(d, kind) {
+    var r = (d.rivals || [['gzip', d.gzip]]).slice().sort(function (a, b) { return a[1] - b[1]; })[0];
+    if (r[1] < d.pith) return r[0] + ' gets this to ' + kb(r[1]) + '. I get ' + kb(d.pith) + '. ' + (ONLY[kind] || 'Fine.') + ' I am working on it.';
+    return 'The best of the rest is ' + r[0] + ', at ' + kb(r[1]) + '. I get ' + kb(d.pith) + '. Sit down.';
+  }
 
   // ---- the speaker, and the crowd
   var host = document.createElement('div'); host.className = 'host';
@@ -146,7 +151,7 @@
     o.animate([{ transform: 'translate(' + x0 + 'px,' + y0 + 'px) rotate(0)', easing: 'cubic-bezier(.2,.7,.5,1)' }, { transform: 'translate(' + (x0 + x1) / 2 + 'px,' + top + 'px) rotate(260deg)', easing: 'cubic-bezier(.5,0,.8,.4)' }, { transform: 'translate(' + x1 + 'px,' + y1 + 'px) rotate(520deg)' }], { duration: 620 }).onfinish = function () { o.remove(); hit(); if (window.pithSplash) window.pithSplash(x1, y1); };
   }
   function hit() { host.classList.remove('hit'); void host.offsetWidth; host.classList.add('hit'); clearTimeout(hit.t); hit.t = setTimeout(function () { host.classList.remove('hit'); }, 1900); reply(pick(HECKLE.boo)); }
-  var SAID = { boo: 'Boo!', clap: 'Woo!', fast: 'Is it fast?', gzip: 'What about gzip?', prove: 'Prove it!' };
+  var SAID = { boo: 'Boo!', clap: 'Woo!', fast: 'Is it fast?', gzip: 'Who beats you?', prove: 'Prove it!' };
   document.querySelector('.heckles').addEventListener('click', function (e) {
     var b = e.target.closest('[data-heckle]'); if (!b) return;
     var what = b.dataset.heckle, head = shout(SAID[what]);

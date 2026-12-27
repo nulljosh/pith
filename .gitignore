@@ -2,4 +2,3 @@ pith
 build/
 node_modules/
 .wrangler/
-site/book/print.html

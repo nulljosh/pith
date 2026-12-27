@@ -217,7 +217,8 @@
     stage.setAttribute('aria-labelledby', 'kind-' + tab.id);
     var less = 100 * (1 - d.pith / d.raw);
     pct.textContent = (less > 99 || less < 10 ? less.toFixed(1) : Math.round(less)) + '% smaller'; was.textContent = size(d.raw); after_.textContent = size(d.pith); what.textContent = d.what;
-    bars.replaceChildren(row('', 'as it was', d.raw, d.raw), row('', 'gzip', d.gzip, d.raw), row('', 'xz', d.xz, d.raw), row('us', 'pith', d.pith, d.raw));
+    // Everyone at their strongest, the biggest file first. Where pith lands is where it lands.
+    bars.replaceChildren.apply(bars, (d.rivals || [['gzip', d.gzip], ['xz', d.xz]]).concat([['pith', d.pith, 'us']]).sort(function (a, b) { return b[1] - a[1]; }).map(function (r) { return row(r[2] || '', r[0], r[1], d.raw); }));
     stage.replaceChildren(el('p', 'sorry', 'Unpacking')); stage.dataset.kind = tab.show; how.textContent = 'Fetching ' + size(d.pith) + '.'; save.hidden = true;
     unpack(d).then(function (r) {
       if (mine !== turn) return;

@@ -3,9 +3,12 @@
 
     make && python3 tools/gen-demos.py <folder with the files named below>
 
-Packs each file with ./pith, checks that it comes back the same, measures gzip -9 and the smaller of xz -9 and -9e beside it, writes
-site/demos/*.pith and site/demos/list.js, and puts the chart into site/index.html between its two marks. Where each file
-came from is in site/demos/SOURCES.md."""
+Packs each file with ./pith, checks that it comes back the same, and measures the others beside it, each at its
+strongest: gzip -9, zstd --ultra -22, brotli -q 11 -w 24 and the smaller of xz -9 and -9e. A song, a picture and a film
+also meet the lossless formats made for them: FLAC, WebP and JPEG XL, FFV1 and H.265. Those keep every sample or pixel,
+not the file's own bytes, and they win where they win: the page shows it. Needs zstd, brotli, flac, cwebp, cjxl and
+ffmpeg. Writes site/demos/*.pith and site/demos/list.js, and puts the chart into site/index.html between its two marks.
+Where each file came from is in site/demos/SOURCES.md."""
 import filecmp, html, json, os, re, subprocess, sys, tempfile
 
 # id, tab, file, how the page shows it, a line about it, words for a screen reader, and its name in the chart
@@ -32,13 +35,39 @@ def out(*cmd):
     return len(subprocess.run(cmd, check=True, stdout=subprocess.PIPE).stdout)
 
 
-def measure(path, keep=None):
+def made(to, *cmd):
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return os.path.getsize(to)
+
+
+def own(path, show, tmp):
+    """The lossless formats made for this kind of file, as [name, bytes]."""
+    t = lambda name: os.path.join(tmp, name)
+    if show == "song":
+        return [["FLAC", made(t("a.flac"), "flac", "-8", "-e", "-p", "-s", "-f", "-o", t("a.flac"), path)]]
+    if show == "picture":
+        made(t("p.png"), "ffmpeg", "-v", "error", "-y", "-i", path, t("p.png"))
+        return [["WebP", made(t("p.webp"), "cwebp", "-quiet", "-lossless", "-z", "9", t("p.png"), "-o", t("p.webp"))],
+                ["JPEG XL", made(t("p.jxl"), "cjxl", t("p.png"), t("p.jxl"), "-d", "0", "-e", "9", "--quiet")]]
+    if show == "film":
+        return [["FFV1", made(t("f.mkv"), "ffmpeg", "-v", "error", "-y", "-i", path, "-c:v", "ffv1", "-level", "3", "-coder", "1", "-context", "1", "-g", "600", t("f.mkv"))],
+                ["H.265", made(t("h.mkv"), "ffmpeg", "-v", "error", "-y", "-i", path, "-c:v", "libx265", "-x265-params", "lossless=1:log-level=none", "-preset", "veryslow", t("h.mkv"))]]
+    return []
+
+
+def measure(path, keep=None, show=""):
     with tempfile.TemporaryDirectory() as tmp:
         packed, back = keep or os.path.join(tmp, "p"), os.path.join(tmp, "b")
         subprocess.run(["./pith", "c", path, packed], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.run(["./pith", "d", packed, back], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         assert filecmp.cmp(path, back, shallow=False), path + " came back different"
-        return dict(raw=os.path.getsize(path), gzip=out("gzip", "-9", "-n", "-c", path), xz=min(out("xz", "-9", "-c", path), out("xz", "-9e", "-c", path)), pith=os.path.getsize(packed))
+        m = dict(raw=os.path.getsize(path), gzip=out("gzip", "-9", "-n", "-c", path), xz=min(out("xz", "-9", "-c", path), out("xz", "-9e", "-c", path)), pith=os.path.getsize(packed))
+        m["rivals"] = [["gzip", m["gzip"]], ["zstd", out("zstd", "--ultra", "-22", "-q", "-c", path)], ["Brotli", out("brotli", "-q", "11", "-w", "24", "-c", path)], ["xz", m["xz"]]] + own(path, show, tmp)
+        return m
+
+
+def best(m):
+    return min(m["rivals"], key=lambda r: r[1])
 
 
 if __name__ == "__main__":
@@ -55,12 +84,14 @@ if __name__ == "__main__":
                 m.update(measure(os.path.join(src, m["file"]), keep))
                 print(m["file"], m["raw"], m["pith"])
             demos.append(dict(id=id, name=name, show=show, set=MODELS))
-            chart.append((label, f"{len(MODELS)} STL files", {k: sum(m[k] for m in MODELS) for k in ("raw", "gzip", "xz", "pith")}))
+            both = {k: sum(m[k] for m in MODELS) for k in ("raw", "gzip", "xz", "pith")}
+            both["rivals"] = [[r[0], sum(m["rivals"][i][1] for m in MODELS)] for i, r in enumerate(MODELS[0]["rivals"])]
+            chart.append((label, f"{len(MODELS)} STL files", both))
             continue
         keep = f"site/demos/{file}.pith"
         if os.path.exists(keep):
             os.remove(keep)
-        m = measure(os.path.join(src, file), keep)
+        m = measure(os.path.join(src, file), keep, show)
         demos.append(dict(id=id, name=name, file=file, show=show, what=what, alt=alt, **m))
         chart.append((label, file, m))
     for file, label in PACKED:
@@ -73,8 +104,8 @@ if __name__ == "__main__":
         left = 100 * m["pith"] / m["raw"]
         less = 100 - left
         said = f"{less:.0f}% smaller" if less >= 10 else f"{less:.1f}% smaller"
-        rows.append(f'      <div tabindex="0" style="--w:{left:.1f}" data-tip="{m["raw"]:,} bytes, {m["pith"]:,} with pith, {m["xz"]:,} with xz"><b>{html.escape(label)}<small>{file}</small></b><i></i><span>{said}</span></div>')
-        print(f'{file:16} {m["raw"]:>9} gzip {m["gzip"]:>8} xz {m["xz"]:>8} pith {m["pith"]:>8}  {said}')
+        rows.append(f'      <div tabindex="0" style="--w:{left:.1f}" data-tip="{m["raw"]:,} bytes, {m["pith"]:,} with pith, {best(m)[1]:,} with {best(m)[0]}"><b>{html.escape(label)}<small>{file}</small></b><i></i><span>{said}</span></div>')
+        print(f'{file:16} {m["raw"]:>9} pith {m["pith"]:>8}  {said}   ' + "  ".join(f"{n} {b}" for n, b in m["rivals"]))
     page = open("site/index.html").read()
     page, n = re.subn(r"(<!-- kinds -->\n).*?(    <!-- /kinds -->)", lambda k: k[1] + "\n".join(rows) + "\n" + k[2], page, flags=re.S)
     assert n == 1, "the marks for the chart are missing from site/index.html"

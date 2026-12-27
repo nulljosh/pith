@@ -22,7 +22,7 @@
 <link rel="preload" href="/fonts/PithSans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tokens.css?v=3">
 <link rel="stylesheet" href="landing.css?v=13">
-<link rel="stylesheet" href="hero.css?v=12">
+<link rel="stylesheet" href="hero.css?v=13">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -66,7 +66,7 @@
         <div class="tally"><p class="was" id="was"></p><p class="pct"><b id="now"></b><span id="pct"></span></p><p class="what" id="what"></p><div class="bars" id="sizes"></div><p class="how" id="how" role="status"></p><a class="btn quiet" id="keep" hidden>Save the original</a></div>
       </div>
     </div>
-    <div class="heckles" role="group" aria-label="Heckle the speaker"><button type="button" data-heckle="boo">Boo</button><button type="button" data-heckle="clap">Clap</button><button type="button" data-heckle="fast">Is it fast?</button><button type="button" data-heckle="gzip">What about gzip?</button><button type="button" data-heckle="prove">Prove it</button></div>
+    <div class="heckles" role="group" aria-label="Heckle the speaker"><button type="button" data-heckle="boo">Boo</button><button type="button" data-heckle="clap">Clap</button><button type="button" data-heckle="fast">Is it fast?</button><button type="button" data-heckle="gzip">Who beats you?</button><button type="button" data-heckle="prove">Prove it</button></div>
   </div>
   <div class="pit" id="pit"><div class="crowd" id="crowd" aria-hidden="true"></div><p class="unseen" id="heard" role="status"></p></div>
 </header>
@@ -79,13 +79,13 @@
       <div tabindex="0" style="--w:1.6" data-tip="1,029,744 bytes, 16,773 with pith, 49,124 with xz"><b>a spreadsheet<small>kennedy.xls</small></b><i></i><span>98% smaller</span></div>
       <div tabindex="0" style="--w:12.4" data-tip="3,465,986 bytes, 431,207 with pith, 984,304 with xz"><b>3D models<small>4 STL files</small></b><i></i><span>88% smaller</span></div>
       <div tabindex="0" style="--w:21.4" data-tip="237,629 bytes, 50,775 with pith, 55,008 with xz"><b>a game<small>hohohorde.wasm</small></b><i></i><span>79% smaller</span></div>
-      <div tabindex="0" style="--w:26.4" data-tip="152,089 bytes, 40,165 with pith, 48,500 with xz"><b>a book<small>alice.txt</small></b><i></i><span>74% smaller</span></div>
-      <div tabindex="0" style="--w:39.9" data-tip="1,232,357 bytes, 491,966 with pith, 518,944 with xz"><b>a cartoon, as frames<small>gertie.y4m</small></b><i></i><span>60% smaller</span></div>
-      <div tabindex="0" style="--w:44.2" data-tip="614,454 bytes, 271,782 with pith, 411,268 with xz"><b>a picture, as BMP<small>orange.bmp</small></b><i></i><span>56% smaller</span></div>
-      <div tabindex="0" style="--w:67.0" data-tip="529,244 bytes, 354,843 with pith, 421,456 with xz"><b>a song, as WAV<small>march.wav</small></b><i></i><span>33% smaller</span></div>
-      <div tabindex="0" style="--w:96.7" data-tip="1,711,330 bytes, 1,655,085 with pith, 1,697,064 with xz"><b>an MP4<small>gertie.mp4</small></b><i></i><span>3.3% smaller</span></div>
-      <div tabindex="0" style="--w:98.3" data-tip="3,836,156 bytes, 3,769,068 with pith, 3,825,720 with xz"><b>an MP3<small>march.mp3</small></b><i></i><span>1.7% smaller</span></div>
-      <div tabindex="0" style="--w:99.5" data-tip="267,081 bytes, 265,768 with pith, 267,164 with xz"><b>a JPEG photo<small>orange.jpg</small></b><i></i><span>0.5% smaller</span></div>
+      <div tabindex="0" style="--w:26.4" data-tip="152,089 bytes, 40,165 with pith, 46,487 with Brotli"><b>a book<small>alice.txt</small></b><i></i><span>74% smaller</span></div>
+      <div tabindex="0" style="--w:39.9" data-tip="1,232,357 bytes, 491,966 with pith, 418,447 with FFV1"><b>a cartoon, as frames<small>gertie.y4m</small></b><i></i><span>60% smaller</span></div>
+      <div tabindex="0" style="--w:44.2" data-tip="614,454 bytes, 271,782 with pith, 206,400 with JPEG XL"><b>a picture, as BMP<small>orange.bmp</small></b><i></i><span>56% smaller</span></div>
+      <div tabindex="0" style="--w:67.0" data-tip="529,244 bytes, 354,843 with pith, 331,963 with FLAC"><b>a song, as WAV<small>march.wav</small></b><i></i><span>33% smaller</span></div>
+      <div tabindex="0" style="--w:96.7" data-tip="1,711,330 bytes, 1,655,085 with pith, 1,683,455 with Brotli"><b>an MP4<small>gertie.mp4</small></b><i></i><span>3.3% smaller</span></div>
+      <div tabindex="0" style="--w:98.3" data-tip="3,836,156 bytes, 3,769,068 with pith, 3,787,626 with Brotli"><b>an MP3<small>march.mp3</small></b><i></i><span>1.7% smaller</span></div>
+      <div tabindex="0" style="--w:99.5" data-tip="267,081 bytes, 265,768 with pith, 266,784 with gzip"><b>a JPEG photo<small>orange.jpg</small></b><i></i><span>0.5% smaller</span></div>
     <!-- /kinds -->
   </div>
 </section>
@@ -180,11 +180,11 @@
   <p class="fine">Pith 11 &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC &middot; <a href="/privacy">Privacy</a></p>
   <div class="word-band" aria-hidden="true"><canvas class="word-canvas"></canvas></div>
 </footer>
-<script src="demos/list.js?v=2" defer></script>
-<script src="demos.js?v=6" defer></script>
+<script src="demos/list.js?v=3" defer></script>
+<script src="demos.js?v=7" defer></script>
 <script src="motion.js?v=3" defer></script>
 <script src="juice.js?v=3" defer></script>
-<script src="talk.js?v=4" defer></script>
+<script src="talk.js?v=5" defer></script>
 <script src="footer-band.js?v=2" defer></script>
 <script src="try.js?v=3" defer></script>
 <script>

@@ -1,4 +1,4 @@
-// Draws icon.svg at every size a Mac icon needs: swift mac/icon.swift icon.svg out.iconset
+// Draws icon.svg at every size a Mac icon needs: swift mac/icon.swift brand/icon.svg out.iconset
 import AppKit
 let args = CommandLine.arguments
 guard args.count == 3, let art = NSImage(contentsOfFile: args[1]) else { fatalError("usage: icon.swift in.svg out.iconset") }
