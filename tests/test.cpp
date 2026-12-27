@@ -444,6 +444,23 @@ int main() {
                    packed_small.size() <= pith::compress(in.data(), in.size()).size();
     }
     check(small_ok, "the small mode goes back as it was, and is never bigger");
+    // Text, records and a program, each longer than the stretch threads share.
+    bool shared_ok = true;
+    for (const std::vector<uint8_t>* in : {&prose, &rows, &program}) {
+        const std::vector<uint8_t> alone = small(*in, pith::kDefaultBlock, 1);
+        for (int threads : {2, 3, 8}) shared_ok = shared_ok && small(*in, pith::kDefaultBlock, threads) == alone;
+    }
+    // Straight at the block, since the small mode may keep the usual way.
+    for (auto kind : {pith::Shape::kPlain, pith::Shape::kX86, pith::Shape::kDirect})
+        for (size_t n : {size_t(1), size_t(8192), size_t(8193), program.size()})
+            for (int helpers : {1, 3}) {
+                pith::Spare spare{size_t(helpers)};
+                const size_t across = kind == pith::Shape::kDirect ? 7 : 0;
+                pith::Progress seen;
+                shared_ok = shared_ok && pith::pack_deep(program.data(), n, kind, across, &seen, &spare) == pith::pack_deep(program.data(), n, kind, across, nullptr);
+                shared_ok = shared_ok && seen.done == (pith::kSmallWork - 4) * n && spare.free == helpers;
+            }
+    check(shared_ok, "threads that share a small mode block write the same bytes");
     bool deep_ok = true;
     for (auto kind : {pith::Shape::kPlain, pith::Shape::kX86, pith::Shape::kArm, pith::Shape::kDirect})
         for (size_t n : {1, 2, 3, 5, 6, 7, 100, 5000}) {

@@ -182,6 +182,20 @@ void run_pair(Spare& spare, Job job) {
     if (both) spare.give();
 }
 
+// Threads taken from `spare` for a while, and handed back however that ends.
+struct Loan {
+    Spare& from;
+    size_t count = 0;
+    Loan(Spare& spare, size_t most) : from(spare) {
+        while (count < most && from.take()) count++;
+    }
+    ~Loan() {
+        for (; count > 0; count--) from.give();
+    }
+    Loan(const Loan&) = delete;
+    Loan& operator=(const Loan&) = delete;
+};
+
 // The two walks, out from the middle, each with its own model and output.
 template <class M>
 void pack_walks(uint8_t* b, size_t n, std::vector<uint8_t> (&walk)[2], Spare& spare, Progress* progress) {
@@ -240,11 +254,44 @@ const size_t kMostBytes = 12000;
 // way, which is done first, and the rest for the deep model.
 const uint64_t kSmallWork = 40;
 
+const size_t kHelpers = 3;  // threads a deep block borrows at most: the blending keeps one busy by itself
+
+// What DeepModel::walk does, sharing the work with any threads to spare. While
+// one stretch of the block is written, the contexts are asked about the next.
+inline void walk_deep(DeepModel& model, Encoder& enc, uint8_t* b, size_t n, Spare& spare, Progress* progress, uint64_t unit) {
+    DeepModel::Ahead part[2];
+    DeepModel::Ahead *next = &part[0], *ready = &part[1];
+    uint64_t past = 0;
+    for (size_t at = 0; at < n || ready->count > 0;) {
+        const Loan help(spare, kHelpers);
+        const size_t some = std::min(size_t(DeepModel::kAhead), n - at);
+        if (help.count == 0 && ready->count == 0) {
+            model.walk_part(enc, b, at, at + some, past, progress, unit);
+            at += some;
+            continue;
+        }
+        // With no help left, only write what is ready.
+        model.look_ahead(*next, b, at, help.count > 0 ? some : 0, past);
+        at += next->count;
+        Spare after(0);
+        run_jobs(next->count > 0 ? 1 + size_t(DeepModel::kContexts) : 1, 1 + help.count, after, [&](size_t i) {
+            if (i > 0) {
+                model.ask_ahead(*next, b, int(i) - 1);
+            } else if (ready->count > 0) {
+                model.write_ahead(enc, *ready, b);
+                if (progress) progress->add(unit * ready->count);
+            }
+        });
+        std::swap(next, ready);
+    }
+}
+
 // The small mode: one walk from the middle to the end and then from the start
 // to the middle, with one model that learns from both. kind is what the block
 // is: kPlain for text, a program, or kDirect for anything else. width is the
 // size of its records, or 0.
-inline std::vector<uint8_t> pack_deep(const uint8_t* s, size_t n, Shape::Kind kind, size_t width, Progress* progress) {
+inline std::vector<uint8_t> pack_deep(const uint8_t* s, size_t n, Shape::Kind kind, size_t width, Progress* progress,
+                                      Spare* spare = nullptr) {
     const Shape shape{Shape::kDeep, size_t(kind)};
     std::vector<uint8_t> block = arrange(s, n, shape);
     std::rotate(block.begin(), block.begin() + ptrdiff_t(n / 2), block.end());
@@ -252,22 +299,25 @@ inline std::vector<uint8_t> pack_deep(const uint8_t* s, size_t n, Shape::Kind ki
     put_varint(out, shape.code());
     put_varint(out, uint32_t(width));
     Encoder enc(out);
-    DeepModel(n, kind != Shape::kPlain, width).walk(enc, block.data(), n, progress, kSmallWork - 4);
+    DeepModel model(n, kind != Shape::kPlain, width);
+    Spare none(0);
+    walk_deep(model, enc, block.data(), n, spare ? *spare : none, progress, kSmallWork - 4);
     enc.finish();
     return out;
 }
 
 // usual is the same block packed the usual way, which knows a program when it
 // sees one. If it has bytes that text does not, a sample decides.
-inline std::vector<uint8_t> pack_small(const uint8_t* s, size_t n, const std::vector<uint8_t>& usual, Progress* progress) {
-    if (usual[0] == Shape::kX86 || usual[0] == Shape::kArm) return pack_deep(s, n, Shape::Kind(usual[0]), 0, progress);
-    if (!looks_binary(s, n)) return pack_deep(s, n, Shape::kPlain, 0, progress);
+inline std::vector<uint8_t> pack_small(const uint8_t* s, size_t n, const std::vector<uint8_t>& usual, Spare& spare,
+                                       Progress* progress) {
+    if (usual[0] == Shape::kX86 || usual[0] == Shape::kArm) return pack_deep(s, n, Shape::Kind(usual[0]), 0, progress, &spare);
+    if (!looks_binary(s, n)) return pack_deep(s, n, Shape::kPlain, 0, progress, &spare);
     size_t width = find_widths(s, n).best;
     if (width < kLeastDeepWidth) width = 0;
     const size_t look = std::min<size_t>(n, 131072);
     const uint8_t* at = s + (n - look) / 2;
     const bool text = pack_deep(at, look, Shape::kPlain, 0, nullptr).size() < pack_deep(at, look, Shape::kDirect, width, nullptr).size();
-    return text ? pack_deep(s, n, Shape::kPlain, 0, progress) : pack_deep(s, n, Shape::kDirect, width, progress);
+    return text ? pack_deep(s, n, Shape::kPlain, 0, progress, &spare) : pack_deep(s, n, Shape::kDirect, width, progress, &spare);
 }
 
 const uint32_t kStlCode = uint32_t(8 * kStl + Shape::kDirect);
@@ -436,7 +486,7 @@ inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare,
     }
     if (small) {
         std::vector<uint8_t> usual = pack_block(s, n, spare, progress);
-        std::vector<uint8_t> deep = pack_small(s, n, usual, progress);
+        std::vector<uint8_t> deep = pack_small(s, n, usual, spare, progress);
         return deep.size() < usual.size() && n / kMostBytes <= deep.size() ? deep : usual;
     }
     Shape shape = find_shape(s, n, [&](const uint8_t* part, size_t size, Shape as) {
