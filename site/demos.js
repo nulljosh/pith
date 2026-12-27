@@ -175,22 +175,22 @@
     return me;
   }
   // What comes off a model when it is squeezed or thrown: sauce, chips of rock, sparks, glints of light, soap bubbles,
-  // water or scraps of paper.
+  // water or scraps of paper. The pale ones have a second set of inks for a light page, where they would not show.
   var STUFF = {
     sauce: { inks: ['#f97c0c', '#ef6a06', '#ff9518'], fall: 900, drag: .2, life: 9, fast: 300, big: 5.5, shed: 9000 },
     rock: { inks: ['#8f877d', '#6f6961', '#a9a198', '#57524c'], fall: 760, drag: .3, life: 9, fast: 260, big: 5, shed: 4000 },
-    spark: { inks: ['#ffd98a', '#ffb347', '#ff8a1f'], fall: 420, drag: 2.2, life: .55, fast: 620, big: 1.2, shed: 5000 },
-    star: { inks: ['#ffc75a', '#9fa8ba', '#ffb347'], fall: 0, drag: 2.4, life: 1.5, fast: 330, big: 6, shed: 2600 },
-    bubble: { inks: ['#8fd3ff', '#b9e6ff', '#ffd1a1'], fall: -170, drag: 2.6, life: 2.4, fast: 420, big: 11, shed: 2600 },
+    spark: { inks: ['#ffd98a', '#ffb347', '#ff8a1f'], day: ['#f59a1b', '#e56a00', '#ffab2e'], fall: 420, drag: 2.2, life: .55, fast: 620, big: 1.2, shed: 5000 },
+    star: { inks: ['#ffc75a', '#9fa8ba', '#ffb347'], day: ['#f0a020', '#7d869b', '#ff8a1f'], fall: 0, drag: 2.4, life: 1.5, fast: 330, big: 6, shed: 2600 },
+    bubble: { inks: ['#8fd3ff', '#b9e6ff', '#ffd1a1'], day: ['#3f9fe0', '#6cb8ec', '#ef9a4e'], fall: -170, drag: 2.6, life: 2.4, fast: 420, big: 11, shed: 2600 },
     drop: { inks: ['#3d9df2', '#6bb8ff', '#2b7fd0'], fall: 900, drag: .2, life: 9, fast: 320, big: 4, shed: 5000 },
-    scrap: { inks: ['#f6f7fa', '#dfe3ea', '#ff9a3d', '#cfd5df'], fall: 260, drag: 1.9, life: 4, fast: 520, big: 5, shed: 3000 }
+    scrap: { inks: ['#f6f7fa', '#dfe3ea', '#ff9a3d', '#cfd5df'], day: ['#ffffff', '#e4e8ef', '#ff8a1f', '#c9d0dc'], fall: 260, drag: 1.9, life: 4, fast: 520, big: 5, shed: 3000 }
   };
   function shedder(name) {
-    var c = el('canvas'), x = c.getContext('2d'), bits = [], owed = 0, hot = false, clear = true, K = STUFF[name], R = Math.random;
+    var c = el('canvas'), x = c.getContext('2d'), bits = [], owed = 0, hot = false, clear = true, K = STUFF[name], R = Math.random, day = !matchMedia('(prefers-color-scheme: dark)').matches, inks = day && K.day || K.inks;
     c.setAttribute('aria-hidden', 'true'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; stage.append(c); if (sizes) sizes.observe(c);
     function add(a, k, swirl) {
       var v = K.fast * (.35 + R()) * k, w = c.clientWidth, h = c.clientHeight - 48, co = Math.cos(a), si = Math.sin(a);
-      bits.push({ x: w / 2 + co * h * (.12 + R() * .5), y: h / 2 + si * h * (.08 + R() * .16), vx: (co - si * swirl) * v, vy: (si + co * swirl) * v - (K.fall ? 90 : 0), r: 1.5 + K.big * (.2 + R() * .8), ink: K.inks[R() * K.inks.length | 0], a: R() * 6.3, t: (R() - .5) * 14, lean: R() - .5, fleck: R() < .25, age: 0, life: K.life * (.6 + R() * .6) });
+      bits.push({ x: w / 2 + co * h * (.12 + R() * .5), y: h / 2 + si * h * (.08 + R() * .16), vx: (co - si * swirl) * v, vy: (si + co * swirl) * v - (K.fall ? 90 : 0), r: 1.5 + K.big * (.2 + R() * .8), ink: inks[R() * inks.length | 0], a: R() * 6.3, t: (R() - .5) * 14, lean: R() - .5, fleck: R() < .25, age: 0, life: K.life * (.6 + R() * .6) });
     }
     var draw = {
       // A glob: three round lumps run together, strung out along the way it flies, with a wet shine.
@@ -240,7 +240,9 @@
         var turn = Math.cos(p.age * 7 + p.lean * 9);
         x.save(); x.translate(p.x + Math.sin(p.age * 4 + p.a) * 8, p.y); x.rotate(p.a * .4 + p.lean); x.scale(1, Math.abs(turn) * .9 + .1);
         x.globalAlpha = Math.min(1, (p.life - p.age) * 3); x.fillStyle = p.ink; x.fillRect(-p.r, -p.r * .7, p.r * 2, p.r * 1.4);
-        if (turn < 0) { x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(-p.r, -p.r * .7, p.r * 2, p.r * 1.4); } x.restore();
+        if (turn < 0) { x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(-p.r, -p.r * .7, p.r * 2, p.r * 1.4); }
+        if (day) { x.strokeStyle = 'rgba(40,50,70,.35)'; x.lineWidth = .75; x.strokeRect(-p.r, -p.r * .7, p.r * 2, p.r * 1.4); }   // white paper on a white page needs an edge
+        x.restore();
       }
     }[name];
     return {
