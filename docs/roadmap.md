@@ -47,7 +47,7 @@ Tried in 12.1 and dropped: fetching the model's tables early (no gain) and a sec
 
 - [ ] 200. The rest of 3D: glTF, OBJ, point clouds and the pictures wrapped round them `[fable]`
 - [ ] 300. A proof, machine checked, that unpack(pack(x)) = x for every input `[fable]`
-- [ ] 400. SIMD and GPU model, 100 MB a second `[fable]`
+- [ ] 400. SIMD and GPU model, 100 MB a second. The models for programs and for `-s` blend their guesses four or more at a time, with the same bytes out; the program one is not timed yet. Each guess waits for the last answer, so the rest needs a new kind of block, cut into many short walks `[fable]`
 - [ ] 500. Learned contexts: the model picks its own tables per file, and still needs nothing shipped `[fable]`
 - [ ] 600. Level with PAQ-class compressors on text, at a hundred times their speed `[fable]`
 - [ ] 700. An RFC-style format spec and a second, independent implementation that agrees byte for byte `[opus]`

@@ -377,6 +377,27 @@ int main() {
     }
     check(silent == 0, "damaged programs are always refused");
 
+    // Four sums at a time have to come out as one at a time does, right up to
+    // the biggest weights and inputs there can be.
+    bool four_ok = true;
+    const int inputs = pith::DirectModel::kInputs, heaviest = pith::DirectModel::kMostWeight;
+    for (int iter = 0; iter < 20000; iter++) {
+        int32_t w[inputs], want[inputs];
+        int16_t x[inputs];
+        const int err = int(dice() % 2 << 16) - (32 + int(dice() % 65472));
+        int64_t sum = 0;
+        for (int k = 0; k < inputs; k++) {
+            w[k] = iter % 4 ? int(dice() % uint32_t(2 * heaviest + 1)) - heaviest : dice() % 2 ? heaviest : -heaviest;
+            x[k] = int16_t(iter % 3 ? int(dice() % 6143) - 3071 : dice() % 2 ? 3071 : -3071);
+            sum += int64_t(w[k] >> 4) * x[k];
+            want[k] = std::max(-heaviest, std::min(heaviest, w[k] + ((x[k] * err) >> 14)));
+        }
+        four_ok = four_ok && pith::DirectModel::blend(w, x) == pith::squash(int(sum >> 12));
+        pith::DirectModel::lean(w, x, err);
+        four_ok = four_ok && std::equal(w, w + inputs, want);
+    }
+    check(four_ok, "the program model adds up the same four at a time");
+
     // The small mode. Lines from a made-up log, so words, columns and long
     // repeats all come up, and a word list, since text is what it is for.
     std::vector<uint8_t> prose;
