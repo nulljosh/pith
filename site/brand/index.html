@@ -6,24 +6,24 @@
 <title>Pith brand kit</title>
 <meta name="description" content="Pith's mark, colour, typeface, pictures, space and components, in one page.">
 <link rel="icon" href="../icon.svg">
-<link rel="stylesheet" href="../tokens.css?v=2">
-<link rel="stylesheet" href="../landing.css?v=8">
+<link rel="stylesheet" href="../tokens.css?v=3">
+<link rel="stylesheet" href="../landing.css?v=11">
 <style>
 .kit { max-width: 1020px; margin: 0 auto; padding: 120px 20px 24px; }
-.kit h1 { font-family: var(--display); font-size: clamp(56px, 9vw, 120px); line-height: 1; letter-spacing: -.02em; }
+.kit h1 { font-family: var(--display); font-size: clamp(56px, 9vw, 120px); line-height: 1; letter-spacing: -.01em; }
 .kit > p { color: var(--sub); max-width: 60ch; margin-top: 16px; }
 .kit h2 { font-size: 32px; line-height: 40px; letter-spacing: -.02em; margin: 88px 0 24px; }
 .kit h3 { font-size: 17px; line-height: 24px; font-weight: 600; margin: 40px 0 12px; }
 .marks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .marks div { display: grid; place-items: center; place-content: center; grid-template-columns: 100%; aspect-ratio: 1; border-radius: 14px; border: 1px solid var(--border); background: var(--card); }
-.marks img { width: 56%; } .marks .n { background: var(--night); color: #fff; border-color: transparent; } .marks .o { background: var(--peel); color: #fff; border-color: transparent; }
+.marks img { width: 56%; } .marks .n { background: #000; color: #fff; border-color: transparent; } .marks .o { background: var(--peel); color: #fff; border-color: transparent; }
 .marks i { width: 56%; aspect-ratio: 1; background: currentColor; -webkit-mask: url(../mark.svg) center / contain no-repeat; mask: url(../mark.svg) center / contain no-repeat; }
 .sw { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
 .sw.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .sw div { border-radius: 14px; border: 1px solid var(--border); overflow: hidden; font: 13px/20px var(--mono); }
 .sw i { display: block; height: 88px; background: var(--c); } .sw b { display: block; padding: 10px 12px 0; font: 600 13px/20px var(--font); } .sw span { display: block; padding: 0 12px 10px; color: var(--sub); }
 .sample { border-radius: 28px; background: var(--night); color: #fff; padding: clamp(28px, 5vw, 56px); overflow: hidden; }
-.sample .big { font: 700 clamp(48px, 13vw, 148px)/1 var(--display); letter-spacing: -.02em; margin: 0; white-space: nowrap; } .sample .big em { font-style: normal; color: var(--pulp); }
+.sample .big { font: 700 clamp(48px, 13vw, 148px)/1 var(--display); letter-spacing: -.01em; margin: 0; white-space: nowrap; } .sample .big em { font-style: normal; color: var(--pulp); }
 .sample .set { margin: 28px 0 0; font: 500 clamp(20px, 2.9vw, 32px)/1.35 var(--font); color: rgba(255, 255, 255, .86); overflow-wrap: anywhere; }
 .scale { width: 100%; border-collapse: collapse; margin-top: 24px; } .scale td { padding: 14px 16px 14px 0; border-bottom: 1px solid var(--border); vertical-align: baseline; } .scale td:last-child { padding-right: 0; text-align: right; white-space: nowrap; font: 13px/20px var(--mono); color: var(--sub); }
 .pics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
@@ -31,7 +31,7 @@
 .dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 24px; } .dos ul { margin: 0; padding: 20px 24px 20px 40px; border-radius: 14px; background: var(--card); font-size: 15px; line-height: 24px; }
 .space { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; } .space div { font: 13px/20px var(--mono); color: var(--sub); text-align: center; } .space i { display: block; margin: 0 auto 8px; width: var(--n); height: var(--n); background: var(--peel); border-radius: 4px; }
 .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-.b { display: inline-flex; align-items: center; height: 48px; padding: 0 24px; border-radius: 999px; font-weight: 600; text-decoration: none; background: var(--accent); color: var(--on-accent); }
+.b { display: inline-flex; align-items: center; height: 48px; padding: 0 24px; border-radius: 999px; font-weight: 600; text-decoration: none; background: var(--solid); color: var(--on-solid); }
 .b.g { background: none; color: var(--text); border: 1px solid var(--border); }
 @media (max-width: 760px) { .marks, .pics, .sw.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sw { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dos { grid-template-columns: minmax(0, 1fr); } .scale td { display: block; padding: 14px 0 0; border: 0; } .scale td:last-child { padding: 4px 0 14px; text-align: left; border-bottom: 1px solid var(--border); } }
 </style>
@@ -46,24 +46,24 @@
   <div class="marks">
     <div><img src="../icon.svg" alt="Pith icon"></div>
     <div><i aria-label="Mark in ink"></i></div>
-    <div class="n"><i aria-label="Mark on navy"></i></div>
+    <div class="n"><i aria-label="Mark on black"></i></div>
     <div class="o"><i aria-label="Mark on orange"></i></div>
   </div>
 
   <h2>Colour</h2>
   <div class="sw">
+    <div style="--c:#ffffff"><i></i><b>Paper</b><span>#ffffff</span></div>
+    <div style="--c:#000000"><i></i><b>Black</b><span>#000000</span></div>
+    <div style="--c:#111214"><i></i><b>Text</b><span>#111214</span></div>
+    <div style="--c:#565b66"><i></i><b>Second text</b><span>#565b66</span></div>
+    <div style="--c:#e3e5e9"><i></i><b>Line</b><span>#e3e5e9</span></div>
+    <div style="--c:#f5f5f7"><i></i><b>Card</b><span>#f5f5f7</span></div>
     <div style="--c:#ff7a00"><i></i><b>Peel</b><span>#ff7a00</span></div>
     <div style="--c:#ffb347"><i></i><b>Pulp</b><span>#ffb347</span></div>
-    <div style="--c:#a84300"><i></i><b>Accent</b><span>#a84300</span></div>
-    <div style="--c:#0c1f47"><i></i><b>Navy</b><span>#0c1f47</span></div>
-    <div style="--c:#1b4fd8"><i></i><b>Sky</b><span>#1b4fd8</span></div>
+    <div style="--c:#e65c00"><i></i><b>Orange words</b><span>#e65c00</span></div>
+    <div style="--c:#bd4b00"><i></i><b>Links</b><span>#bd4b00</span></div>
+    <div style="--c:#ffe9d6"><i></i><b>Written</b><span>#ffe9d6</span></div>
     <div style="--c:#3fbf5f"><i></i><b>Leaf</b><span>#3fbf5f</span></div>
-    <div style="--c:#ffffff"><i></i><b>Paper</b><span>#ffffff</span></div>
-    <div style="--c:#f3f4f6"><i></i><b>Card</b><span>#f3f4f6</span></div>
-    <div style="--c:#e3e5e9"><i></i><b>Line</b><span>#e3e5e9</span></div>
-    <div style="--c:#565b66"><i></i><b>Second text</b><span>#565b66</span></div>
-    <div style="--c:#16181d"><i></i><b>Text</b><span>#16181d</span></div>
-    <div style="--c:#0f1012"><i></i><b>Night paper</b><span>#0f1012</span></div>
   </div>
 
   <h3>From the pictures</h3>
@@ -74,7 +74,7 @@
     <div style="--c:#395f68"><i></i><b>Leaf shade</b><span>#395f68</span></div>
     <div style="--c:#4d708e"><i></i><b>Kingfisher</b><span>#4d708e</span></div>
   </div>
-  <p style="color:var(--sub);max-width:60ch">Sampled from the works below. For drawings and covers that sit beside them, never for buttons or links.</p>
+  <p style="color:var(--sub);max-width:60ch">Sampled from the works below. They stay inside the pictures and the book's drawings.</p>
 
   <h2>Pith Sans</h2>
   <div class="sample">
@@ -83,8 +83,8 @@
   </div>
   <p style="color:var(--sub);max-width:60ch;margin-top:24px">Our own typeface: round, open and quiet, with a halved orange for every dot at headline size. Below 44 px the dots are plain, so they stay sharp. It comes in weights 400 to 800, with an italic, and is free to use under the Open Font License.</p>
   <table class="scale">
-    <tr><td style="font:700 64px/1.02 var(--display);letter-spacing:-.02em">Start in the middle.</td><td>Hero, 44 to 92, 700, display</td></tr>
-    <tr><td style="font:600 40px/48px var(--font);letter-spacing:-.022em">Smaller than gzip.</td><td>Section, 40/48, 600</td></tr>
+    <tr><td style="font:700 64px/1.04 var(--display);letter-spacing:-.01em">Start in the middle.</td><td>Hero, 44 to 92, 700, display</td></tr>
+    <tr><td style="font:600 40px/48px var(--font);letter-spacing:-.015em">Smaller than gzip.</td><td>Section, 40/48, 600</td></tr>
     <tr><td style="font:600 22px/28px var(--font);letter-spacing:-.018em">Both ways at once.</td><td>Tile, 22/28, 600</td></tr>
     <tr><td style="">It guesses each byte from the last few.</td><td>Body, 17/24, 400</td></tr>
     <tr><td style="font-size:13px;line-height:20px;color:var(--sub)">Packed, unpacked and checked.</td><td>Small, 13/20, 400</td></tr>
@@ -118,13 +118,13 @@
 
   <h2>Space</h2>
   <div class="space"><div><i style="--n:8px"></i>8</div><div><i style="--n:16px"></i>16</div><div><i style="--n:24px"></i>24</div><div><i style="--n:32px"></i>32</div><div><i style="--n:48px"></i>48</div><div><i style="--n:72px"></i>72</div><div><i style="--n:88px"></i>88</div></div>
-  <p style="color:var(--sub);max-width:60ch">Everything sits on the 8 point grid. Cards and pictures have 14 px corners, the hero has 28, and controls are 48 point capsules.</p>
+  <p style="color:var(--sub);max-width:60ch">Everything sits on the 8 point grid. Cards and pictures have 14 px corners, the demo has 28, and controls are 48 point capsules.</p>
 
   <h2>Components</h2>
   <div class="row"><a class="b" href="#">Get it</a><a class="b g" href="#">Read the paper</a></div>
   <div class="grid" style="margin-top:24px">
     <div class="tile"><h3>Tile</h3><p>Card grey, 14 px corners, 24 px padding.</p></div>
-    <div class="tile big"><h3>Wide tile</h3><p>Tinted blue, spans two columns.</p></div>
+    <div class="tile big"><h3>Wide tile</h3><p>The same grey, spans two columns.</p></div>
   </div>
   <div class="bars" style="margin:24px 0 0;max-width:none">
     <div class="us" style="--w:51.8"><b>pith</b><i></i><span>378,855</span></div>
@@ -132,7 +132,7 @@
   </div>
 
   <h2>Rules</h2>
-  <p>White and cool greys, navy, and orange as the one colour Pith owns. No beige, no purple. <a href="https://github.com/nulljosh/pith/blob/main/brand/BRAND.md">The full kit</a></p>
+  <p>White, black and cool greys, and orange as the one colour Pith owns. Buttons are black or white. No blue, no beige, no purple. <a href="https://github.com/nulljosh/pith/blob/main/brand/BRAND.md">The full kit</a></p>
 </main>
 <footer><p class="fine">Pith &middot; &copy; 2026 Joshua Trommel &middot; Apache 2.0</p></footer>
 </body>

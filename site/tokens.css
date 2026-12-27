@@ -1,20 +1,25 @@
-/* Pith tokens. White and cool greys, navy for the hero and terminals, orange as the one colour pith owns.
+/* Pith tokens. White, black and cool greys. Orange is the one colour pith owns, and it is kept for the fruit, the middle and links.
    Pith Sans is our own cut of Figtree (tools/gen-font.py). The display cut has halved oranges for dots: 44 px and up only. */
 @font-face { font-family: "Pith Sans"; src: url(/fonts/PithSans.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
 @font-face { font-family: "Pith Sans"; src: url(/fonts/PithSans-Italic.woff2) format("woff2"); font-weight: 400 700; font-style: italic; font-display: swap; }
 @font-face { font-family: "Pith Sans Display"; src: url(/fonts/PithSans-Display.woff2) format("woff2"); font-weight: 700; font-display: swap; }
 :root {
   color-scheme: light dark;
-  --accent: #a84300;          /* links, buttons and focus: the peel taken dark enough to read on white */
+  --accent: #bd4b00;          /* links and focus: the peel taken dark enough to read on white and on a card */
   --on-accent: #ffffff;
+  --hot: #e65c00;             /* orange words at 40 px and up */
+  --solid: #000000;           /* the main button */
+  --on-solid: #ffffff;
   --bg: #ffffff;
-  --card: #f3f4f6;
-  --tint: #e6edf8;
-  --text: #16181d;
+  --card: #f5f5f7;
+  --tint: #f5f5f7;            /* wide tiles: the same grey as a card */
+  --wash: #ffe9d6;            /* bytes already written, a file held over the drop box */
+  --text: #111214;
   --sub: #565b66;
   --border: #e3e5e9;
-  --night: #0c1f47;           /* hero sky, terminals */
-  --pulp: #ffb347;            /* orange that reads on navy */
+  --night: #000000;           /* terminals */
+  --on-night: #f5f5f7;
+  --pulp: #ffb347;            /* orange that reads on black */
   --peel: #ff7a00;
   --leaf: #3fbf5f;
   --plate: 2 / 1;             /* the shape of every picture */
@@ -23,5 +28,5 @@
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --accent: #ff9a3d; --on-accent: #1f1004; --bg: #0f1012; --card: #191b1f; --tint: #16233f; --text: #f1f2f4; --sub: #a3a8b3; --border: #2a2d33; }
+  :root { --accent: #ff9a3d; --on-accent: #1f1004; --hot: #ff9a3d; --solid: #ffffff; --on-solid: #000000; --bg: #000000; --card: #161719; --tint: #161719; --wash: #3a2210; --text: #f5f5f7; --sub: #a3a8b3; --border: #2a2d33; --night: #0c0d0e; }
 }

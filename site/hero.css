@@ -1,47 +1,61 @@
-.hero { padding: 12px 12px 0; text-align: center; }
-.card { position: relative; isolation: isolate; overflow: hidden; border-radius: 28px; background: var(--night); color: #fff; }
-.copy { position: relative; z-index: 2; padding: clamp(104px, 15vh, 144px) 20px 0; }
-.hero h1 { font-family: var(--display); font-size: clamp(44px, 7vw, 92px); line-height: 1.02; letter-spacing: -.02em; font-weight: 700; max-width: 12em; margin: 0 auto; text-shadow: 0 2px 24px rgba(6, 14, 38, .4); }
-.hero h1 em { font-style: normal; white-space: nowrap; color: var(--pulp); }
-.lead { text-wrap: balance; max-width: 42ch; margin: 18px auto 0; color: rgba(255, 255, 255, .88); font-size: clamp(17px, 1.6vw, 20px); line-height: 1.5; letter-spacing: 0; }
-.cta { margin: 30px 0 0; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+/* The hero: two words on white, and an orange spinning behind the demo. juice.js moves it. */
+.hero { position: relative; text-align: center; }
+.copy { position: relative; z-index: 1; padding: clamp(104px, 13vh, 128px) 20px 0; }
+.juice { position: absolute; z-index: 3; top: 0; left: 0; width: 100%; pointer-events: none; }
+.bits { --k: 1; position: absolute; top: 0; left: 0; right: 0; height: 700px; overflow: hidden; overflow: clip; pointer-events: none; }
+.bit { position: absolute; left: var(--x); top: var(--y); width: calc(var(--s) * var(--k)); will-change: transform; }
+.bit svg { display: block; width: 100%; height: auto; }
+.hero h1 { font-family: var(--display); font-size: clamp(64px, 10.5vw, 144px); line-height: 1; letter-spacing: -.02em; font-weight: 700; margin: 0 auto; }
+.hero h1 em { font-style: normal; white-space: nowrap; color: var(--hot); }
+.lead { text-wrap: balance; max-width: 42ch; margin: 20px auto 0; color: var(--sub); font-size: clamp(17px, 1.6vw, 21px); line-height: 1.45; letter-spacing: 0; }
+.cta { margin: 28px 0 0; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 .btn { display: inline-flex; align-items: center; justify-content: center; height: 48px; padding: 0 24px; border-radius: 999px; font-weight: 600; text-decoration: none; }
-.btn.solid { background: #fff; color: #16181d; }
-.btn.ghost { color: #fff; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .42); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-.btn:hover { opacity: .9; }
-.btn:focus-visible { outline-color: var(--pulp); }
-.ran { display: inline-flex; align-items: center; gap: 10px; height: 36px; max-width: min(100%, 620px); margin: 26px auto 0; padding: 0 14px 0 6px; border-radius: 999px; background: rgba(6, 14, 38, .62); border: 1px solid rgba(255, 255, 255, .2);
-       -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); font: 500 14px/34px var(--mono); letter-spacing: 0; white-space: nowrap; text-align: left; }
-.ran b { flex: none; height: 24px; line-height: 24px; padding: 0 10px; border-radius: 999px; background: rgba(255, 179, 71, .2); color: var(--pulp); font-size: 13px; font-weight: 600; }
-.ran span { overflow: hidden; text-overflow: ellipsis; }
-.ran span::after { content: ""; display: inline-block; width: 2px; height: 1em; margin-left: 3px; vertical-align: -.15em; background: var(--pulp); animation: blink 1s steps(1) infinite; }
+.btn.solid { background: var(--solid); color: var(--on-solid); }
+.btn.quiet { background: var(--card); color: var(--text); }
+.btn:hover { opacity: .85; }
 
-/* the print already carries its sky (tools/hero-art.py), and its first row is exactly --night, so there is no seam */
-.print { position: relative; z-index: 0; margin-top: clamp(-120px, -7.5vw, -56px); }
-.print img { display: block; width: 100%; height: auto; -webkit-mask-image: linear-gradient(transparent, #000 5%); mask-image: linear-gradient(transparent, #000 5%); }
+.rise { --w: min(620px, 88vw); position: relative; max-width: 1060px; margin: 32px auto 0; padding: calc(var(--w) * .36) 20px 0; }
+.half { position: absolute; top: 0; left: 50%; width: var(--w); height: var(--w); margin-left: calc(var(--w) / -2); border-radius: 50%; cursor: pointer; will-change: transform; }
+.half svg { display: block; width: 100%; height: 100%; will-change: transform; }
 
-.glass { position: absolute; inset: 0; z-index: 1; pointer-events: none; --s: clamp(40px, 5vw, 68px); }
-.glass i { position: absolute; display: grid; place-items: center; width: var(--s); height: var(--s); border-radius: calc(var(--s) * .18); font: 600 calc(var(--s) * .27)/1 var(--mono); color: rgba(255, 255, 255, .92);
-           background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .36); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 10px 24px -14px rgba(6, 14, 38, .6);
-           -webkit-backdrop-filter: blur(8px) saturate(1.3); backdrop-filter: blur(8px) saturate(1.3);
-           top: calc(var(--y) * var(--s) * 1.06 + 96px); animation: drift calc(6s + var(--d) * 1s) ease-in-out calc(var(--d) * -1.3s) infinite alternate; }
-.glass .l { left: calc(2% + var(--x) * var(--s) * 1.06); } .glass .r { right: calc(2% + var(--x) * var(--s) * 1.06); }
-.glass .hot { color: var(--pulp); border-color: rgba(255, 179, 71, .6); }
-@keyframes drift { from { transform: translateY(-5px); } to { transform: translateY(5px); } }
-@media (max-width: 1100px) { .glass { display: none; } }
-@media (max-width: 640px) {
-  .copy { padding-top: 112px; }
-  .btn { min-width: 240px; }
-  .print { overflow: hidden; margin-top: -56px; } .print img { width: 170%; margin-left: -36%; max-width: none; }
+/* the demo: a real file on the left, its sizes on the right */
+.kinds { position: relative; z-index: 2; border: 0; border-radius: 28px; background: var(--bg); box-shadow: 0 0 0 1px var(--border), 0 32px 64px -32px rgba(0, 0, 0, .35); }
+.kinds .bar { padding: 12px 16px; }
+.kinds .tabs { gap: 4px; }
+.kinds .tabs button { padding: 8px 14px; font-size: 15px; }
+.kinds .tabs button[aria-selected="true"] { background: var(--solid); color: var(--on-solid); box-shadow: none; }
+.show { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.stage { position: relative; height: 472px; overflow: hidden; background: var(--card); }
+.stage canvas, .stage .photo { display: block; width: 100%; height: 100%; }
+.stage .photo { object-fit: cover; }
+.stage .model { cursor: grab; touch-action: pan-y; } .stage .model:active { cursor: grabbing; }
+.stage .wave { padding: 0 24px 32px; box-sizing: border-box; }
+.stage[data-kind="film"] { background: #000; } .stage .reel { object-fit: cover; }
+.stage .game { image-rendering: pixelated; touch-action: none; outline-offset: -2px; background: #000; }
+.stage .page { height: 100%; padding: 24px 28px; overflow: auto; font: 14px/22px var(--mono); white-space: pre; }
+.sorry { display: grid; place-items: center; height: 100%; padding: 24px; color: var(--sub); }
+.tip { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, .72); color: #fff; font-size: 13px; line-height: 20px; white-space: nowrap; pointer-events: none; }
+.play { position: absolute; left: 50%; bottom: 16px; width: 48px; height: 48px; margin-left: -24px; border: 0; border-radius: 50%; background: var(--solid); cursor: pointer; }
+.stage[data-kind="film"] .play { background: #fff; --on-solid: #000; }
+.play::before { content: ""; position: absolute; inset: 0; margin: auto; width: 16px; height: 18px; left: 3px; background: var(--on-solid); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.play[aria-pressed="true"]::before { left: 0; width: 14px; height: 16px; clip-path: polygon(0 0, 34% 0, 34% 100%, 0 100%, 0 0, 66% 0, 100% 0, 100% 100%, 66% 100%, 66% 0); }
+.sheet { height: 100%; overflow: auto; background: var(--bg); }
+.sheet table { border-collapse: collapse; font: 13px/20px var(--mono); }
+.sheet th, .sheet td { min-width: 76px; max-width: 160px; padding: 5px 10px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet th { min-width: 44px; background: var(--card); color: var(--sub); font-weight: 400; text-align: center; }
+.tally { display: flex; flex-direction: column; padding: 32px 28px 28px; text-align: left; }
+.pct { font-size: 21px; line-height: 28px; font-weight: 600; } .pct b { display: block; font-size: 64px; line-height: 64px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.what { margin-top: 12px; min-height: 48px; color: var(--sub); font-size: 15px; line-height: 22px; }
+.tally .bars { width: 100%; margin: 24px 0 0; gap: 8px; }
+.tally .bars div { grid-template-columns: 72px 1fr 64px; font-size: 14px; }
+.tally .bars i { height: 16px; border-radius: 0 4px 4px 0; transition: width .4s ease; }
+.js .tally .bars i { transform: none; }
+.how { margin: 16px 0 24px; min-height: 40px; color: var(--sub); font-size: 13px; line-height: 20px; }
+.tally .btn { margin-top: auto; } .tally .btn[hidden] { display: inline-flex; visibility: hidden; }
+#walk { max-width: 900px; margin: 0 auto 48px; } #walk #term { height: 240px; }
+@media (max-width: 860px) {
+  .show { grid-template-columns: minmax(0, 1fr); } .stage { height: 320px; } .tally { padding: 24px 20px; }
+  .kinds .bar { padding: 8px; } .kinds .tabs button { padding: 10px 14px; min-height: 44px; } .rise { padding-left: 12px; padding-right: 12px; }
+  .what, .how { min-height: 0; } .tally .btn { margin-top: 16px; }
 }
-.print { margin-top: 8px; }
-.print svg { display: block; width: 100%; height: clamp(260px, 38vw, 520px); }
-@media (prefers-reduced-transparency: reduce) { .btn.ghost, .ran, .glass i { -webkit-backdrop-filter: none; backdrop-filter: none; background: #1c2f5c; } }
-.fine { padding-bottom: 48px; }
-.hero .walk { max-width: 900px; margin: 32px auto 0; border-color: rgba(255, 255, 255, .28); box-shadow: 0 24px 60px -24px rgba(3, 8, 24, .8); color: var(--text); }
-.hero .walk #term { height: 240px; }
-@media (max-width: 1500px) { .glass { display: none; } }
-.float { transform-box: view-box; transform-origin: 600px 430px; animation: bob 7s ease-in-out infinite alternate; }
-@keyframes bob { from { transform: translateY(10px) rotate(-2.5deg); } to { transform: translateY(-12px) rotate(2.5deg); } }
-#p-mist, #p-fruit, #p-hill { will-change: transform; }
-.fine { padding-bottom: 0; }
+@media (max-width: 640px) { .copy { padding-top: 112px; } .hero h1 { font-size: min(18.5vw, 88px); } .hero h1 em { display: block; } .bits { --k: .55; } .bit { left: var(--px, var(--x)); top: var(--py, var(--y)); } .bit.wide { display: none; } .stage .page { font-size: 12px; line-height: 18px; padding: 16px; } }

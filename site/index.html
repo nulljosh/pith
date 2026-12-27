@@ -3,26 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pith. Compression that starts in the middle.</title>
-<meta name="description" content="A lossless compressor that starts in the middle of a file and works outward. Smaller than gzip, bzip2 and xz on the Canterbury corpus.">
+<title>Pith. Files, squeezed.</title>
+<meta name="description" content="A free lossless compressor for songs, pictures, 3D models, games and text. Smaller files, and every byte comes back.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)">
-<meta property="og:title" content="Pith. Compression that starts in the middle.">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Pith. Files, squeezed.">
 <meta property="og:description" content="Smaller than gzip, bzip2 and xz on the Canterbury corpus.">
 <meta property="og:url" content="https://pith.jaybulb.com/">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://pith.jaybulb.com/og.png?v=3">
+<meta property="og:image" content="https://pith.jaybulb.com/og.png?v=5">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="An orange cut in half over blue hills, with the words Start in the middle.">
+<meta property="og:image:alt" content="Half an orange on white, with the words Files, squeezed.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://pith.jaybulb.com/">
 <link rel="icon" href="icon.svg">
 <link rel="preload" href="/fonts/PithSans-Display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/PithSans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="tokens.css?v=2">
-<link rel="stylesheet" href="landing.css?v=10">
-<link rel="stylesheet" href="hero.css?v=5">
+<link rel="stylesheet" href="tokens.css?v=3">
+<link rel="stylesheet" href="landing.css?v=12">
+<link rel="stylesheet" href="hero.css?v=7">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -30,42 +30,68 @@
 <nav class="localnav" aria-label="Pith">
   <div class="pill">
     <a class="brand" href="#main" aria-label="Pith, top of the page"><i></i><span>Pith</span></a>
-    <a class="link" href="#demo">Demo</a><a class="link" href="#results">Results</a><a class="link" href="#try">Try it</a><a class="link" href="#how">How it works</a><a class="link" href="#specs">Specs</a><a class="link" href="book/">Book</a>
+    <a class="link" href="#demo">Demo</a><a class="link" href="#results">Results</a><a class="link" href="#try">Try it</a><a class="link" href="#how">How it works</a><a class="link" href="#specs">Specs</a><a class="link" href="book/">Book</a><a class="get" href="#install">Get it</a>
   </div>
 </nav>
 
 <main id="main">
 <header class="hero">
-  <div class="card">
-    <div class="glass" aria-hidden="true"><i class="l hot" style="--x:0;--y:3;--d:0">&frac12;</i><i class="l" style="--x:1;--y:3;--d:2">1</i><i class="l" style="--x:0;--y:4;--d:4">0</i><i class="l" style="--x:1;--y:5;--d:1">0</i><i class="l" style="--x:0;--y:5;--d:3">1</i><i class="l" style="--x:2;--y:4;--d:0">&larr;</i><i class="r" style="--x:0;--y:2;--d:0">&#8539;</i><i class="r" style="--x:0;--y:3;--d:2">1</i><i class="r hot" style="--x:1;--y:3;--d:4">mid</i><i class="r" style="--x:0;--y:5;--d:1">0</i><i class="r" style="--x:1;--y:4;--d:3">&#8540;</i><i class="r" style="--x:2;--y:4;--d:0">&rarr;</i></div>
-    <div class="copy">
-      <h1>Compression that starts <em>in the middle.</em></h1>
-      <p class="lead">Pith starts at the middle byte and works outward, both ways at once. It guesses each byte from the last few.</p>
-      <p class="cta"><a class="btn solid" href="#install">Get it</a><a class="btn ghost" href="book/">Read the book</a></p>
-      <div class="demo walk" id="demo">
-    <div class="bar"><div class="tabs"><span id="passname">two walks at once</span></div><div class="mode"><button type="button" id="replay" aria-pressed="true">Replay</button></div></div>
-    <div class="panes"><div id="cells" aria-label="The line filling in from the middle outward"></div><pre id="term" tabindex="0" aria-label="What pith is doing"></pre></div>
+  <div class="bits" aria-hidden="true">
+    <i class="bit" style="--x:-4%;--y:58%;--s:230px;--px:-22%;--py:50%" data-far="0.85" data-turn="0.1"><svg viewBox="288 118 624 624"><use href="#p-fruit"/></svg></i>
+    <i class="bit" style="--x:89%;--y:4%;--s:200px" data-far="0.7" data-turn="-0.09"><svg viewBox="288 118 624 624"><use href="#p-fruit"/></svg></i>
+    <i class="bit" style="--x:7%;--y:20%;--s:84px;--px:5%;--py:14%" data-far="0.32" data-turn="0.16"><svg viewBox="288 118 624 624"><use href="#p-fruit"/></svg></i>
+    <i class="bit" style="--x:86%;--y:60%;--s:104px" data-far="0.42" data-turn="-0.14"><svg viewBox="288 118 624 624"><use href="#p-fruit"/></svg></i>
+    <i class="bit" style="--x:18%;--y:74%;--s:56px" data-far="0.5" data-turn="0.2"><svg viewBox="0 0 100 60"><path d="M2 30C22-6 74-8 98 30C74 68 22 66 2 30Z" fill="#3f9b2f"/><path d="M8 30H88" stroke="#fff" stroke-opacity=".5" stroke-width="2.5" stroke-linecap="round"/></svg></i>
+    <i class="bit" style="--x:78%;--y:47%;--s:64px;--px:80%;--py:20%" data-far="0.24" data-turn="-0.18"><svg viewBox="0 0 100 60"><path d="M2 30C22-6 74-8 98 30C74 68 22 66 2 30Z" fill="#3f9b2f"/><path d="M8 30H88" stroke="#fff" stroke-opacity=".5" stroke-width="2.5" stroke-linecap="round"/></svg></i>
+    <i class="bit wide" style="--x:4%;--y:44%;--s:34px" data-far="0.18" data-turn="0.3"><svg viewBox="0 0 60 28"><path d="M1 14Q26 0 47 3A11 11 0 0 1 47 25Q26 28 1 14Z" fill="#ffa62b"/><path d="M34 9H48" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/></svg></i>
+    <i class="bit wide" style="--x:94%;--y:46%;--s:40px" data-far="0.28" data-turn="-0.3"><svg viewBox="0 0 60 28"><path d="M1 14Q26 0 47 3A11 11 0 0 1 47 25Q26 28 1 14Z" fill="#ffa62b"/><path d="M34 9H48" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/></svg></i>
+    <i class="bit" style="--x:25%;--y:12%;--s:26px" data-far="0.14" data-turn="0.25"><svg viewBox="0 0 60 28"><path d="M1 14Q26 0 47 3A11 11 0 0 1 47 25Q26 28 1 14Z" fill="#ffa62b"/><path d="M34 9H48" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/></svg></i>
+    <i class="bit wide" style="--x:74%;--y:80%;--s:30px" data-far="0.6" data-turn="0.3"><svg viewBox="0 0 60 28"><path d="M1 14Q26 0 47 3A11 11 0 0 1 47 25Q26 28 1 14Z" fill="#ffa62b"/><path d="M34 9H48" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/></svg></i>
+    <i class="bit wide" style="--x:14%;--y:50%;--s:20px" data-far="0.55" data-turn="0.03"><svg viewBox="0 0 40 60"><path d="M20 1C26 18 38 27 38 41A18 18 0 0 1 2 41C2 27 14 18 20 1Z" fill="#ff8c14"/><path d="M10 42A10 10 0 0 0 17 51" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3.5" stroke-linecap="round"/></svg></i>
+    <i class="bit wide" style="--x:90%;--y:36%;--s:16px" data-far="0.2" data-turn="-0.03"><svg viewBox="0 0 40 60"><path d="M20 1C26 18 38 27 38 41A18 18 0 0 1 2 41C2 27 14 18 20 1Z" fill="#ff8c14"/><path d="M10 42A10 10 0 0 0 17 51" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3.5" stroke-linecap="round"/></svg></i>
+    <i class="bit wide" style="--x:28%;--y:86%;--s:14px" data-far="0.36" data-turn="0.03"><svg viewBox="0 0 40 60"><path d="M20 1C26 18 38 27 38 41A18 18 0 0 1 2 41C2 27 14 18 20 1Z" fill="#ff8c14"/><path d="M10 42A10 10 0 0 0 17 51" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3.5" stroke-linecap="round"/></svg></i>
   </div>
-    </div>
-    <div class="print"><svg viewBox="0 0 1200 460" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Half an orange slice rising like a sun behind blue hills, its segments running out from the white middle"><defs>
-<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1f47"/><stop offset=".45" stop-color="#163a86"/><stop offset=".8" stop-color="#3f6fc4"/><stop offset="1" stop-color="#ffb347"/></linearGradient>
-<radialGradient id="pulp" gradientUnits="userSpaceOnUse" cx="600" cy="430" r="270"><stop offset="0" stop-color="#ffe07a"/><stop offset="1" stop-color="#ff9a1f"/></radialGradient>
-<radialGradient id="halo" gradientUnits="userSpaceOnUse" cx="600" cy="430" r="470"><stop offset=".62" stop-color="#ffb347" stop-opacity=".5"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient></defs>
-<rect width="1200" height="460" fill="url(#sky)"/>
-<rect width="1200" height="460" fill="url(#halo)"/>
-<g id="p-mist" fill="#ffffff" opacity=".16"><rect x="60" y="206" width="300" height="18" rx="9.0"/><rect x="150" y="236" width="210" height="14" rx="7.0"/><rect x="880" y="186" width="270" height="18" rx="9.0"/><rect x="840" y="216" width="200" height="14" rx="7.0"/><rect x="-40" y="300" width="230" height="16" rx="8.0"/><rect x="1010" y="290" width="240" height="16" rx="8.0"/></g>
-<g id="p-fruit"><g class="float"><circle cx="600" cy="430" r="312" fill="#ff7a00"/><circle cx="600" cy="430" r="286" fill="#ffffff"/>
+  <div class="copy">
+    <h1>Files, <em>squeezed.</em></h1>
+    <p class="lead">Smaller files. Every byte comes back.</p>
+    <p class="cta"><a class="btn solid" href="#install">Get it</a><a class="btn quiet" href="#try">Try a file</a></p>
+  </div>
+  <div class="rise">
+    <div class="half" aria-hidden="true"><svg viewBox="288 118 624 624"><defs><radialGradient id="pulp" gradientUnits="userSpaceOnUse" cx="600" cy="430" r="270"><stop offset="0" stop-color="#ffd257"/><stop offset="1" stop-color="#ff9a1f"/></radialGradient></defs>
+<g id="p-fruit"><circle cx="600" cy="430" r="312" fill="#ff7a00"/><circle cx="600" cy="430" r="286" fill="#ffffff"/>
 <g fill="url(#pulp)" stroke="url(#pulp)" stroke-width="10" stroke-linejoin="round"><path d="M554.0 428.1L338.2 419.0A262 262 0 0 1 354.0 340.0L556.8 414.2A46 46 0 0 0 554.0 428.1Z"/><path d="M558.3 410.6L362.4 319.7A262 262 0 0 1 407.1 252.7L566.1 398.9A46 46 0 0 0 558.3 410.6Z"/><path d="M568.9 396.1L422.7 237.1A262 262 0 0 1 489.7 192.4L580.6 388.3A46 46 0 0 0 568.9 396.1Z"/><path d="M584.2 386.8L510.0 184.0A262 262 0 0 1 589.0 168.2L598.1 384.0A46 46 0 0 0 584.2 386.8Z"/><path d="M601.9 384.0L611.0 168.2A262 262 0 0 1 690.0 184.0L615.8 386.8A46 46 0 0 0 601.9 384.0Z"/><path d="M619.4 388.3L710.3 192.4A262 262 0 0 1 777.3 237.1L631.1 396.1A46 46 0 0 0 619.4 388.3Z"/><path d="M633.9 398.9L792.9 252.7A262 262 0 0 1 837.6 319.7L641.7 410.6A46 46 0 0 0 633.9 398.9Z"/><path d="M643.2 414.2L846.0 340.0A262 262 0 0 1 861.8 419.0L646.0 428.1A46 46 0 0 0 643.2 414.2Z"/><path d="M646.0 431.9L861.8 441.0A262 262 0 0 1 846.0 520.0L643.2 445.8A46 46 0 0 0 646.0 431.9Z"/><path d="M641.7 449.4L837.6 540.3A262 262 0 0 1 792.9 607.3L633.9 461.1A46 46 0 0 0 641.7 449.4Z"/><path d="M631.1 463.9L777.3 622.9A262 262 0 0 1 710.3 667.6L619.4 471.7A46 46 0 0 0 631.1 463.9Z"/><path d="M615.8 473.2L690.0 676.0A262 262 0 0 1 611.0 691.8L601.9 476.0A46 46 0 0 0 615.8 473.2Z"/><path d="M598.1 476.0L589.0 691.8A262 262 0 0 1 510.0 676.0L584.2 473.2A46 46 0 0 0 598.1 476.0Z"/><path d="M580.6 471.7L489.7 667.6A262 262 0 0 1 422.7 622.9L568.9 463.9A46 46 0 0 0 580.6 471.7Z"/><path d="M566.1 461.1L407.1 607.3A262 262 0 0 1 362.4 540.3L558.3 449.4A46 46 0 0 0 566.1 461.1Z"/><path d="M556.8 445.8L354.0 520.0A262 262 0 0 1 338.2 441.0L554.0 431.9A46 46 0 0 0 556.8 445.8Z"/></g>
-</g></g>
-<path id="p-hill" fill="#12306b" d="M0 372C90 330 170 318 250 346C330 300 430 296 520 352C610 322 700 318 780 350C870 300 980 296 1060 340C1110 322 1160 320 1200 334V460H0Z"/>
-<path fill="#0a1a3d" d="M0 418C120 384 230 380 340 408C450 376 560 376 660 410C770 380 890 378 1000 406C1070 390 1140 388 1200 400V460H0Z"/>
-</svg></div>
+</g></svg></div>
+    <div class="demo kinds" id="demo">
+      <div class="bar"><div class="tabs" id="kinds" role="tablist" aria-label="Kinds of file"></div></div>
+      <div class="show"><div class="stage" id="stage" role="tabpanel"></div>
+        <div class="tally"><p class="pct"><b id="pct"></b> smaller</p><p class="what" id="what"></p><div class="bars" id="sizes"></div><p class="how" id="how" role="status"></p><a class="btn quiet" id="keep" hidden>Save the original</a></div>
+      </div>
+    </div>
   </div>
 </header>
 
 <section class="sec" id="results">
-  <h2>Smaller than gzip, bzip2 and xz.</h2>
-  <p class="sub">The Canterbury corpus, 11 files, 2,810,784 bytes. Shorter is better.</p>
+  <h2>What's left.</h2>
+  <p class="sub">JPEGs, MP3s and MP4s come packed already, so they barely move.</p>
+  <div class="bars left" role="group" aria-label="How much of each file is left">
+    <!-- kinds -->
+      <div tabindex="0" style="--w:1.6" data-tip="1,029,744 bytes, 16,773 with pith, 49,124 with xz"><b>a spreadsheet<small>kennedy.xls</small></b><i></i><span>98% smaller</span></div>
+      <div tabindex="0" style="--w:14.0" data-tip="639,884 bytes, 89,390 with pith, 133,624 with xz"><b>a 3D model<small>toutatis.stl</small></b><i></i><span>86% smaller</span></div>
+      <div tabindex="0" style="--w:21.4" data-tip="237,629 bytes, 50,775 with pith, 55,008 with xz"><b>a game<small>hohohorde.wasm</small></b><i></i><span>79% smaller</span></div>
+      <div tabindex="0" style="--w:26.4" data-tip="152,089 bytes, 40,165 with pith, 48,500 with xz"><b>a book<small>alice.txt</small></b><i></i><span>74% smaller</span></div>
+      <div tabindex="0" style="--w:39.9" data-tip="1,232,357 bytes, 491,966 with pith, 518,944 with xz"><b>a cartoon, as frames<small>gertie.y4m</small></b><i></i><span>60% smaller</span></div>
+      <div tabindex="0" style="--w:44.2" data-tip="614,454 bytes, 271,782 with pith, 411,268 with xz"><b>a picture, as BMP<small>orange.bmp</small></b><i></i><span>56% smaller</span></div>
+      <div tabindex="0" style="--w:67.0" data-tip="529,244 bytes, 354,843 with pith, 421,456 with xz"><b>a song, as WAV<small>march.wav</small></b><i></i><span>33% smaller</span></div>
+      <div tabindex="0" style="--w:96.7" data-tip="1,711,330 bytes, 1,655,085 with pith, 1,697,064 with xz"><b>an MP4<small>gertie.mp4</small></b><i></i><span>3.3% smaller</span></div>
+      <div tabindex="0" style="--w:98.3" data-tip="3,836,156 bytes, 3,769,068 with pith, 3,825,720 with xz"><b>an MP3<small>march.mp3</small></b><i></i><span>1.7% smaller</span></div>
+      <div tabindex="0" style="--w:99.5" data-tip="267,081 bytes, 265,768 with pith, 267,164 with xz"><b>a JPEG photo<small>orange.jpg</small></b><i></i><span>0.5% smaller</span></div>
+    <!-- /kinds -->
+  </div>
+</section>
+
+<section class="sec" id="corpus">
+  <h2>Smaller than xz.</h2>
+  <p class="sub">Eleven test files, in bytes.</p>
   <div class="bars">
     <div class="us" style="--w:47.6"><b>pith -s</b><i></i><span>347,739</span></div>
     <div class="us" style="--w:51.9"><b>pith</b><i></i><span>378,855</span></div>
@@ -73,27 +99,12 @@
     <div style="--w:74.2"><b>bzip2</b><i></i><span>542,710</span></div>
     <div style="--w:100"><b>gzip</b><i></i><span>731,193</span></div>
   </div>
-  <h3 class="vs">File by file, next to xz.</h3>
-  <p class="sub">The line is xz. Ten files beat it, one does not. With <code>-s</code>, all eleven do.</p>
-  <div class="bars files" role="group" aria-label="Pith's size as a share of xz's, for each file">
-      <div tabindex="0" style="--w:34.1" data-tip="16,773 bytes with pith, 49,116 with xz"><b>a spreadsheet<small>kennedy.xls</small></b><i></i><span>66% smaller</span></div>
-      <div tabindex="0" style="--w:68.3" data-tip="28,689 bytes with pith, 41,992 with xz"><b>a fax scan<small>ptt5</small></b><i></i><span>32% smaller</span></div>
-      <div tabindex="0" style="--w:81.3" data-tip="134,509 bytes with pith, 165,412 with xz"><b>a poem<small>plrabn12.txt</small></b><i></i><span>19% smaller</span></div>
-      <div tabindex="0" style="--w:82.7" data-tip="98,829 bytes with pith, 119,500 with xz"><b>a report<small>lcet10.txt</small></b><i></i><span>17% smaller</span></div>
-      <div tabindex="0" style="--w:82.8" data-tip="40,165 bytes with pith, 48,492 with xz"><b>a novel<small>alice29.txt</small></b><i></i><span>17% smaller</span></div>
-      <div tabindex="0" style="--w:83.3" data-tip="37,102 bytes with pith, 44,536 with xz"><b>a play<small>asyoulik.txt</small></b><i></i><span>17% smaller</span></div>
-      <div tabindex="0" style="--w:90.2" data-tip="1,177 bytes with pith, 1,292 with xz"><b>Lisp source<small>grammar.lsp</small></b><i></i><span>10% smaller</span></div>
-      <div tabindex="0" style="--w:91.0" data-tip="1,661 bytes with pith, 1,812 with xz"><b>a manual page<small>xargs.1</small></b><i></i><span>9% smaller</span></div>
-      <div tabindex="0" style="--w:94.1" data-tip="7,202 bytes with pith, 7,644 with xz"><b>a web page<small>cp.html</small></b><i></i><span>6% smaller</span></div>
-      <div tabindex="0" style="--w:95.0" data-tip="2,887 bytes with pith, 3,028 with xz"><b>C source<small>fields.c</small></b><i></i><span>5% smaller</span></div>
-      <div tabindex="0" style="--w:104.2" data-tip="9,861 bytes with pith, 9,452 with xz"><b>a program<small>sum</small></b><i></i><span>4% larger</span></div>
-  </div>
-  <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md#4-results">Every number, in the paper</a></p>
+  <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md#4-results">See every number</a></p>
 </section>
 
 <section class="sec" id="try">
-  <h2>Try it on a file of yours.</h2>
-  <p class="sub">This is the real compressor, running in this page. Your file never leaves your device.</p>
+  <h2>Try yours.</h2>
+  <p class="sub">It runs right here. Your file never leaves your device.</p>
   <div class="drop" id="drop">
     <p id="trysay" role="status">Drop a file here, up to 8 MB.</p>
     <div class="bars" id="trybars" hidden></div>
@@ -101,69 +112,37 @@
   </div>
 </section>
 
-<section class="say own" aria-label="Numbers">
-  <h2>Every number is a real file.</h2>
-  <p>Each one was packed, unpacked and checked against the original.</p>
-  <dl class="facts">
-    <div><dt>times smaller, with&nbsp;<code>-s</code></dt><dd>8.08<small>x</small></dd></div>
-    <div><dt>files smaller than gzip and bzip2</dt><dd>11<small>of 11</small></dd></div>
-    <div><dt>dependencies</dt><dd>0</dd></div>
-  </dl>
-</section>
-
 <section class="sec" id="how">
-  <h2>How it works.</h2>
-  <p class="sub">Line up, sort, walk out, guess, write.</p>
+  <h2>Inside out.</h2>
+  <p class="sub">From the middle byte, both ways at once.</p>
+  <div class="demo walk" id="walk">
+    <div class="bar"><div class="tabs"><span id="passname">two walks at once</span></div><div class="mode"><button type="button" id="replay" aria-pressed="true">Replay</button></div></div>
+    <div class="panes"><div id="cells" aria-label="The line filling in from the middle outward"></div><pre id="term" tabindex="0" aria-label="What pith is doing"></pre></div>
+  </div>
   <div class="grid">
-    <div class="tile full"><h3>Both ways at once.</h3><p>One walk goes from the middle byte to the end. The other goes from the middle back to the start. Neither needs the other, so two cores can share one block.</p>
-<div class="passes" role="img" aria-label="Fifteen bytes. One walk goes from the middle to the start, the other from the middle to the end."><span>To the start</span><span>To the end</span><i>6</i><i>5</i><i>4</i><i>3</i><i>2</i><i>1</i><i class=mid>0</i><i class=mid>0</i><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i><i>6</i><i>7</i></div></div>
-    <div class="tile"><h3>Sort.</h3><p>A block is rearranged so bytes that are followed by similar text sit together. Nothing is lost.</p></div>
-    <div class="tile big"><h3>Same again?</h3><p>After the sort, equal bytes sit side by side. So the first question is always: is this byte the same as the last one? In a long run the answer costs about a hundredth of a bit.</p></div>
-    <div class="tile big"><h3>It learns as it goes.</h3><p>Eleven small tables each give an estimate. A mixer blends them and trusts the ones that were right on this file. There is nothing to train and nothing to ship.</p></div>
-    <div class="tile"><h3>Spell it out.</h3><p>If not, the byte is written a bit at a time, helped by the last 64 bytes and by knowing one value it cannot be.</p></div>
-    <div class="tile full"><h3>Rows lined up.</h3><p>Spreadsheets, scans and sounds are rows of a fixed width. Pith finds the width by itself and lines up the columns before it sorts. That made one spreadsheet three times smaller. Sorted lists keep only what changes from line to line, and a word list came out 44 percent smaller. Prose is left alone.</p></div>
-    <div class="tile full"><h3>Programs skip the sort.</h3><p>Sorting hides where a byte was, and in a program that matters. So pith still starts in the middle, but guesses each byte from the ones around it in the file. The <code>bash</code> shell comes out 17 percent smaller than with xz.</p></div>
-    <div class="tile full"><h3>Honest about the middle.</h3><p>One long walk, left to right, comes out 0.08 percent smaller. It also ties up one core while the others wait. The savings come from the model, and the middle buys time. The paper has the numbers for each order.</p></div>
+    <div class="tile"><h3>Line up.</h3><p>Like goes next to like.</p></div>
+    <div class="tile"><h3>Guess.</h3><p>Small tables guess the next byte.</p></div>
+    <div class="tile"><h3>Write.</h3><p>A good guess costs almost nothing.</p></div>
   </div>
-  <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md">The whole algorithm, in the paper</a></p>
-</section>
-
-<section class="sec" id="book">
-  <h2>There is a book.</h2>
-  <p class="sub">Thirteen chapters, from what one bit is worth to a compressor you build yourself. Free, on the web and as a PDF.</p>
-  <div class="shelf">
-    <a href="book/#05-starting-in-the-middle"><img src="book/plates/05.jpg" width="1600" height="800" loading="lazy" alt="A ridged orange beside the same fruit cut in half"><small>Chapter 5</small><b>Starting in the middle</b></a>
-    <a href="book/#07-many-guesses"><img src="book/plates/07.jpg" width="1600" height="800" loading="lazy" alt="A citron whose fruit splits into many curling fingers"><small>Chapter 7</small><b>Many guesses, one answer</b></a>
-    <a href="book/#11-trust"><img src="book/plates/11.jpg" width="1600" height="800" loading="lazy" alt="A bright yellow citron with bumpy skin"><small>Chapter 11</small><b>Trust</b></a>
-  </div>
-  <p class="more"><a href="book/pith-book.pdf" download>Download the PDF</a></p>
+  <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md">Read the paper</a><a href="book/">Read the book</a></p>
 </section>
 
 <section class="sec" id="install">
-  <h2>Drop a file. Get a smaller one.</h2>
-  <p class="sub">Or a whole folder. The Mac app fills the slice from the middle while it works, and always keeps the original.</p>
+  <h2>Get Pith.</h2>
+  <p class="sub">Drop in a file or a folder. The original stays.</p>
   <p class="cta gets"><a class="btn solid" href="https://github.com/nulljosh/pith/releases/latest/download/Pith-mac.zip">Download for Mac</a><a class="btn quiet" href="https://github.com/nulljosh/pith/releases/latest">Get it for Linux</a></p>
-  <p class="fine2">Free. macOS 13 or later, Apple silicon and Intel. Linux on x86-64 and arm64, with a .deb for Debian and Ubuntu.</p>
-  <figure class="window"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><picture><source srcset="app-dark.png" media="(prefers-color-scheme: dark)"><img src="app-light.png" width="440" height="560" loading="lazy" alt="The Pith app packing a file. Above it, a book went from 152,089 to 40,165 bytes and a spreadsheet from 1,029,744 to 16,773."></picture></figure>
-</section>
-
-<section class="sec" id="build">
-  <h2>Or build it in two lines.</h2>
-  <p class="sub">macOS and Linux. It needs a C++ compiler and zlib. With Homebrew it is one line: <code>brew install nulljosh/tap/pith</code></p>
+  <p class="fine2">Free, for macOS 13 or later and Linux. The 3D packing arrives in Pith 12, next.</p>
   <div class="install"><button type="button" id="copy">Copy</button>
-<pre>git clone https://github.com/nulljosh/pith
-cd pith &amp;&amp; make &amp;&amp; ./pith</pre></div>
-  <p class="sub">Run <code>./pith</code> to browse your files and press Enter to pack one. In scripts, <code>./pith c</code> packs, <code>-s</code> packs smallest and <code>./pith d</code> unpacks.</p>
-  <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/usage.md">How to use it</a></p>
+<pre>brew install nulljosh/tap/pith</pre></div>
+  <figure class="window"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><picture><source srcset="app-dark.png" media="(prefers-color-scheme: dark)"><img src="app-light.png" width="440" height="560" loading="lazy" alt="The Pith app packing a file. Above it, a book went from 152,089 to 40,165 bytes and a spreadsheet from 1,029,744 to 16,773."></picture></figure>
 </section>
 
 <section class="specs" id="specs">
   <h2>Tech specs</h2>
-  <p class="sub">Small on purpose.</p>
   <div class="list">
-    <details class="spec" open><summary>Results</summary><dl>
+    <details class="spec"><summary>Results</summary><dl>
       <div><dt>English text</dt><dd>16 to 19 percent smaller than xz, and smaller than bzip2 on every file.</dd></div>
-      <div><dt>Spreadsheet</dt><dd><code>kennedy.xls</code>: 16,773 bytes. bzip2 needs 130,280, xz needs 49,116.</dd></div>
+      <div><dt>Spreadsheet</dt><dd><code>kennedy.xls</code>: 16,773 bytes. bzip2 needs 130,280.</dd></div>
       <div><dt>Speed</dt><dd>Packs 3 to 4 MB a second on one core. Small files use two cores, and files over 16 MiB use four. gzip is far quicker.</dd></div>
       <div><dt>Smallest</dt><dd><code>-s</code> takes about ten times as long. Text comes out 9 percent smaller again, and it beats xz on all 12 files of the Silesia corpus.</dd></div>
     </dl></details>
@@ -189,7 +168,7 @@ cd pith &amp;&amp; make &amp;&amp; ./pith</pre></div>
 <footer>
   <div class="story"><img src="icon.svg" alt="" width="96" height="96" loading="lazy">
     <div><h2>Start in the middle.<br>Work your way out.</h2>
-    <p>The pith is the white part at the centre of an orange. Pith the compressor starts there too. It is free, open source, and small enough to read.</p></div>
+    <p>The pith is the white part of an orange. Free, open source, and small enough to read.</p></div>
   </div>
   <nav class="dir" aria-label="Footer">
     <div><h3>Pith</h3><ul><li><a href="#install">Get it</a></li><li><a href="#results">Results</a></li></ul></div>
@@ -200,13 +179,16 @@ cd pith &amp;&amp; make &amp;&amp; ./pith</pre></div>
   <p class="fine">Pith 11 &middot; &copy; 2026 Joshua Trommel &middot; Apache 2.0 &middot; <a href="/privacy">Privacy</a></p>
   <div class="word-band" aria-hidden="true"><canvas class="word-canvas"></canvas></div>
 </footer>
-<script src="motion.js?v=1" defer></script>
+<script src="demos/list.js?v=1" defer></script>
+<script src="demos.js?v=1" defer></script>
+<script src="motion.js?v=3" defer></script>
+<script src="juice.js?v=1" defer></script>
 <script src="footer-band.js?v=1" defer></script>
-<script src="try.js?v=2" defer></script>
+<script src="try.js?v=3" defer></script>
 <script>
 document.getElementById('copy').onclick = function () {
   var b = this;
-  navigator.clipboard.writeText('git clone https://github.com/nulljosh/pith\ncd pith && make && ./pith').then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Press Cmd C'; })
+  navigator.clipboard.writeText('brew install nulljosh/tap/pith').then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Press Cmd C'; })
     .then(function () { setTimeout(function () { b.textContent = 'Copy'; }, 1600); });
 };
 

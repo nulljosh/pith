@@ -6,6 +6,7 @@
 Three files go to site/fonts: the text cut (weights 400 to 800), its italic, and the display cut, whose dots are halved
 oranges. The sources are ofl/figtree in github.com/google/fonts."""
 import math, os, sys
+from fontTools.otlLib.builder import PairPosBuilder, buildValue
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
@@ -88,6 +89,20 @@ def cut_dots(font, grow):
     return changed
 
 
+def space(font, pairs):
+    """Extra room for pairs that touch at headline size. A lookup of its own, so it adds to the kerning Figtree already has."""
+    b = PairPosBuilder(font, None)
+    for (left, right), units in pairs.items():
+        b.addGlyphPair(None, left, buildValue({"XAdvance": units}), right, None)
+    gpos = font["GPOS"].table
+    gpos.LookupList.Lookup.append(b.build())
+    gpos.LookupList.LookupCount = at_end = len(gpos.LookupList.Lookup)
+    for r in gpos.FeatureList.FeatureRecord:
+        if r.FeatureTag == "kern":
+            r.Feature.LookupListIndex.append(at_end - 1)
+            r.Feature.LookupCount = len(r.Feature.LookupListIndex)
+
+
 def rename(font, family, style):
     n = font["name"]
     ps = family.replace(" ", "") + "-" + style.replace(" ", "")
@@ -108,6 +123,8 @@ def make(source, out, family, style, limits, dots=False):
     font = instantiateVariableFont(font, limits)
     if dots:
         print("  dots cut:", cut_dots(font, 1.16))
+        space(font, {("r", "t"): 22, ("r", "f"): 22, ("r", "v"): 14, ("r", "w"): 14, ("r", "y"): 14, ("t", "t"): 14, ("f", "t"): 18,
+                     ("s", "t"): 8, ("e", "period"): 8, ("s", "period"): 8})
     rename(font, family, style)
     font.flavor = "woff2"
     path = os.path.join(OUT, out)
