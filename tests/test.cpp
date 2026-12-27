@@ -1,4 +1,5 @@
 // Self-checks: suffix array against brute force, round trips, damaged input.
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <numeric>
@@ -442,6 +443,66 @@ int main() {
     check(pith::compress(reinterpret_cast<const uint8_t*>(spelled.data()), spelled.size())[4] == pith::kVersion, "a PLY written out as text needs no new version");
     const std::string plain_words(20000, 'x');
     check(pith::compress(reinterpret_cast<const uint8_t*>(plain_words.data()), plain_words.size())[4] == pith::kVersion, "no mesh, no new version");
+
+    // Three notes and some hiss, as a WAV with one channel and with two.
+    for (int channels : {1, 2}) {
+        const std::string name = channels == 1 ? "a WAV" : "a WAV with two channels";
+        std::vector<uint8_t> wav(44, 0);
+        memcpy(wav.data(), "RIFF", 4);
+        memcpy(wav.data() + 8, "WAVEfmt ", 8);
+        wav[16] = 16, wav[20] = 1, wav[22] = uint8_t(channels), wav[34] = 16;
+        memcpy(wav.data() + 36, "data", 4);
+        for (int i = 0; i < 40000; i++)
+            for (int k = 0; k < channels; k++) {
+                const double note = 6000 * std::sin(i * 0.031) + 3000 * std::sin(i * 0.067 + k) + 1500 * std::sin(i * 0.21);
+                const int v = int(note) + int(rng() % 64) - 32;
+                wav.push_back(uint8_t(v));
+                wav.push_back(uint8_t(v >> 8));
+            }
+        const std::vector<uint8_t> song = pith::compress(wav.data(), wav.size());
+        check(song[4] == pith::kSoundVersion && song[kPayload] == pith::kSoundCode && song.size() * 2 < wav.size() &&
+                  song.size() < pith::pack_block(wav.data(), wav.size(), none).size(), name + " is packed as a sound, to less than half");
+        bool same = true;
+        for (int threads : {1, 2, 8}) {
+            same = same && pith::compress(wav.data(), wav.size(), pith::kDefaultBlock, threads) == song;
+            same = same && pith::decompress(song.data(), song.size(), threads) == wav;
+        }
+        for (size_t blocks : {size_t(1000), size_t(30001)}) same = same && round_trip(wav, blocks);
+        const std::vector<uint8_t> least = pith::compress(wav.data(), wav.size(), pith::kDefaultBlock, 0, nullptr, true);
+        same = same && least.size() <= song.size() && pith::decompress(least.data(), least.size()) == wav;
+        check(same, name + " goes back as it was");
+        pith::Progress in_all, out_all;
+        pith::compress(wav.data(), wav.size(), pith::kDefaultBlock, 1, &in_all);
+        pith::decompress(song.data(), song.size(), 1, &out_all);
+        check(in_all.done == 4 * wav.size() && out_all.done == 4 * wav.size(), name + ": progress ends at the end");
+        std::vector<uint8_t> early = song;
+        early[4] = pith::kMeshVersion;
+        check(refused(early), name + " in a version 13 file is refused");
+        // Past the checksum: refused or wrong, never a crash.
+        const std::vector<uint8_t> block = pith::pack_waves(wav.data(), 6000, size_t(channels - 1) * 2, none, nullptr);
+        for (int iter = 0; iter < 250; iter++) {
+            std::vector<uint8_t> bad = block;
+            if (iter % 5 == 0) bad.resize(1 + rng() % bad.size());
+            bad[iter % 2 ? rng() % bad.size() : rng() % std::min<size_t>(bad.size(), 8)] ^= uint8_t(1 + rng() % 255);
+            try {
+                pith::unpack_block(bad.data(), bad.size(), 6000, none);
+            } catch (const std::exception&) {
+            }
+        }
+        check(true, name + ": damaged sound blocks do no harm");
+    }
+    // Noise, and the loudest sound there is, starting and ending on any byte.
+    bool waves_ok = true;
+    std::vector<uint8_t> loud;
+    for (int i = 0; i < 5000; i++) loud.insert(loud.end(), 2, uint8_t(i / 50 % 2 ? 0x7F : 0x80));
+    for (const std::vector<uint8_t>* in : {&noise, &loud})
+        for (size_t layout = 0; layout < 4; layout++)
+            for (size_t n : {4, 5, 6, 7, 9, 100, 5001, 10000}) {
+                const std::vector<uint8_t> block = pith::pack_waves(in->data(), n, layout, none, nullptr);
+                const std::vector<uint8_t> back = pith::unpack_block(block.data(), block.size(), n, none);
+                waves_ok = waves_ok && back.size() == n && std::equal(back.begin(), back.end(), in->begin());
+            }
+    check(waves_ok, "sound blocks of every size and layout");
 
     // Every machine must write the same bytes, or a file packed on one would not
     // open on another. These were made on an Intel Mac. They change only when

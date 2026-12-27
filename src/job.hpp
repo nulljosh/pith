@@ -103,7 +103,7 @@ struct Job {
                     total = work() * in.total(path.string());
                     Output out(to.string(), path.string(), true);
                     pith::pack_stream([&](uint8_t* to, size_t n) { return in.read(to, n); },
-                                      [&](const uint8_t* from, size_t n) { out.write(from, n); }, pith::kDefaultBlock, 0, &progress, small, in.meshes_inside());
+                                      [&](const uint8_t* from, size_t n) { out.write(from, n); }, pith::kDefaultBlock, 0, &progress, small, in.meshes_inside(), in.sounds_inside());
                     if (const size_t n = in.left_out().size()) note = std::to_string(n) + " left out, not files or folders";
                     finish(in.count(), out);
                 }

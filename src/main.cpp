@@ -103,7 +103,7 @@ int main(int argc, char** argv) {
             Source in(argv[a], argv[a + 1]);
             Output out(argv[a + 1], argv[a]);
             pith::pack_stream([&](uint8_t* to, size_t n) { return in.read(to, n); },
-                              [&](const uint8_t* from, size_t n) { out.write(from, n); }, block, threads, nullptr, small, in.meshes_inside());
+                              [&](const uint8_t* from, size_t n) { out.write(from, n); }, block, threads, nullptr, small, in.meshes_inside(), in.sounds_inside());
             out.finish();
             for (const std::string& name : in.left_out()) fprintf(stderr, "pith: left out %s, which is not a file, a folder or a link\n", printable(name).c_str());
         } else {
