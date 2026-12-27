@@ -810,7 +810,7 @@ int main() {
 
     // Repair, on the file of 3000-byte blocks from above.
     std::vector<uint8_t> saved;
-    bool honest = true;  // every write is zeros, or a block of the text further on than the last
+    bool proven = true;  // every write is zeros, or a block of the text further on than the last
     auto repair = [&](const std::vector<uint8_t>& f) {
         saved.clear();
         size_t from = 0;
@@ -824,7 +824,7 @@ int main() {
                 saved.insert(saved.end(), p, p + n);
                 if (std::all_of(p, p + n, [](uint8_t c) { return c == 0; })) return;
                 while (from < text.size() && !(n <= text.size() - from && std::equal(p, p + n, text.begin() + ptrdiff_t(from)))) from += 3000;
-                honest = honest && from < text.size();
+                proven = proven && from < text.size();
                 from += 3000;
             },
             1);
@@ -867,11 +867,11 @@ int main() {
     for (int iter = 0; iter < 50; iter++) {
         hurt = many;
         hurt[rng() % hurt.size()] ^= uint8_t(1 << (rng() % 8));
-        honest = honest && repair(hurt).whole + 1 >= blocks;
+        proven = proven && repair(hurt).whole + 1 >= blocks;
         for (int k = 0; k < 6; k++) hurt[rng() % hurt.size()] = uint8_t(rng());
         repair(hurt);
     }
-    check(honest, "repair never gives out a wrong byte");
+    check(proven, "repair never gives out a wrong byte");
     // A packed file inside a packed file, with the outer head broken.
     std::vector<uint8_t> outer = pith::compress(three.data(), three.size());
     outer[5] ^= 0x40;
