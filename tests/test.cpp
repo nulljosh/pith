@@ -443,6 +443,73 @@ int main() {
     const std::string plain_words(20000, 'x');
     check(pith::compress(reinterpret_cast<const uint8_t*>(plain_words.data()), plain_words.size())[4] == pith::kVersion, "no mesh, no new version");
 
+    // Packed files, made by our own copy of zlib's method: a ZIP, and a PNG by
+    // a packer that now and then does something else. tests/opened.py has real ones.
+    const std::vector<uint8_t> inside(text.begin(), text.begin() + 30000);
+    auto deflated = [&](int odd) {
+        std::vector<uint8_t> recipe, misses;
+        pith::opened::Guesser g(inside.data(), inside.size(), 6);
+        uint32_t count = 0, right = 0;
+        for (; g.at < g.n; count++) {
+            pith::opened::Token t = g.guess();
+            const bool other = odd && t.len > 1 && count % uint32_t(odd) == 0;
+            if (other) {
+                t.len = 1, t.dist = 0;
+                pith::put_varint(misses, right);
+                pith::put_varint(misses, 1);
+                right = 0;
+            } else {
+                right++;
+            }
+            g.take(t, !other);
+        }
+        pith::put_varint(misses, right);
+        for (uint32_t v : {uint32_t(6), uint32_t(2 | 4 | 8), count}) pith::put_varint(recipe, v);
+        pith::opened::Counts from(recipe), wrong(misses);
+        pith::opened::BitOut out;
+        check(pith::opened::write_stream(from, wrong, inside.data(), inside.size(), inside.size(), out), "a deflate stream is made");
+        std::vector<uint8_t> plain;
+        pith::opened::Parsed parsed;
+        check(pith::opened::read_stream(out.b.data(), out.b.size(), inside.size(), plain, parsed) && plain == inside && parsed.used == out.b.size(), "and undone");
+        return out.b;
+    };
+    const std::vector<uint8_t> zip_body = deflated(0), png_body = deflated(20);
+    std::vector<uint8_t> zip = {'P', 'K', 3, 4, 20, 0, 0, 0, 8, 0}, png = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+    zip.resize(30);
+    zip.insert(zip.end(), zip_body.begin(), zip_body.end());
+    zip.insert(zip.end(), 40, 7);
+    std::vector<uint8_t> whole_png = {0x78, 0x9C};
+    whole_png.insert(whole_png.end(), png_body.begin(), png_body.end());
+    whole_png.insert(whole_png.end(), 4, 9);
+    for (size_t i = 0; i < whole_png.size(); i += 1000) {
+        const size_t k = std::min<size_t>(1000, whole_png.size() - i);
+        for (int b : {0, 0, int(k >> 8), int(k & 255), int('I'), int('D'), int('A'), int('T')}) png.push_back(uint8_t(b));
+        png.insert(png.end(), whole_png.begin() + ptrdiff_t(i), whole_png.begin() + ptrdiff_t(i + k));
+        png.insert(png.end(), 4, uint8_t(i / 1000));
+    }
+    for (const std::vector<uint8_t>* in : {&zip, &png}) {
+        const std::string name = in == &zip ? "a ZIP" : "a PNG";
+        const std::vector<uint8_t> packed_open = pith::compress(in->data(), in->size());
+        check(packed_open[4] == pith::kOpenVersion && packed_open[kPayload] == pith::kOpenedCode, name + " is opened");
+        const std::vector<uint8_t> tiny = pith::compress(in->data(), in->size(), pith::kDefaultBlock, 0, nullptr, true);
+        check(pith::decompress(packed_open.data(), packed_open.size()) == *in && pith::decompress(tiny.data(), tiny.size()) == *in && round_trip(*in, 2000), name + " goes back as it was");
+        std::vector<uint8_t> early = packed_open;
+        early[4] = pith::kMeshVersion;
+        check(refused(early), name + ": an opened block in a version 13 file is refused");
+        // Straight at the streams, past the checksum and the model: refused or wrong, never a crash.
+        std::vector<uint8_t> streams[pith::opened::kStreams], back;
+        check(pith::opened::take_out(in->data(), in->size(), streams) && pith::opened::put_back(streams, in->size(), back) && back == *in, name + " comes apart and goes together");
+        for (int iter = 0; iter < 1000; iter++) {
+            std::vector<uint8_t> bad[pith::opened::kStreams];
+            for (int k = 0; k < pith::opened::kStreams; k++) bad[k] = streams[k];
+            std::vector<uint8_t>& hurt = bad[iter % 4 ? int(pith::opened::kRecipe) + iter % 2 : int(rng() % 4)];
+            if (iter % 5 == 0) hurt.resize(rng() % (hurt.size() + 1));
+            else hurt[rng() % hurt.size()] ^= uint8_t(1 + rng() % 255);
+            pith::opened::put_back(bad, in->size(), back);
+        }
+        check(true, name + ": damaged streams do no harm");
+    }
+
     // Every machine must write the same bytes, or a file packed on one would not
     // open on another. These were made on an Intel Mac. They change only when
     // the format does.

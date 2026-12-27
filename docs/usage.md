@@ -2,7 +2,7 @@
 
 ## Download
 
-Files packed by version 10 open in every later version. Version 10 opens files from later ones unless they were made with `-s`, which needs 11, or hold 3D models, which need 12. Files from before 10 open only with the version that made them.
+Files packed by version 10 open in every later version. Version 10 opens files from later ones unless they were made with `-s`, which needs 11, or hold 3D models, which need 12, or PNG or ZIP files, which need a version after 12.0. Files from before 10 open only with the version that made them.
 
 The [latest release](https://github.com/nulljosh/pith/releases/latest) has the Mac app (macOS 13 or later, Apple silicon and Intel) and a Linux program for x86-64 and arm64 that needs nothing installed.
 
@@ -51,6 +51,8 @@ pith bench <files>           # size and speed against gzip -6
 Use `-` for stdin or stdout, so pith works in a pipe.
 
 3D models need nothing switched on. Pith finds the triangles of an STL or a binary PLY file by looking inside, whatever the file is called, and a file with a model in it needs version 12 to open.
+
+PNG, ZIP, Word, Excel and PowerPoint files are packed already, so pith opens them, packs what is inside, and makes the same file again when it unpacks. If it cannot make exactly the same file, it packs the file as it is.
 
 ### Folders
 

@@ -26,7 +26,7 @@ Start by timing packing and unpacking and recording peak memory, then cap the bl
 - [ ] 14. Pictures: each pixel guessed from its neighbours. The BMP on the landing page is at 56 percent off, and JPEG XL gets 66 `[fable]`
 - [ ] 15. Film: each frame guessed from the one before. The raw film there is at 60, and FFV1 gets 66 `[fable]`
 - [ ] 16. An iPhone and iPad app, and the Mac app in the App Store `[opus]`
-- [ ] 17. Files that are packed already: open a PNG, a ZIP or a Word file, pack what is inside, and put the first file back byte for byte `[fable]`
+- [ ] 17. Files that are packed already: PNG, ZIP and Word files are opened and come back byte for byte. Left: measure it on real files, add one to `tests/frozen`, rebuild `site/pith.wasm`, and open a stream that is cut by the end of a block `[fable]`
 - [ ] 18. JPEG, MP3 and MP4. They have thrown away what is easy to pack, so half is out of reach. Take what is left `[fable]`
 - [ ] 19. A 30 GB scan, packed and unpacked from start to finish, with the time and memory written down `[sonnet]`
 - [ ] 20. Half or better on a public test set for each kind of raw file: 3D, songs, pictures, film, programs, tables and text `[fable]`
