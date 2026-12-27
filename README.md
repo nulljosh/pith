@@ -16,7 +16,7 @@ Middle-out compression. Pith starts at the middle of a file and works outward bo
 
 | 3D models (STL) | Bytes | Smaller by |
 |---|---:|---:|
-| **pith**, from version 12 | 431,207 | 88% |
+| **pith** | 431,207 | 88% |
 | xz | 984,304 | 72% |
 | gzip | 1,440,311 | 58% |
 

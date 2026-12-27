@@ -79,6 +79,17 @@ func check(_ ok: Bool, _ what: String) {
             && (try? Data(contentsOf: file("folder 2/inside.txt"))) == (try? Data(contentsOf: file("folder/inside.txt"))), "and unpacks beside itself")
         picture("list")
 
+        // The App Store build may not write beside the original: it is given a folder.
+        let other = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("pith-qa-\(UUID().uuidString)")
+        try! FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        q.into = other
+        q.add([file("empty.txt")])
+        check(spin(20, until: idle) && q.items[0].saved?.lastPathComponent == "empty.txt.pith"
+            && q.items[0].saved?.deletingLastPathComponent().resolvingSymlinksInPath().path == other.resolvingSymlinksInPath().path,
+              "saves in a chosen folder when it is given one")
+        q.into = nil
+        try? FileManager.default.removeItem(at: other)
+
         q.clearFinished()
         check(q.items.isEmpty, "Clear empties the list")
         for name in try! FileManager.default.contentsOfDirectory(atPath: work.path) where name.hasSuffix(".pith") {

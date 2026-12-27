@@ -46,7 +46,7 @@ static int bench(int argc, char** argv, size_t block, int threads, bool small) {
     return 0;
 }
 
-static const char kRelease[] = "11.2.0";  // the same as in mac/Info.plist and docs/pith.1
+static const char kRelease[] = "12.0.0";  // the same as in mac/Info.plist and docs/pith.1
 
 static int usage(FILE* to = stderr) {
     fprintf(to,

@@ -164,7 +164,7 @@ struct RootView: View {
             Text(title).font(.system(size: queue.items.isEmpty ? 24 : 17, weight: .bold))
                 .lineLimit(1).truncationMode(.middle).padding(.top, queue.items.isEmpty ? 24 : 16)
             if queue.items.isEmpty {
-                Text("Drop a .pith file to unpack it again.\nThe original is always kept.")
+                Text("Drop a .pith file to unpack it again.\n" + (Queue.sandboxed ? "Results go to your Downloads folder." : "The original is always kept."))
                     .multilineTextAlignment(.center).lineSpacing(3).foregroundColor(.second).padding(.top, 8)
                 Button("Choose Files") { choose() }
                     .buttonStyle(Capsuled()).padding(.top, 24)

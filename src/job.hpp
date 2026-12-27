@@ -28,8 +28,9 @@ inline bool packed(const std::filesystem::path& path) {
 }
 
 // Where the result goes: never on top of a file that is already there. A
-// second copy is "book 2.txt.pith", so it unpacks to "book 2.txt".
-inline std::filesystem::path free_name(const std::filesystem::path& in, bool unpack) {
+// second copy is "book 2.txt.pith", so it unpacks to "book 2.txt". It lands
+// beside the original, or in the folder `into` if one is given.
+inline std::filesystem::path free_name(const std::filesystem::path& in, bool unpack, const std::filesystem::path& into = {}) {
     namespace fs = std::filesystem;
     fs::path plain = in;
     if (unpack) plain.replace_extension();
@@ -40,7 +41,7 @@ inline std::filesystem::path free_name(const std::filesystem::path& in, bool unp
         if (i > 1) name += " " + std::to_string(i);
         name += plain.extension();
         if (!unpack) name += ".pith";
-        want = plain.parent_path() / name;
+        want = (into.empty() ? plain.parent_path() : into) / name;
     }
     return want;
 }
@@ -75,14 +76,15 @@ struct Job {
     }
 
     // smallest asks for the small mode. It means nothing when unpacking.
-    void start(const std::filesystem::path& path, bool smallest = false) {
+    // into is a folder for the result, for an app that may not write beside the original.
+    void start(const std::filesystem::path& path, bool smallest = false, const std::filesystem::path& into = {}) {
         name = path.filename().string();
         unpack = packed(path);
         small = smallest && !unpack;
         started = clock_now();
-        thread = std::thread([this, path] {
+        thread = std::thread([this, path, into] {
             try {
-                const std::filesystem::path to = free_name(path, unpack);
+                const std::filesystem::path to = free_name(path, unpack, into);
                 if (unpack) {
                     Input in(path.string());
                     auto read = [&](uint8_t* to, size_t n) { return in.read(to, n); };

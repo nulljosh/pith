@@ -191,7 +191,7 @@ The seven streams of an STL block are the bytes that are not triangles, one code
 
 A block that will not shrink is stored as it is (type 2). The worst case is 9 bytes of overhead for a block and 10 for the file. Blocks share nothing but the check, so each one can be unpacked alone.
 
-**The format is frozen.** Files made by Pith 10 open in every later version, and so do files made with `-s` by Pith 11. The repository keeps 18 of them and the tests open them all. A new idea is a new kind of block beside the old ones.
+**The format is frozen.** Files made by Pith 10 open in every later version, and so do files made with `-s` by Pith 11 and 3D files made by Pith 12. The repository keeps 20 of them and the tests open them all. A new idea is a new kind of block beside the old ones.
 
 **Damage.** The reader checks each block before it writes a byte of it. It refuses a length that cannot be real, a block that ends in the wrong place, extra bytes after the end and anything that fails the check. The tests damage a file 400 ways and confirm that each one is refused.
 

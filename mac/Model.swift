@@ -30,6 +30,10 @@ struct Item: Identifiable {
     @Published var smallest = UserDefaults.standard.bool(forKey: "smallest") {
         didSet { UserDefaults.standard.set(smallest, forKey: "smallest") }
     }
+    /// Where results go, or nil for beside the original. The App Store build runs in a sandbox and may not
+    /// write next to a file it was handed, so it saves in Downloads.
+    var into: URL? = Queue.sandboxed ? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first : nil
+    static let sandboxed = ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil
     private var job: OpaquePointer?
     private var current: UUID?
     private var timer: Timer?
@@ -59,7 +63,7 @@ struct Item: Identifiable {
         guard job == nil, let i = items.lastIndex(where: { $0.state == .waiting }) else { return }
         items[i].state = .running
         current = items[i].id
-        job = pith_start(items[i].url.path, smallest ? 1 : 0)
+        job = pith_start(items[i].url.path, smallest ? 1 : 0, into?.path ?? "")
         let t = Timer(timeInterval: 1.0 / 30, repeats: true) { _ in
             Task { @MainActor in Queue.shared.tick() }
         }

@@ -1,4 +1,4 @@
-.TH PITH 1 "2026-12-21" "pith 11.2.0" "User Commands"
+.TH PITH 1 "2026-12-26" "pith 12.0.0" "User Commands"
 .SH NAME
 pith \- compress files from the middle outward
 .SH SYNOPSIS
@@ -20,6 +20,7 @@ pith \- compress files from the middle outward
 is a lossless compressor.
 It starts at the middle of each block and works outward both ways, guessing each byte from the ones before it.
 Folders work too, and come back with their names, modes, times and links.
+3D models in STL and binary PLY files are found by what is inside and packed as corners and triangles.
 Every file carries a checksum of the original, and a damaged file is refused.
 .PP
 On its own,

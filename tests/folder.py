@@ -123,9 +123,9 @@ def main():
         os.mkdir("own")
         open("own/a", "w").write("a")
         check(pith("c", "own", "own/own.pith").returncode == 0 and pith("d", "own/own.pith", "own2").returncode == 0 and os.listdir("own2") == ["a"], "a folder packed into itself does not hold itself")
-        first = os.path.getsize("own/own.pith")
+        # Look inside, not at the size: packing touched the folder, and its new time is in the archive.
         pith("c", "own", "own/own.pith")
-        check(os.path.getsize("own/own.pith") == first, "nor the one from last time")
+        check(pith("d", "own/own.pith", "own3").returncode == 0 and os.listdir("own3") == ["a"], "nor the one from last time")
         os.makedirs("odd.pith")
         open("odd.pith/a", "w").write("a")
         check(pith("c", "odd.pith", "odd").returncode == 0 and pith("d", "odd", "odd2").returncode == 0 and os.listdir("odd2") == ["a"], "a folder called .pith is still a folder")

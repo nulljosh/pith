@@ -1,6 +1,6 @@
 # Roadmap
 
-Pith is at 11.2. Each number below is one idea finished, not a date. The direction: half the size or better for every kind of raw file, always lossless, at a speed people will wait for.
+Pith is at 12. Each number below is one idea finished, not a date. The direction: half the size or better for every kind of raw file, always lossless, at a speed people will wait for.
 
 Every line ends with the Claude model that should do it. Filter with `grep -F '[opus]' docs/roadmap.md`.
 
@@ -13,13 +13,14 @@ Every line ends with the Claude model that should do it. Filter with `grep -F '[
 
 - [x] 10. The format, frozen. What it packs opens forever
 - [x] 11. The small mode, folders, a `.deb`, Homebrew, the browser demo
-- [ ] 12. 3D models, and songs. Models are built: 88 percent off four STL files. Songs are being tuned: 63 percent off seven WAV clips, but two of them are still under 50 `[fable]`
-- [ ] 13. Pictures: each pixel guessed from its neighbours. The BMP on the landing page is at 56 percent off `[fable]`
-- [ ] 14. Film: each frame guessed from the one before. The raw film there is at 60 `[fable]`
-- [ ] 15. An iPhone and iPad app, and the Mac app in the App Store `[opus]`
-- [ ] 16. Files that are packed already: open a PNG, a ZIP or a Word file, pack what is inside, and put the first file back byte for byte `[fable]`
-- [ ] 17. JPEG, MP3 and MP4. They have thrown away what is easy to pack, so half is out of reach. Take what is left `[fable]`
-- [ ] 18. A 30 GB scan, packed and unpacked from start to finish, with the time and memory written down `[sonnet]`
+- [x] 12. 3D models: 88 percent off four STL files, and the triangles of PLY files
+- [ ] 13. Songs: each sample guessed from the ones before it. In tests, 63 percent off seven WAV clips, but two are still under 50. The released pith is 7 percent behind FLAC on the march `[fable]`
+- [ ] 14. Pictures: each pixel guessed from its neighbours. The BMP on the landing page is at 56 percent off, and JPEG XL gets 66 `[fable]`
+- [ ] 15. Film: each frame guessed from the one before. The raw film there is at 60, and FFV1 gets 66 `[fable]`
+- [ ] 16. An iPhone and iPad app, and the Mac app in the App Store `[opus]`
+- [ ] 17. Files that are packed already: open a PNG, a ZIP or a Word file, pack what is inside, and put the first file back byte for byte `[fable]`
+- [ ] 18. JPEG, MP3 and MP4. They have thrown away what is easy to pack, so half is out of reach. Take what is left `[fable]`
+- [ ] 19. A 30 GB scan, packed and unpacked from start to finish, with the time and memory written down `[sonnet]`
 - [ ] 20. Half or better on a public test set for each kind of raw file: 3D, songs, pictures, film, programs, tables and text `[fable]`
 
 ## The road to 100
