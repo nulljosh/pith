@@ -37,7 +37,7 @@ Start by timing packing and unpacking and recording peak memory, then cap the bl
 - [ ] 30. Text at 5 MB a second on one core, from 3 to 4. A shortcut for long runs was tried and gained only 5 percent `[fable]`
 - [ ] 40. The small mode at 1 MB a second, on every core. Fetching tables early and AVX2 were tried: 4 and 1.5 percent. Needs fewer lookups, so a new kind of block `[fable]`
 - [ ] 50. Fuzzed: a week of libFuzzer and sanitizers with nothing found `[sonnet]`
-- [ ] 60. Bindings: C, Python, Rust and Swift, one test suite across all four `[opus]`
+- [x] 60. Bindings: C, Python, Rust and Swift, one test suite across all four `[opus]`
 - [ ] 70. Levels: a fast mode near bzip2's speed `[fable]`
 - [ ] 80. Repair: a damaged file gives back every block that is still whole `[opus]`
 - [ ] 90. The paper, second edition: every claim reproduced by one command `[opus]`
