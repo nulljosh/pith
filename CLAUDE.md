@@ -26,8 +26,9 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `src/repair.hpp`: `pith r`, every block of a damaged file that can be proven whole. It must never give out a wrong byte.
 - `src/main.cpp`: the `pith` command (`c`, `d`, `r`, `bench`, `tui`). Only `bench` uses zlib.
 - `bindings/`: C (`pith.h`), Python, Rust and Swift, all over the library `make lib` builds from `bindings/pith.cpp`. `tests/bindings.py` runs the same cases through all four, each by a small program in `tests/bindings/`. It skips a language with no compiler, and says so.
-- `tests/test.cpp`, `tests/cli.sh`, `tests/folder.py`, `tests/bindings.py`, `tests/tui.py` (drives the screen through a pty): run with `make test`, print PASS or FAIL.
+- `tests/test.cpp`, `tests/cli.sh`, `tests/folder.py`, `tests/bindings.py`, `tests/tui.py` (drives the screen through a pty), `tests/spec.py`: run with `make test`, print PASS or FAIL.
 - `tests/fuzz.cpp`: the libFuzzer target. `make fuzz` runs it for a week (`FUZZ_TIME` in seconds for less), with crashes left in `build/`.
+- `docs/format.md`: the file format, RFC style. `tools/unpith.py` is a second reader written to it, sharing no code with `src/`; `tests/spec.py` checks they agree. Keep the three in step.
 - `book/book.md`: The Pith Book, a picture book: one idea a page, 80 words at most. `python3 tools/gen-book.py` makes `site/book/index.html`, and `make test` fails if it is stale. `book/plates.json` has the CC0 picture for each page (`tools/gen-plates.py` cuts them).
 - `brand/BRAND.md`: colour, Pith Sans (`tools/gen-font.py`), pictures, cartoons (`tools/gen-toon.py` draws `site/toon/` with `tools/toon.py`; needs `build/raster` from `tools/raster.swift`). `site/tokens.css` is the source; copy it to `brand/` and `site/brand/`.
 - `linux/deb.sh`: the `.deb`, made by the release workflow. Homebrew is `Formula/pith.rb` and `Casks/pith-app.rb` in `nulljosh/homebrew-tap`: update both after a release. `linux/PKGBUILD` is the Arch package. The release number is in `src/main.cpp`, `mac/Info.plist`, `ios/Info.plist`, `docs/pith.1` and `linux/PKGBUILD`.

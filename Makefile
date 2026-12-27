@@ -32,6 +32,7 @@ test: pith build/test $(LIB)
 	python3 tests/folder.py
 	python3 tests/tui.py
 	python3 tests/bindings.py
+	python3 tests/spec.py
 	python3 tools/gen-book.py --check
 
 # The self-checks again with the compiler watching every read and write.

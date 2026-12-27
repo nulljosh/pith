@@ -1,0 +1,352 @@
+#!/usr/bin/env python3
+"""A second reader for pith files, written to docs/format.md.
+
+    python3 tools/unpith.py file.pith > file
+
+It reads stored blocks and sorted blocks (plain, columns, steps, lines). Other
+kinds are refused. It is slow: it is here to check the spec.
+"""
+import sys
+import zlib
+
+K = [int(v) for v in """
+0 1 1 1 1 1 2 2 3 4 5 6 8 10 13 17 22 28 36 47 60 77 98 126 162 208 267
+342 439 562 720 922 1179 1506 1921 2446 3108 3938 4971 6249 7812 9702
+11955 14595 17625 21025 24743 28693 32768 36843 40793 44511 47911 50941
+53581 55834 57724 59287 60565 61598 62428 63090 63615 64030 64357 64614
+64816 64974 65097 65194 65269 65328 65374 65410 65438 65459 65476 65489
+65500 65508 65514 65519 65523 65526 65528 65530 65531 65532 65533 65534
+65534 65535 65535 65535 65535 65535 65535
+""".split()]
+
+ALL = (1 << 64) - 1
+STEP = [sum(c >= v for v in (1, 2, 3, 4, 5, 6, 8, 10, 13, 17, 23, 31, 47, 63)) for c in range(65)]
+RATE = [131072 // (2 * i + 3) for i in range(29)]
+
+
+class Damaged(Exception):
+    pass
+
+
+def hold(p):
+    return 32 if p < 32 else 65503 if p > 65503 else p
+
+
+def squash(x):
+    x = max(-3071, min(3071, x)) + 3072
+    i, w = x >> 6, x & 63
+    return hold((K[i] * (64 - w) + K[i + 1] * w + 32) >> 6)
+
+
+SQUASH = [squash(x) for x in range(-3071, 3072)]
+
+
+def stretch_table():
+    table, x = [], -3071
+    for v in range(4096):
+        while x < 3071 and SQUASH[x + 3071] >> 4 < v:
+            x += 1
+        table.append(x)
+    return table
+
+
+STRETCH = stretch_table()
+
+
+class Estimates(dict):
+    """A table of estimates, each [slow, fast, seen], made when first used."""
+
+    def __missing__(self, key):
+        self[key] = e = [32768, 32768, 0]
+        return e
+
+
+class Decoder:
+    def __init__(self, data):
+        self.data, self.at = data, 0
+        self.range, self.value = 0xFFFFFFFF, 0
+        for _ in range(5):
+            self.value = (self.value << 8 | self.next()) & 0xFFFFFFFF
+
+    def next(self):
+        if self.at >= len(self.data):
+            raise Damaged("a walk is too short")
+        self.at += 1
+        return self.data[self.at - 1]
+
+    def bit(self, p):
+        bound = (self.range * p) >> 16
+        if self.value < bound:
+            self.range, bit = bound, 1
+        else:
+            self.value -= bound
+            self.range -= bound
+            bit = 0
+        while self.range < 1 << 24:
+            self.range <<= 8
+            self.value = (self.value << 8 | self.next()) & 0xFFFFFFFF
+        return bit
+
+
+class Mixer:
+    def __init__(self, inputs, sets, shift, start):
+        self.weights = [[start] * inputs for _ in range(sets)]
+        self.shift = shift
+
+    def mix(self, which, inputs):
+        self.w, self.inputs = self.weights[which], inputs
+        self.x = [STRETCH[(e[0] + e[1] + 16) >> 5] for e in inputs]
+        dot = sum(w * x for w, x in zip(self.w, self.x)) >> 16
+        self.pr = SQUASH[max(-3071, min(3071, dot)) + 3071]
+        return self.pr
+
+    def learn(self, bit):
+        err = (bit << 16) - self.pr
+        w, shift = self.w, self.shift
+        target = 65535 if bit else 0
+        for i, x in enumerate(self.x):
+            w[i] += (x * err) >> shift
+            e = self.inputs[i]
+            slow, fast, seen = e
+            fast += 16
+            e[0] = hold(slow + (((target - slow) * RATE[min(seen, 28)]) >> 16))
+            e[1] = hold(fast + (((target - fast) * RATE[min(seen, 4)]) >> 16)) & 0xFFE0
+            e[2] = min(seen + 1, 31)
+
+
+class Corrector:
+    def __init__(self, contexts):
+        first = [squash((j - 16) * 192) for j in range(33)]
+        self.rows = [first[:] for _ in range(contexts)]
+
+    def refine(self, p, context):
+        i, w = divmod(STRETCH[p >> 4] + 3072, 192)
+        row = self.rows[context]
+        self.row, self.at = row, i + (w >= 96)
+        return hold((p + (row[i] * (192 - w) + row[i + 1] * w) // 192) >> 1)
+
+    def learn(self, bit):
+        self.row[self.at] += ((65535 if bit else 0) - self.row[self.at]) >> 6
+
+
+def recent(alike, went):
+    found = ways = back = 0
+    while alike and found < 3:
+        at = (alike & -alike).bit_length() - 1
+        if found == 0:
+            back = at if at < 3 else 3 if at < 5 else 4 if at < 9 else 5 if at < 17 else 6 if at < 33 else 7
+        ways |= (went >> at & 1) << found
+        found += 1
+        alike &= alike - 1
+    return (found * 8 + ways) * 8 + back
+
+
+def walk(data, count, m):
+    """count bytes from one stream, in the order the walk meets them."""
+    dec = Decoder(data)
+    hash_bits = 12
+    while hash_bits < 18 and (16 << hash_bits) < m * 2:
+        hash_bits += 1
+    g_mask, g_value, g_pair, g_count = (Estimates() for _ in range(4))
+    plain, first, second_, skip = (Estimates() for _ in range(4))
+    l_ruled, l_window, l_recent = (Estimates() for _ in range(3))
+    guess_mix, literal_mix = Mixer(4, 9, 17, 20000), Mixer(7, 16, 16, 13000)
+    guess_fix, literal_fix = Corrector(9 * 17), Corrector(256)
+    plane = [0] * 8  # bit i of plane[b] is bit b of the byte i + 1 back
+    out = bytearray()
+    last = second = third = 0
+    for _ in range(count):
+        same = ALL
+        for b in range(8):
+            same &= plane[b] if last >> b & 1 else plane[b] ^ ALL
+        mask = same & 0xFF
+        counted = bin(mask).count("1") * 17 + bin(same >> 8 & 0xFFFF).count("1")
+        stop = (same ^ ALL) | 256
+        run = (stop & -stop).bit_length() - 1
+        if second == last:
+            form = 0 if third == last else 2
+        else:
+            form = 3 if third == last else 4 if third == second else 5
+        p = guess_mix.mix(run, (g_mask[mask], g_value[last * 6 + form], g_pair[last * 256 + second], g_count[counted]))
+        hit = dec.bit(guess_fix.refine(p, counted))
+        guess_mix.learn(hit)
+        guess_fix.learn(hit)
+        if hit:
+            now = last
+        else:
+            h = ((last * 256 + third) * 2246822519 + 12345) & 0xFFFFFFFF
+            node, alike, alikes = 1, ALL, 64
+            for half in range(2):
+                which = node - 15 if half else 0
+                hashed = ((h + which * 0x9E3779B1) * 0x85EBCA6B & 0xFFFFFFFF) >> (32 - hash_bits)
+                a, b, c, d = which * 16, (last * 17 + which) * 16, (second * 17 + which) * 16, hashed * 16
+                leaf = 1
+                for i in (3, 2, 1, 0):
+                    shift = i if half else i + 4
+                    ruled = 1 + (last >> shift & 1) if (last | 256) >> (shift + 1) == node else 0
+                    if shift == 0 and ruled:
+                        bit = int(ruled == 1)
+                    else:
+                        ones = bin(alike & plane[shift]).count("1")
+                        p = literal_mix.mix((8 if ruled else 0) + shift, (
+                            plain[a + leaf], first[b + leaf], second_[c + leaf], skip[d + leaf],
+                            l_ruled[shift * 3 + ruled],
+                            l_window[shift * 256 + STEP[ones] * 16 + STEP[alikes - ones]],
+                            l_recent[shift * 256 + recent(alike, plane[shift])]))
+                        bit = dec.bit(literal_fix.refine(p, node))
+                        literal_mix.learn(bit)
+                        literal_fix.learn(bit)
+                        alike &= plane[shift] if bit else plane[shift] ^ ALL
+                        alikes = ones if bit else alikes - ones
+                    leaf = leaf * 2 + bit
+                    node = node * 2 + bit
+            now = node - 256
+        out.append(now)
+        third, second, last = second, last, now
+        for b in range(8):
+            plane[b] = (plane[b] << 1 | now >> b & 1) & ALL
+    if dec.at != len(data):
+        raise Damaged("a walk has bytes left over")
+    return out
+
+
+def unsort(column, primary):
+    n = len(column)
+    if not 1 <= primary <= n:
+        raise Damaged("bad primary index")
+    full = list(column[:primary]) + [-1] + list(column[primary:])  # -1 is the end marker
+    start, total = [0] * 256, 1
+    for c in range(256):
+        start[c] = total
+        total += column.count(c)
+    lf = [0] * (n + 1)
+    for row, c in enumerate(full):
+        if c >= 0:
+            lf[row] = start[c]
+            start[c] += 1
+    out, row = bytearray(n), 0
+    for i in range(n - 1, -1, -1):
+        if full[row] < 0:
+            raise Damaged("the sort is not one chain")
+        out[i] = full[row]
+        row = lf[row]
+    return out
+
+
+def lines_back(data, raw):
+    out, above, i = bytearray(), b"", 0
+    while i < len(data):
+        drop = data[i]
+        i += 1
+        if drop != 255 and drop > len(above):
+            raise Damaged("drops more than the line has")
+        end = data.find(b"\n", i)
+        end = len(data) if end < 0 else end + 1
+        line = (b"" if drop == 255 else above[:len(above) - drop]) + data[i:end]
+        out += line
+        if len(out) > raw:
+            raise Damaged("too many bytes")
+        above = line[:-1] if line.endswith(b"\n") else line
+        i = end
+    return out
+
+
+class Reader:
+    def __init__(self, data):
+        self.data, self.at = data, 0
+
+    def take(self, n):
+        if n > len(self.data) - self.at:
+            raise Damaged("truncated")
+        self.at += n
+        return self.data[self.at - n:self.at]
+
+    def u32(self):
+        return int.from_bytes(self.take(4), "little")
+
+    def varint(self):
+        v = 0
+        for shift in range(0, 35, 7):
+            b = self.take(1)[0]
+            v |= (b & 0x7F) << shift
+            if b < 0x80:
+                return v & 0xFFFFFFFF
+        raise Damaged("number too long")
+
+
+def unpack_block(payload, raw):
+    r = Reader(payload)
+    width, kind = divmod(r.varint(), 8)
+    if kind in (1, 2):
+        if not 1 <= width <= 1024:
+            raise Damaged("bad width")
+    elif kind not in (0, 5) or width:
+        raise Damaged("a kind of block this reader does not cover, or a damaged one")
+    n = r.varint() if kind == 5 else raw
+    if not 1 <= n <= raw:
+        raise Damaged("bad length")
+    primary = r.varint()
+    walk0 = r.take(r.varint())
+    walk1 = payload[r.at:]
+    mid = n // 2
+    upper = walk(walk0, n - mid, n - mid)
+    lower = walk(walk1, mid, n - mid)
+    data = unsort(lower[::-1] + upper, primary)
+    if kind == 1:
+        rows = n // width
+        out = bytearray(data)
+        for c in range(width):
+            out[c:rows * width:width] = data[c * rows:(c + 1) * rows]
+        data = out
+    elif kind == 2:
+        for i in range(width, n):
+            data[i] = (data[i] + data[i - width]) & 255
+    elif kind == 5:
+        data = lines_back(data, raw)
+    if len(data) != raw:
+        raise Damaged("wrong length")
+    return data
+
+
+def unpack(packed):
+    r = Reader(packed)
+    if r.take(4) != b"PITH" or r.take(1)[0] not in (11, 12, 13):
+        raise Damaged("not a pith file this reader knows")
+    crc = 0
+    while True:
+        kind = r.take(1)[0]
+        if kind == 0:
+            break
+        if kind > 2:
+            raise Damaged("bad block type")
+        raw = r.u32()
+        size = r.u32() if kind == 1 else raw
+        check = r.u32()
+        if not 0 < raw <= 64 << 20 or size > raw or raw // 12000 > size:
+            raise Damaged("bad block sizes")
+        body = r.take(size)
+        data = unpack_block(body, raw) if kind == 1 else body
+        crc = zlib.crc32(data, crc)
+        if crc != check:
+            raise Damaged("checksum mismatch")
+        yield data
+    if r.u32() != crc:
+        raise Damaged("blocks missing at the end")
+    if r.at != len(packed):
+        raise Damaged("extra bytes after the end")
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit("usage: unpith.py file.pith > file")
+    with open(sys.argv[1], "rb") as f:
+        packed = f.read()
+    try:
+        for data in unpack(packed):
+            sys.stdout.buffer.write(data)
+    except Damaged as e:
+        sys.exit("unpith: %s" % e)
+
+
+if __name__ == "__main__":
+    main()
