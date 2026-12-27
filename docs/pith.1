@@ -76,6 +76,12 @@ Block size, 1 to 64. The default is 16.
 .B \-s
 Make the smallest file. It takes about ten times as long, both ways.
 .TP
+.B \-l
+As
+.BR \-s ,
+and for data that is not text or a program, work out which earlier bytes are worth looking at.
+Older releases cannot open these files.
+.TP
 .BI \-t " n"
 Threads, 1 to 256. The default is one per core.
 .TP

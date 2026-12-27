@@ -532,6 +532,58 @@ int main() {
     }
     check(silent == 0, "damaged small files are always refused");
 
+    // Tables picked for the block. Each byte here follows from the ones five and
+    // seven back, but for one in sixteen, and no usual table looks at those two.
+    std::vector<uint8_t> hidden(60000);
+    uint32_t roll = 3;
+    for (size_t i = 0; i < hidden.size(); i++) {
+        roll = roll * 69069 + 1;
+        hidden[i] = uint8_t(i < 7 || roll >> 28 == 0 ? roll >> 20 & 15 : (hidden[i - 5] * 3 + hidden[i - 7] * 5 + 1) & 15);
+    }
+    auto learn = [&](const std::vector<uint8_t>& in, size_t block, int threads) {
+        return pith::compress(in.data(), in.size(), block, threads, nullptr, true, true);
+    };
+    check(pith::pick_tables(hidden.data(), hidden.size(), 0).recipe[0] == 0x50, "finds the two bytes that matter");
+    const std::vector<uint8_t> hidden_learned = learn(hidden, pith::kDefaultBlock, 1);
+    check(hidden_learned[4] == pith::kLearnedVersion && hidden_learned[kPayload] == pith::kLearnedCode &&
+              hidden_learned.size() * 3 < small(hidden, pith::kDefaultBlock, 1).size() * 2, "tables picked for a file make it smaller");
+    bool learned_ok = learn(hidden, pith::kDefaultBlock, 8) == hidden_learned;
+    for (const std::vector<uint8_t>& in : {std::vector<uint8_t>(), std::vector<uint8_t>{7}, noise, rows, prose, program, hidden})
+        for (size_t block : {pith::kDefaultBlock, size_t(50021)}) {
+            const std::vector<uint8_t> packed_learned = learn(in, block, 0);
+            learned_ok = learned_ok && pith::decompress(packed_learned.data(), packed_learned.size()) == in;
+        }
+    check(learned_ok, "files with their own tables go back as they were, on any number of threads");
+    mislabelled = hidden_learned;
+    mislabelled[4] = pith::kPictureVersion;
+    check(refused(mislabelled), "a block with its own tables in a version 15 file is refused");
+    // Every recipe there can be is safe to read, and one there cannot be is refused.
+    bool recipes_ok = true;
+    for (uint32_t recipe = 1; recipe <= pith::Own::kEnd; recipe += recipe < 1000 ? 37 : 1) {
+        pith::Own own;
+        own.recipe[recipe & 1] = recipe;
+        const std::vector<uint8_t> block = pith::pack_deep(rows.data(), 300, pith::Shape::kDirect, 11, nullptr, nullptr, own);
+        bool back = false;
+        try {
+            const std::vector<uint8_t> out = pith::unpack_block(block.data(), block.size(), 300, none);
+            back = std::equal(out.begin(), out.end(), rows.begin());
+        } catch (const std::runtime_error&) {
+        }
+        recipes_ok = recipes_ok && back == (recipe < pith::Own::kEnd);
+    }
+    check(recipes_ok, "a table can go by anything a recipe can say, and nothing else");
+    silent = 0;
+    for (int iter = 0; iter < 20; iter++) {
+        std::vector<uint8_t> bad = hidden_learned;
+        roll = roll * 69069 + 1;
+        bad[iter < 10 ? kPayload + size_t(iter) : (roll >> 8) % bad.size()] ^= uint8_t(1 << (iter % 8));
+        try {
+            if (pith::decompress(bad.data(), bad.size()) != hidden) silent++;
+        } catch (const std::exception&) {
+        }
+    }
+    check(silent == 0, "damaged files with their own tables are always refused");
+
     // Our float32 has to agree with the hardware's, one operation at a time.
     bool soft_ok = true;
     auto bits = [](float f) { uint32_t u; memcpy(&u, &f, 4); return u; };

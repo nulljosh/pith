@@ -21,6 +21,7 @@ const size_t kMaxWidth = 1024;
 const size_t kStl = 1, kPly = 2;  // widths of a kDirect shape that is a mesh: see mesh.hpp
 const size_t kSound = 3;           // and of one that is sound: see sound.hpp
 const size_t kPicture = 4;         // or pictures: see picture.hpp
+const size_t kLearned = 5;         // or deep, with tables picked for the block: see Own in deep.hpp
 
 struct Shape {
     enum Kind { kPlain, kColumns, kSteps, kX86, kArm, kLines, kDirect, kDeep };
@@ -35,7 +36,7 @@ struct Shape {
         s.width = code >> 3;
         if (kind == kColumns || kind == kSteps) return s.width > 0 && s.width <= kMaxWidth;
         if (kind == kDeep) return s.width == kPlain || s.width == kX86 || s.width == kArm || s.width == kDirect;
-        if (kind == kDirect) return s.width <= kPicture;
+        if (kind == kDirect) return s.width <= kLearned;
         return s.width == 0;
     }
     // Sorted before it is modelled? Programs and the like are not.

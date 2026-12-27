@@ -58,6 +58,79 @@ struct Page {
 };
 static_assert(sizeof(Page) == 64, "a page is one cache line");
 
+// Tables picked for one block, in place of two of the usual ones. A recipe says
+// what its table goes by: bits 0 to 7 are the last eight bytes, the newest
+// lowest, bit 8 is the place in a record (or in a group of four) and bit 9 the
+// byte one record up. 0 leaves the usual table where it is.
+struct Own {
+    static constexpr int kCount = 2;
+    static constexpr uint32_t kPlace = 1 << 8, kAbove = 1 << 9, kEnd = 1 << 10;
+    uint32_t recipe[kCount] = {};
+    bool any() const { return recipe[0] || recipe[1]; }
+    static uint32_t context(uint32_t recipe, uint64_t past, uint32_t place, uint32_t above) {
+        uint32_t h = recipe;
+        for (int i = 0; i < 8; i++)
+            if (recipe >> i & 1) h = (h + uint32_t(past >> (8 * i) & 255)) * 0x2F0B4C47u;
+        if (recipe & kPlace) h = (h + place) * 0x2F0B4C47u;
+        if (recipe & kAbove) h = (h + above) * 0x2F0B4C47u;
+        return h;
+    }
+};
+
+// The recipes that would help most with n bytes in records of this width, or 0
+// for none, best first. Each is asked to name the next byte from what came
+// after the same things before. It gains a point when it is sure and right, and
+// loses one when it is sure and wrong, but only where no table already in use
+// was right.
+inline Own pick_tables(const uint8_t* s, size_t n, size_t width) {
+    struct Guess {
+        uint16_t check;
+        uint8_t byte, sure;
+    };
+    std::vector<uint8_t> known(n);
+    auto ask = [&](uint32_t recipe, bool keep) {
+        std::vector<Guess> seen(65536);
+        uint64_t past = 0;
+        int64_t points = 0;
+        for (size_t i = 0; i < n; i++) {
+            const uint32_t place = uint32_t(width ? i % width : i & 3), above = width && i >= width ? s[i - width] : 0;
+            uint32_t h = Own::context(recipe, past, place, above) * 0x9E3779B1u;
+            h = (h ^ h >> 15) * 0x85EBCA6Bu;
+            Guess& g = seen[h >> 16];
+            if (g.check != uint16_t(h)) g.check = uint16_t(h), g.sure = 0;
+            const bool right = g.sure > 0 && g.byte == s[i];
+            if (g.sure > 1 && !known[i]) {
+                points += right ? 1 : -1;
+                if (keep && right) known[i] = 1;
+            }
+            if (right) g.sure = uint8_t(g.sure < 3 ? g.sure + 1 : 3);
+            else if (g.sure > 1) g.sure--;
+            else g.byte = s[i], g.sure = 1;
+            past = past << 8 | s[i];
+        }
+        return points;
+    };
+    // What the usual tables go by, as far as a recipe can say it.
+    for (uint32_t usual : {0x03u, 0x07u, 0x0Fu, 0x3Fu, 0x06u, 0x09u, 0x88u | Own::kPlace}) ask(usual, true);
+    if (width) {
+        for (uint32_t usual : {0x01u | Own::kPlace, Own::kAbove | Own::kPlace, 0x01u | Own::kAbove}) ask(usual, true);
+    } else {
+        ask(0x09u | Own::kPlace, true);
+    }
+    Own best;
+    for (uint32_t& pick : best.recipe) {
+        int64_t most = 0;
+        for (uint32_t recipe = 1; recipe < (width ? Own::kEnd : Own::kAbove); recipe++) {
+            if (ones_in(recipe) > 3) continue;  // a longer one comes up too seldom to learn from
+            const int64_t points = ask(recipe, false);
+            if (points > most) most = points, pick = recipe;
+        }
+        if (!pick) break;
+        ask(pick, true);
+    }
+    return best;
+}
+
 struct DeepModel {
     static const int kContexts = 10;
     static const int kInputs = 32;  // three for each context, and two more
@@ -78,6 +151,7 @@ struct DeepModel {
     size_t whole;                // the length of the block
     bool binary;                 // not text
     size_t width;                // of a record, or 0 for none
+    Own own;                     // tables picked for this block, if it is not text
     size_t match = 0;            // the byte that followed the last time these ones came up
     int length = 0;              // how many bytes before that agree
     uint32_t after[256] = {};    // the last four bytes that came after each byte
@@ -92,9 +166,9 @@ struct DeepModel {
     // after `above`, and the one two records up.
     uint32_t place = 0, column = 0, beside = 0, higher = 0;
 
-    explicit DeepModel(size_t n, bool is_binary = false, size_t record = 0)
+    explicit DeepModel(size_t n, bool is_binary = false, size_t record = 0, const Own& tables = Own())
         : top(256 * kSets, 65536 / kSets), fix_last(65536), fix_three(65536), places(size_t(1) << kMatchBits),
-          whole(n), binary(is_binary), width(record) {
+          whole(n), binary(is_binary), width(record), own(tables) {
         const int most = n > (size_t(16) << 20) ? kMostBits + 1 : kMostBits;
         while (bits < most && (size_t(2) << bits) < n) bits++;
         for (Table<Page>& t : pages) t.resize(size_t(1) << bits);
@@ -360,6 +434,8 @@ struct DeepModel {
                 h[8] = above | column << 8;
                 h[9] = above | last << 8 | higher << 16;
             }
+            if (own.recipe[0]) h[7] = Own::context(own.recipe[0], past, width ? column : place, above);
+            if (own.recipe[1]) h[5] = Own::context(own.recipe[1], past, width ? column : place, above);
         }
         for (int k = 0; k < kContexts; k++) {
             h[k] = (h[k] + uint32_t(k) * 0x3C6EF372u) * 0x9E3779B1u;

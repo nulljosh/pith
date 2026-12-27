@@ -132,7 +132,7 @@ static int run(int argc, char** argv) {
             pith::FromMemory at{in + 5, size_t(n) - 5};
             auto next = [&](uint8_t* to, size_t k) { return at(to, k); };
             for (pith::BlockHead h = pith::BlockHead::from(next); h.type != 0; h = pith::BlockHead::from(next)) {
-                if (h.type == 1 && at.left && (at.p[0] & 7) == pith::Shape::kDeep) stop("packed with -s, which needs more memory than an app has");
+                if (h.type == 1 && at.left && ((at.p[0] & 7) == pith::Shape::kDeep || at.p[0] == pith::kLearnedCode)) stop("packed with -s or -l, which needs more memory than an app has");
                 const size_t skip = h.len < at.left ? h.len : at.left;
                 at.p += skip, at.left -= skip;
             }

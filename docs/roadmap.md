@@ -48,7 +48,7 @@ Tried in 12.1 and dropped: fetching the model's tables early (no gain) and a sec
 - [ ] 200. The rest of 3D: glTF, OBJ, point clouds and the pictures wrapped round them `[fable]`
 - [ ] 300. A proof, machine checked, that unpack(pack(x)) = x for every input. Begun: `make test` checks one step of the arithmetic coder for every chance a model can give, and that steps and program calls are undone. Left: the bytes the coder writes, the models, the sort, columns and sorted lines, the meshes, the sound and the file around them `[fable]`
 - [ ] 400. SIMD and GPU model, 100 MB a second `[fable]`
-- [ ] 500. Learned contexts: the model picks its own tables per file, and still needs nothing shipped `[fable]`
+- [ ] 500. Learned contexts: the model picks its own tables per file, and still needs nothing shipped. Begun: `-l` swaps up to two tables of the small mode for ones picked from a sample of each block, if the sample gets smaller. Left: measuring it on the test sets, text and programs, and making it part of `-s` if it earns its time `[fable]`
 - [ ] 600. Level with PAQ-class compressors on text, at a hundred times their speed. `sh examples/paq.sh` measures how far there is to go `[fable]`
 - [ ] 700. An RFC-style format spec and a second, independent implementation that agrees byte for byte `[opus]`
 - [ ] 800. In the package managers people already have, installed with one word `[sonnet]`

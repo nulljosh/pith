@@ -40,6 +40,7 @@ if ./pith r "$dir/hurt" "$dir/hurt" 2>/dev/null || ./pith r "$dir/in" "$dir/nope
 ./pith c -s "$dir/in" "$dir/small"
 ./pith d "$dir/small" - | cmp - "$dir/in"
 [ "$(wc -c < "$dir/small")" -lt "$(wc -c < "$dir/packed")" ] || { echo "FAIL -s is not smaller"; exit 1; }
+./pith c -l tests/frozen "$dir/learned" && ./pith d "$dir/learned" "$dir/frozen" && diff -r tests/frozen "$dir/frozen" || { echo "FAIL -l does not come back"; exit 1; }
 : > "$dir/empty"; ./pith c "$dir/empty" - | ./pith d - - | cmp - "$dir/empty"
 cp "$dir/in" "$dir/self"
 chmod 600 "$dir/self"

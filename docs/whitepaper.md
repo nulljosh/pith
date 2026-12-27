@@ -186,6 +186,7 @@ file    "PITH"  version (1 byte)
                 13  holds 3D blocks (Pith 12)
                 14  holds sound blocks (Pith 13)
                 15  holds picture blocks (Pith 14)
+                16  made with -l
         block*
         0x00    check of the whole file
 
@@ -235,6 +236,14 @@ number of runs (varint), then for each run:
 the bytes that are not pixels, with the unused ends of the rows, as one stream like those above
 for each run, one coded part, or two of half the rows each if it has 2097152 bytes of pixels or more:
   length (varint), then arithmetic coded: each byte of each pixel as how far it was from the guess
+
+or, in version 16 and up:
+46 for a block with its own tables (varint)
+record width, or 0 (varint)
+two recipes (varints), at least one of them not 0. 0 keeps the usual table. Otherwise add up what the table goes by:
+  1, 2, 4 ... 128 for the last byte, the one before it and so on, eight back
+  256 for the place in the record, or in a group of four    512 for the byte one record up
+one walk, as in version 12
 ```
 
 The seven streams of an STL block are the bytes that are not triangles, one code for each corner (new, one of the likely corners, or far back), how far back, the places of new corners as the difference from the guess, which arrow was guessed, the arrows as the difference from the guess, and the two spare bytes of each triangle. A PLY block has the first three and the numbers of new corners.
