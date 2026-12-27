@@ -116,6 +116,21 @@ std::vector<uint8_t> back   = pith::decompress(packed.data(), packed.size());
 
 `decompress` throws `std::runtime_error` if the input is not a pith file, is cut short, or fails its checksum. See [examples/roundtrip.cpp](../examples/roundtrip.cpp).
 
+### From C, Python, Rust and Swift
+
+`make lib` builds `build/libpith.so`, or `build/libpith.dylib` on a Mac. Each language has one small file in [bindings](../bindings) that calls it, with the same two calls: pack and unpack. They work on bytes in memory and make the same files as the command.
+
+| Language | File | Pack | Unpack | If it fails |
+|---|---|---|---|---|
+| C | `pith.h` | `pith_pack(data, size, 0, &out, &out_size)` | `pith_unpack(data, size, &out, &out_size)` | gives back the reason, or `NULL` if it worked |
+| Python | `pith.py` | `pith.pack(data)` | `pith.unpack(packed)` | raises `pith.PithError` |
+| Rust | `pith.rs` | `pith::pack(&data, false)` | `pith::unpack(&packed)` | `Err` with the reason |
+| Swift | `Pith.swift` | `try Pith.pack(data)` | `try Pith.unpack(packed)` | throws `PithError` |
+
+For the smallest file, pass 1 in C, `true` in Rust, `smallest=True` in Python or `smallest: true` in Swift. In C, hand the result to `pith_free_bytes` when you are done with it.
+
+Link C, Rust and Swift programs with `-L build -lpith`; Rust needs only the `-L`. Swift also needs `-I bindings`. The program has to find the library when it runs, so put it where your system looks or set an rpath. Python looks in `build`, or wherever `PITH_LIB` says. [tests/bindings.py](../tests/bindings.py) has the full command for each.
+
 ## Examples
 
 - [examples/roundtrip.cpp](../examples/roundtrip.cpp): compress and restore a buffer in memory.

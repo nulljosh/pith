@@ -1,0 +1,4 @@
+module CPith {
+    header "pith.h"
+    export *
+}

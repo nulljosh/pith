@@ -63,7 +63,6 @@ static int repair(const std::string& from, const std::string& to, int threads) {
     return got.lost > 0 ? 1 : 0;
 }
 
-static const char kRelease[] = "12.0.0";  // the same as in mac/Info.plist and docs/pith.1
 
 static int usage(FILE* to = stderr) {
     fprintf(to,
