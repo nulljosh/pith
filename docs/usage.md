@@ -45,6 +45,8 @@ Run `./pith` on its own, or `./pith tui <folder>`. Move with the arrow keys and 
 ```sh
 pith c <in> <out>            # compress a file or a folder
 pith d <in> <out>            # decompress
+pith ls <in>                 # list a packed folder
+pith cat <in> <name>         # print one file from a packed folder
 pith bench <files>           # size and speed against gzip -6
 ```
 
@@ -60,6 +62,15 @@ pith d photos.pith photos2   # a folder again; it must not be there already
 ```
 
 Names, modes, times to the second, links and empty folders all come back. Who owned the files is not stored, and neither are extended attributes. Sockets and devices are left out, with a message, and so is the file being written if it is in there. On a Mac, what comes out of a download is marked as a download, as Finder does.
+
+You can also read a packed folder without unpacking it:
+
+```sh
+pith ls photos.pith                          # every name in it
+pith cat photos.pith photos/notes.txt        # one file, to stdout
+```
+
+Names are the ones `ls` prints, starting with the folder's own. Pith opens only the blocks it has to and checks each one it opens, so it does not check the whole archive. It needs a real file, not a pipe.
 
 What is inside is a plain tar file, so version 10 or later and any `tar` can open it, and a name ending in `.tar` gives you that file itself:
 

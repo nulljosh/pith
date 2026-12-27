@@ -119,6 +119,32 @@ def main():
         info = subprocess.run(["tar", "tvf", "photos.tar"], capture_output=True, text=True).stdout
         me = __import__("pwd").getpwuid(os.getuid()).pw_name
         check(me not in info, "who made it is not in there")
+        with tarfile.open("photos.tar") as t:
+            members = t.getmembers()
+            files = {m.name: t.extractfile(m).read() for m in members if m.isfile()}
+        for packed in "photos.pith", "small.pith", "b1.pith":
+            r = pith("ls", packed)
+            names = sorted(n.rstrip("/") for n in r.stdout.decode().splitlines())
+            check(r.returncode == 0 and names == sorted(m.name for m in members), f"ls names everything: {packed}")
+            wrong = [n for n, body in files.items() if pith("cat", packed, n).stdout != body]
+            check(not wrong, f"cat gives each file: {packed} {wrong}")
+        r = pith("cat", "photos.pith", "photos/not here")
+        check(r.returncode == 1 and not r.stdout and b"is not in there" in r.stderr, "cat says when a file is not there")
+        r = pith("cat", "photos.pith", "photos/deep")
+        check(r.returncode == 1 and not r.stdout and b"is not a file" in r.stderr, "cat does not print a folder")
+        os.mkdir("much")
+        much = os.urandom(3 << 20)
+        open("much/huge.bin", "wb").write(much)
+        os.mkdir("much/last")
+        pith("c", "-b", "1", "much", "much.pith")
+        check(pith("cat", "much.pith", "much/huge.bin").stdout == much, "cat reads a file over several blocks")
+        check(b"much/last/\n" in pith("ls", "much.pith").stdout, "ls passes over blocks to what follows them")
+        pith("c", "own/a", "one.pith")
+        r = pith("ls", "one.pith")
+        check(r.returncode == 1 and b"is not a packed folder" in r.stderr, "ls refuses a packed file that is not a folder")
+        half = open("much.pith", "rb").read()
+        open("half.pith", "wb").write(half[: len(half) // 2])
+        check(pith("ls", "half.pith").returncode == 1, "ls refuses a file cut short")
         os.mkdir("void")
         check(pith("c", "void", "void.pith").returncode == 0 and pith("d", "void.pith", "void2").returncode == 0 and os.listdir("void2") == [], "an empty folder")
         os.mkdir("own")

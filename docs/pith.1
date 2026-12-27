@@ -13,6 +13,12 @@ pith \- compress files from the middle outward
 .B pith d
 .RI [ options ] " in out"
 .br
+.B pith ls
+.RI [ options ] " in"
+.br
+.B pith cat
+.RI [ options ] " in name"
+.br
 .B pith bench
 .RI [ options ] " files"
 .SH DESCRIPTION
@@ -48,6 +54,16 @@ If
 is
 .B \-
 or ends in .tar, it is written as a tar file.
+.TP
+.B ls
+List the names in a packed folder, without unpacking it.
+.TP
+.B cat
+Write one file from a packed folder to standard output.
+.I name
+is as
+.B ls
+prints it.
 .TP
 .B bench
 Compare size and speed with gzip \-6.
