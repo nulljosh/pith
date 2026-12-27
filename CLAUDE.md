@@ -18,6 +18,7 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `examples/bench.sh`: fetches the corpus (Canterbury, Silesia, enwik8 or enwik9), compares gzip, bzip2, xz, bzip3, bsc and pith.
 - `examples/scan.sh`: packs and unpacks one big file and prints the time and peak memory of each.
 - `examples/paq.sh`: size and speed on text against zpaq and paq8px, for item 600 of the roadmap.
+- `tools/check-paper.py`: `make paper` runs the tests, then measures the tables in the whitepaper again and fails if a pith size differs. It reads the numbers out of the paper, so keep the table headings and row names.
 - `mac/`: the Mac app, SwiftUI over `src/job.hpp`. `mac/build.sh` builds it, `mac/qa.sh` tests it offscreen and leaves pictures in `build/qa`. `mac/attack.sh` drops harmful files on it (`tools/gen-attacks.py`) and must end ALL PASS. `mac/release.sh` signs the download, `mac/appstore.sh` the App Store package (sandboxed, so it saves in Downloads).
 - `ios/`: the iPhone and iPad app, on `mac/Model.swift`, `mac/Views.swift` (the parts outside `#if os(macOS)`) and `mac/Bridge.cpp`. `sh ios/build.sh` builds it for the simulator (needs Xcode). CI does not build it.
 - `src/job.hpp`: one file packed or unpacked on its own thread, shared by the terminal screen and the apps.
