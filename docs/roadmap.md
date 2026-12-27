@@ -51,6 +51,6 @@ Tried in 12.1 and dropped: fetching the model's tables early (no gain) and a sec
 - [ ] 500. Learned contexts: the model picks its own tables per file, and still needs nothing shipped `[fable]`
 - [ ] 600. Level with PAQ-class compressors on text, at a hundred times their speed. `sh examples/paq.sh` measures how far there is to go `[fable]`
 - [ ] 700. An RFC-style format spec and a second, independent implementation that agrees byte for byte `[opus]`
-- [ ] 800. In the package managers people already have, installed with one word `[sonnet]`
+- [ ] 800. In the package managers people already have, installed with one word. The files for Arch's shared list, the AUR, are in `linux/`. Left: publishing them there, then Homebrew's own list and Debian `[sonnet]`
 - [ ] 900. A filesystem layer: a folder that is always packed and reads like any other `[opus]`
 - [ ] 1000. On the Large Text Compression Benchmark's first page, with the order still starting in the middle `[fable]`
