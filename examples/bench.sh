@@ -3,6 +3,7 @@
 # Usage: examples/bench.sh                fetch the Canterbury corpus, 2.8 MB
 #        examples/bench.sh silesia        fetch the Silesia corpus, 212 MB (takes minutes)
 #        examples/bench.sh <folder>       your own files
+# Give it one kind of file at a time to see whether that kind gets to half.
 # Set PITH_OPTIONS=-s for the small mode.
 # Every pith file is unpacked again and compared with the original.
 set -eu
@@ -54,4 +55,6 @@ for f in "$dir"/*; do
     raw=$((raw + a)) gz=$((gz + b)) bz=$((bz + c)) x=$((x + d)) pi=$((pi + e))
 done
 printf '%-14s %10d %10d %10d %10d %10d\n' total "$raw" "$gz" "$bz" "$x" "$pi"
+# rounded down, so 50 really is half or better
+[ "$raw" -eq 0 ] || echo "pith made the total $(((raw - pi) * 100 / raw))% smaller"
 echo "every file came back the same (0 means that tool is not installed)"
