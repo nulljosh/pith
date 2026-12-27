@@ -92,7 +92,7 @@
   function stand() {
     var want = box.getBoundingClientRect().top < host.offsetHeight + 24 ? 'low' : 'top';
     if (want === post) return;
-    var first = !post; post = want; (want === 'low' ? pit : rise).appendChild(host); host.dataset.post = want;
+    var first = !post; post = want; (want === 'low' ? pit : rise).appendChild(host); host.dataset.post = box.dataset.post = want;
     if (!first && !still && body.animate) body.animate([{ transform: 'translateY(-70px)', opacity: 0 }, { transform: 'translateY(0) scale(1.08,.9)', opacity: 1, offset: .7 }, { transform: 'none' }], { duration: 420, easing: 'ease-in' });
   }
   function walk(to) {
@@ -111,37 +111,31 @@
     // One thing from the junk drawer each time round. The rest are there to be picked.
     var one = junk.length ? junk[drawer++ % junk.length] : -1;
     for (var j = from; j < set.length; j++) if (junk.indexOf(j) < 0 || j === one) (function (j) {
-      LINES[list[k].id](set[j]).forEach(function (t, n, all) { out.push(say(t, n === all.length - 1 ? 2600 : 1700, n === 0 ? function () { at = k; part = j; show.open(k, j); walk(spots[strolls++ % spots.length]); } : null)); });
+      LINES[list[k].id](set[j]).forEach(function (t, n, all) { out.push(say(t, n === all.length - 1 ? 2600 : 1700, n === 0 ? function () { at = k; part = j; fresh = false; show.open(k, j); walk(spots[strolls++ % spots.length]); } : null)); });
     })(j);
     queue = out; line = null; spent = 0; whole = out.reduce(function (s, l) { return s + cost(l); }, 0);
   }
   function next(before) { slide((at + 1) % list.length, 0, before || (at + 1 === list.length ? [pick(AGAIN)] : null)); }
-  // Carry on from where the talk was: the rest of this set, then the next tab. A visitor who came in paused has
-  // heard none of it, so for them it starts at what is on the stage.
-  var fresh = mode === 'paused';
+  // Carry on from where the talk was: the rest of this set, then the next tab. Until it has said something about
+  // what is on the stage (fresh), it starts with that instead.
+  var fresh = true;
   function resume() {
-    var before = [pick(BACK)], more = items(Math.max(at, 0)).some(function (d, j) { return j > part && !d.drawer; });
-    if (fresh) slide(Math.max(at, 0), part, before); else if (more) slide(at, part + 1, before); else next(before);
-    fresh = false; mode = 'auto';
+    var before = [pick(BACK)], more = items(at).some(function (d, j) { return j > part && !d.drawer; });
+    if (fresh) slide(at, part, before); else if (more) slide(at, part + 1, before); else next(before);
+    mode = 'auto';
   }
   function pause() { if (line) put(line.say); mode = 'paused'; queue = []; line = null; host.classList.remove('talk'); }
   // Someone working the card from the keyboard holds the talk for as long as they are on it.
   function keyed(e) { try { return !!e && e !== stop && box.contains(e) && e.matches(':focus-visible'); } catch (x) { return false; } }
-  var inked = document.createElement('span'), blank = document.createElement('span'), cap = document.createElement('p'), narrow = matchMedia('(max-width: 860px)'), keep = document.getElementById('keep'), words = '';
-  blank.style.color = 'transparent'; cap.className = 'caption'; cap.hidden = true; cap.setAttribute('aria-hidden', 'true'); document.body.appendChild(cap);
+  var inked = document.createElement('span'), blank = document.createElement('span'), cap = document.getElementById('caption'), words = '';
+  blank.style.color = 'transparent';
   // The whole line goes in at once and is inked a letter at a time, so no word hops to the next row as it is typed.
   // The last two words are tied, so one is never left alone.
   function put(line_, n) {
     var t = line_.replace(/ (\S+)$/, '\u00a0$1'); if (n === undefined) n = t.length;
     if (!inked.parentNode) bubble.append(inked, blank);
-    if (words !== t) { words = t; cap.textContent = t; }
+    if (words !== t) { words = t; if (cap) cap.textContent = t; }   // on a phone the speaker is out of sight: the card says it too
     inked.textContent = t.slice(0, n); blank.textContent = t.slice(n);
-  }
-  // On a phone the card fills the screen and the speaker is out of sight, so what it says is kept at the bottom.
-  function caption() {
-    var on = narrow.matches && post === 'low' && box.inView && !pit.inView && !!words;
-    if (on) { var k = keep.getBoundingClientRect(); cap.classList.toggle('up', !!k.height && k.bottom > innerHeight - 110 && k.top < innerHeight); }   // never over the Save button: then it goes to the top
-    if (cap.hidden === on) cap.hidden = !on;
   }
   function aloud(text) { heard.textContent = text; }
   function label() {
@@ -169,18 +163,19 @@
 
   // ---- taking over
   function yours(quip) {
-    if (mode !== 'paused') { if (mode === 'auto') { queue = []; start(say(quip || pick(YOURS), 900)); } mode = 'yours'; idle = show.kind() === 'game' ? 10000 : 8000; show.progress(0); }
+    if (mode !== 'paused') { if (mode === 'auto') start(say(quip || pick(YOURS), 900)); queue = []; mode = 'yours'; idle = show.kind() === 'game' ? 10000 : 8000; show.progress(0); }
     label();
   }
   function onTab(k) {
     part = 0;
-    if (mode === 'paused') { at = k; fresh = false; put(LINES[list[k].id](items(k)[0])[0]); return; }
-    mode = 'yours'; idle = 8000; at = k; slide(k, 0, [pick(SKIP)]); queue.forEach(function (l, n) { if (n === 1) l.go = function () { walk(spots[strolls++ % spots.length]); }; }); show.progress(0); label(); }
+    at = k; fresh = true;
+    if (mode === 'paused') { line = null; host.classList.remove('talk'); put(LINES[list[k].id](items(k)[0])[0]); return; }
+    mode = 'yours'; idle = 8000; slide(k, 0, [pick(SKIP)]); queue.forEach(function (l, n) { if (n === 1) l.go = function () { fresh = false; walk(spots[strolls++ % spots.length]); }; }); show.progress(0); label(); }
   show.onpick = function (k, j) {
     if (j === undefined) return onTab(k);
     var lines = LINES[list[k].id](items(k)[j]); at = k; part = j;
-    if (mode === 'paused') { fresh = false; put(lines[0]); return; }
-    yours(); queue = lines.map(function (t) { return say(t); }); line = null;
+    if (mode === 'paused') { fresh = true; line = null; host.classList.remove('talk'); put(lines[0]); return; }
+    yours(); fresh = false; queue = lines.map(function (t) { return say(t); }); line = null;
   };
   function own(e) { return !!e.target.closest('.pull') || !e.target.closest('#kinds, .set, .tray, #pause'); }   // a chip speaks for itself through onpick
   box.addEventListener('pointerdown', function (e) { if (own(e) && (e.pointerType !== 'touch' || e.target.closest('.game'))) { held = true; yours(); } });
@@ -225,12 +220,13 @@
   var beat = 0;
   function run() {
     var on = seen && !document.hidden;
-    if (on && !beat) { last = performance.now(); beat = setInterval(function () { var t = performance.now(), ms = Math.min(120, t - last); last = t; if (!sheet.complete) return; drawn(t); tick(ms); caption(); }, 40); }
-    else if (!on && beat) { clearInterval(beat); beat = 0; caption(); }
+    if (on && !beat) { last = performance.now(); beat = setInterval(function () { var t = performance.now(), ms = Math.min(120, t - last); last = t; if (!sheet.complete) return; drawn(t); tick(ms); }, 40); }
+    else if (!on && beat) { clearInterval(beat); beat = 0; }
   }
   document.addEventListener('visibilitychange', run);
-  if ('IntersectionObserver' in window) { var io = new IntersectionObserver(function (es) { es.forEach(function (e) { e.target.inView = e.isIntersecting; }); seen = box.inView || pit.inView; run(); caption(); }, { threshold: .05 }); io.observe(box); io.observe(pit); } else { seen = true; run(); }
+  if ('IntersectionObserver' in window) { var io = new IntersectionObserver(function (es) { es.forEach(function (e) { e.target.inView = e.isIntersecting; }); seen = box.inView || pit.inView; run(); }, { threshold: .05 }); io.observe(box); io.observe(pit); } else { seen = true; run(); }
   var want = list.map(function (d) { return '#' + d.id; }).indexOf(location.hash);
-  if (mode === 'auto') slide(Math.max(0, want), 0, HELLO.slice()); else { at = Math.max(0, want); put(HELLO[0]); label(); }
-  show.open(Math.max(0, want), 0);
+  at = Math.max(0, want);
+  if (mode === 'auto') slide(at, 0, HELLO.slice()); else { put(HELLO[0]); label(); }
+  show.open(at, 0);
 })();

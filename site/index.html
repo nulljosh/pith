@@ -23,7 +23,7 @@
 <link rel="preload" href="/fonts/PithSans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tokens.css?v=3">
 <link rel="stylesheet" href="landing.css?v=15">
-<link rel="stylesheet" href="hero.css?v=22">
+<link rel="stylesheet" href="hero.css?v=24">
   <link rel="preload" as="image" href="toon/speaker.webp?v=4">
 </head>
 <body>
@@ -62,6 +62,7 @@
     <div class="demo kinds" id="demo">
       <div class="bar"><div class="tabs" id="kinds" role="tablist" aria-label="Kinds of file"><button type="button" id="kind-3d" data-id="3d" role="tab" aria-controls="stage" aria-selected="true">3D</button><button type="button" id="kind-song" data-id="song" role="tab" aria-controls="stage" aria-selected="false">Song</button><button type="button" id="kind-picture" data-id="picture" role="tab" aria-controls="stage" aria-selected="false">Picture</button><button type="button" id="kind-game" data-id="game" role="tab" aria-controls="stage" aria-selected="false">Game</button><button type="button" id="kind-film" data-id="film" role="tab" aria-controls="stage" aria-selected="false">Film</button><button type="button" id="kind-sheet" data-id="sheet" role="tab" aria-controls="stage" aria-selected="false">Spreadsheet</button><button type="button" id="kind-text" data-id="text" role="tab" aria-controls="stage" aria-selected="false">Text</button></div><button type="button" class="pause" id="pause">Pause</button></div>
       <div class="show"><div class="stage" id="stage" role="tabpanel"></div>
+        <p class="caption" id="caption" aria-hidden="true"></p>
         <div class="tally"><p class="was" id="was">1.22 MB</p><p class="pct"><b id="now">119 KB</b><span id="pct">90% smaller</span></p><p class="what" id="what">An orange, cut open. The colours are in the file.</p><div class="bars" id="sizes"><div class="" style="--w:100.0"><b>gzip</b><i></i><span>482 KB</span></div><div class="" style="--w:88.7"><b>zstd</b><i></i><span>428 KB</span></div><div class="" style="--w:77.6"><b>Brotli</b><i></i><span>374 KB</span></div><div class="" style="--w:73.1"><b>xz</b><i></i><span>352 KB</span></div><div class="us" style="--w:24.7"><b>pith</b><i></i><span>119 KB</span></div></div><p class="how" id="how" role="status"></p><a class="btn quiet" id="keep" hidden>Save the original</a></div>
       </div>
     </div>
@@ -183,7 +184,7 @@
 <script src="demos.js?v=16" defer></script>
 <script src="motion.js?v=3" defer></script>
 <script src="juice.js?v=6" defer></script>
-<script src="talk.js?v=13" defer></script>
+<script src="talk.js?v=15" defer></script>
 <script src="footer-band.js?v=2" defer></script>
 <script src="try.js?v=3" defer></script>
 <script src="page.js?v=9" defer></script>
