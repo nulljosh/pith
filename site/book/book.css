@@ -1,47 +1,48 @@
 /* The Pith Book: a picture book. One page of it is one picture and a few lines. */
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 19px/30px var(--font); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 18px/28px var(--font); -webkit-font-smoothing: antialiased; }
 a { color: var(--accent); text-underline-offset: 3px; }
-.localnav { position: fixed; top: 0; left: 0; right: 0; z-index: 6; display: flex; justify-content: center; padding: 14px 16px 0; pointer-events: none; }
+.localnav { position: fixed; top: 0; left: 0; right: 0; z-index: 6; display: flex; justify-content: center; padding: 16px 16px 0; pointer-events: none; }
 .pill { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px); box-shadow: 0 0 0 1px var(--border), 0 8px 24px rgba(0, 0, 0, .08); }
 .brand { display: flex; align-items: center; gap: 8px; min-height: 36px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 17px; letter-spacing: -.01em; }
 .brand i { width: 24px; height: 24px; background: currentColor; -webkit-mask: url(../mark.svg) center / contain no-repeat; mask: url(../mark.svg) center / contain no-repeat; }
 .crumb { color: var(--sub); font-size: 14px; }
 .get, .btn { display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: 999px; background: var(--solid); color: var(--on-solid); font-size: 14px; font-weight: 600; text-decoration: none; }
-.btn { height: 48px; padding: 0 24px; font-size: 16px; margin: 0 6px 12px; }
+.btn { height: 48px; padding: 0 24px; font-size: 16px; margin: 0 4px 12px; }
 .btn.ghost { background: var(--card); color: var(--text); }
 
 .cover { text-align: center; padding: 136px 20px 32px; }
 .label { margin: 0 0 16px; color: var(--sub); font-size: 14px; font-weight: 600; }
-h1 { margin: 0; font: 700 clamp(48px, 9vw, 104px)/1 var(--display); letter-spacing: -.035em; }
+h1 { margin: 0; font: 700 clamp(48px, 9vw, 104px)/1 var(--display); letter-spacing: -.01em; }
 h1 em { font-style: normal; color: var(--hot, var(--accent)); }
-.sub { margin: 24px 0 0; color: var(--sub); font-size: 21px; }
+.sub { margin: 24px 0 0; color: var(--sub); font-size: 22px; }
 
 .page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: center; max-width: 1120px; margin: 0 auto; padding: 64px 32px; scroll-margin-top: 48px; }
 .page:nth-of-type(even) figure { order: 2; }
 figure { margin: 0; }
 figure img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 28px; background: var(--card); }
-figcaption { margin-top: 12px; color: var(--sub); font-size: 12px; line-height: 16px; }
+figcaption { margin-top: 12px; color: var(--sub); font-size: 13px; line-height: 16px; }
 figcaption a { color: inherit; }
 .no { margin: 0 0 12px; color: var(--hot, var(--accent)); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
-h2 { margin: 0 0 20px; font: 700 clamp(34px, 4.4vw, 52px)/1.06 var(--display); letter-spacing: -.028em; }
+h2 { margin: 0 0 20px; font: 700 clamp(44px, 4.4vw, 52px)/1.06 var(--display); letter-spacing: -.01em; }
 .words p { margin: 0 0 16px; max-width: 30em; }
 .words p:last-child { margin-bottom: 0; }
 code { font: 15px/24px var(--mono); }
-p code { padding: 2px 6px; border-radius: 6px; background: var(--card); }
-pre { margin: 0 0 12px; padding: 12px 16px; border-radius: 12px; background: var(--card); overflow-x: auto; }
+p code { padding: 2px 8px; border-radius: 8px; background: var(--card); }
+pre { margin: 0 0 12px; padding: 12px 16px; border-radius: 14px; background: var(--card); overflow-x: auto; }
 
 .end { padding: 64px 20px 96px; text-align: center; }
 .end p { margin: 0; }
 .fine { margin-top: 20px !important; color: var(--sub); font-size: 13px; line-height: 18px; }
 
 @media (max-width: 820px) {
-  body { font-size: 17px; line-height: 26px; }
+  body { font-size: 17px; line-height: 24px; }
+  h2 { font: 700 32px/36px var(--font); letter-spacing: -.015em; }  /* the display cut is for 44 px and up */
   .page { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 40px 20px; }
   .page:nth-of-type(even) figure { order: 0; }
-  figure img { aspect-ratio: 3 / 2; border-radius: 20px; }
+  figure img { aspect-ratio: 3 / 2; border-radius: 14px; }
   .cover { padding: 112px 20px 8px; }
-  .sub { font-size: 19px; }
+  .sub { font-size: 18px; line-height: 24px; }
 }
 @media print { .localnav, .end .btn { display: none; } .page { break-inside: avoid; } }

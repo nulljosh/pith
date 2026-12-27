@@ -12,6 +12,7 @@
 #pragma once
 #include <algorithm>
 #include <atomic>
+#include <climits>
 #include <memory>
 #include <set>
 #include <string>
@@ -265,6 +266,8 @@ class FolderOutput {
 
     // Where a name in the stream belongs. The first part is the folder's own name.
     std::filesystem::path place(std::string name) {
+        // Longer than the system takes: say so before walking through it a part at a time.
+        if (part.native().size() + name.size() >= PATH_MAX) throw std::runtime_error("cannot write a path that long");
         if (!name.empty() && name.back() == '/') name.pop_back();
         std::filesystem::path p = part;
         for (size_t at = 0, n = 0;; n++) {
@@ -282,10 +285,12 @@ class FolderOutput {
     // Make the folder that something goes in, and the ones above it. A name that
     // is taken by anything but a folder made here is an error.
     void make(const std::filesystem::path& p) {
-        if (made.count(p)) return;
-        make(p.parent_path());
-        need(mkdir(p.c_str(), 0700) == 0, p);
-        made.insert(p);
+        std::vector<std::filesystem::path> missing;
+        for (std::filesystem::path at = p; !made.count(at); at = at.parent_path()) missing.push_back(at);
+        for (; !missing.empty(); missing.pop_back()) {
+            need(mkdir(missing.back().c_str(), 0700) == 0, p);
+            made.insert(missing.back());
+        }
     }
 
     void read_records() {
@@ -465,19 +470,21 @@ public:
 // ending in .tar, or "-", asks for the tar file itself.
 class Sink {
     std::string path, from;
+    bool fresh;
     std::unique_ptr<Output> file;
     std::unique_ptr<FolderOutput> folder;
 
     void open(const uint8_t* p, size_t n) {
         const bool plain = path == "-" || std::filesystem::path(path).extension() == ".tar";
         if (!plain && FolderOutput::starts(p, n)) folder = std::make_unique<FolderOutput>(path, from);
-        else file = std::make_unique<Output>(path, from);
+        else file = std::make_unique<Output>(path, from, fresh);
     }
 
 public:
     uint64_t count = 0;  // the same for what was unpacked
     // `source` is the file being read, which must not be cut short under us.
-    Sink(const std::string& p, const std::string& source) : path(p), from(source) {}
+    // `must_be_new` is for a name picked because it was free: nothing is written over.
+    Sink(const std::string& p, const std::string& source, bool must_be_new = false) : path(p), from(source), fresh(must_be_new) {}
     void write(const uint8_t* p, size_t n) {
         if (n == 0) return;
         if (!file && !folder) open(p, n);

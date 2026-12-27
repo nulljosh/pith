@@ -10,7 +10,9 @@
 #include <string>
 #include <vector>
 
+#include <cerrno>
 #include <sys/types.h>
+#include <unistd.h>
 #ifdef __APPLE__
 #include <sys/xattr.h>
 #endif
@@ -99,6 +101,27 @@ public:
     }
 };
 
+// Gives a finished file its name, but never one that something else took while
+// we worked. A second name for it is the one step that fails if there is a file.
+inline void land(const std::filesystem::path& part, const std::filesystem::path& target) {
+    if (link(part.c_str(), target.c_str()) == 0) {
+        unlink(part.c_str());
+        return;
+    }
+    std::error_code ec;  // some disks have no second names
+    if (errno == EEXIST || std::filesystem::exists(std::filesystem::symlink_status(target, ec)))
+        throw std::runtime_error(target.string() + " is already there");
+    std::filesystem::rename(part, target);
+}
+
+// Is there room for n bytes where `target` goes? A small file can hold a very big one.
+inline void need_room(const std::filesystem::path& target, uint64_t n) {
+    std::error_code ec;
+    const std::filesystem::path in = target.has_parent_path() ? target.parent_path() : std::filesystem::path(".");
+    const std::filesystem::space_info disk = std::filesystem::space(in, ec);
+    if (!ec && n > disk.available) throw std::runtime_error("it needs " + std::to_string(n / 1000000) + " MB and the disk has " + std::to_string(disk.available / 1000000) + " MB free");
+}
+
 // Writes next to the target first. finish() moves it into place, so a run that
 // fails leaves whatever was there before. "-" is stdout.
 class Output {
@@ -106,6 +129,7 @@ class Output {
     std::string path;
     std::filesystem::path target, part;  // part is empty if we write straight to the target
     std::filesystem::file_status old;
+    bool fresh;  // the name was free when it was picked, and nothing may be written over
 
     void check(bool ok) const {
         if (!ok) throw std::runtime_error("cannot finish writing " + path);
@@ -114,13 +138,14 @@ class Output {
 public:
     uint64_t count = 0;
     // `from` is the file being read, which must not be cut short under us.
-    Output(const std::string& p, const std::string& from) : path(p), target(p) {
+    Output(const std::string& p, const std::string& from, bool must_be_new = false) : path(p), target(p), fresh(must_be_new) {
         namespace fs = std::filesystem;
         if (path == "-") {
             f = stdout;
             return;
         }
         std::error_code ec;
+        if (fresh && fs::exists(fs::symlink_status(target, ec))) throw std::runtime_error(path + " is already there");
         old = fs::status(target, ec);
         ec.clear();  // a target that is not there yet is no error
         if (fs::exists(old)) target = fs::canonical(target, ec);  // follow links
@@ -131,6 +156,7 @@ public:
             if (f) return;
             part.clear();
         }
+        if (fresh) throw std::runtime_error("cannot write " + path);
         // A device, or a folder we cannot add to.
         if (from != "-" && fs::equivalent(from, target, ec) && fs::is_regular_file(old))
             throw std::runtime_error("cannot write over " + path + " while reading it");
@@ -158,8 +184,12 @@ public:
         }
         if (part.empty()) return;
         if (download) download->put(part.string());
-        if (std::filesystem::exists(old)) std::filesystem::permissions(part, old.permissions());
-        std::filesystem::rename(part, target);
+        if (!fresh && std::filesystem::exists(old)) {
+            std::filesystem::permissions(part, old.permissions());
+            std::filesystem::rename(part, target);
+        } else {
+            land(part, target);
+        }
         part.clear();
     }
 };

@@ -84,20 +84,24 @@ struct Job {
         started = clock_now();
         thread = std::thread([this, path, into] {
             try {
+                const std::filesystem::file_status what = std::filesystem::status(path);
+                if (std::filesystem::exists(what) && !std::filesystem::is_regular_file(what) && !std::filesystem::is_directory(what))
+                    throw std::runtime_error("this is not a file or a folder");  // a pipe would never end
                 const std::filesystem::path to = free_name(path, unpack, into);
                 if (unpack) {
                     Input in(path.string());
                     auto read = [&](uint8_t* to, size_t n) { return in.read(to, n); };
                     total = 4 * pith::unpacked_size(read, [&](size_t n) { in.skip(n); });
                     in.rewind();
-                    Sink out(to.string(), path.string());
+                    need_room(to, total / 4);
+                    Sink out(to.string(), path.string(), true);
                     pith::unpack_stream(read, [&](const uint8_t* from, size_t n) { out.write(from, n); }, 0, &progress);
                     finish(in.count, out);
                     if (out.unkept()) note = "this disk did not keep every mode and time";
                 } else {
                     Source in(path.string(), to.string(), &progress.stop);
                     total = work() * in.total(path.string());
-                    Output out(to.string(), path.string());
+                    Output out(to.string(), path.string(), true);
                     pith::pack_stream([&](uint8_t* to, size_t n) { return in.read(to, n); },
                                       [&](const uint8_t* from, size_t n) { out.write(from, n); }, pith::kDefaultBlock, 0, &progress, small, in.meshes_inside());
                     if (const size_t n = in.left_out().size()) note = std::to_string(n) + " left out, not files or folders";

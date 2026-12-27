@@ -15,19 +15,19 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `src/coder.hpp`: binary arithmetic coder.
 - `src/codec.hpp`: block codec, container format, CRC-32.
 - `examples/bench.sh`: fetches the corpus, compares gzip, bzip2, xz and pith.
-- `mac/`: the Mac app, SwiftUI over `src/job.hpp`. `mac/build.sh` builds it, `mac/qa.sh` tests it offscreen and leaves pictures in `build/qa`. `mac/release.sh` signs the download, `mac/appstore.sh` the App Store package (sandboxed, so it saves in Downloads).
+- `mac/`: the Mac app, SwiftUI over `src/job.hpp`. `mac/build.sh` builds it, `mac/qa.sh` tests it offscreen and leaves pictures in `build/qa`. `mac/attack.sh` drops harmful files on it (`tools/gen-attacks.py`) and must end ALL PASS. `mac/release.sh` signs the download, `mac/appstore.sh` the App Store package (sandboxed, so it saves in Downloads).
 - `src/job.hpp`: one file packed or unpacked on its own thread, shared by the terminal screen and the Mac app.
 - `src/folder.hpp`: a folder as a marked tar stream and back, cut into blocks where the kind of file changes. Unpacking trusts nothing in it: keep `tests/folder.py` passing.
 - `src/tui.hpp`: the terminal screen, plain ANSI. `src/files.hpp`: reads a piece at a time, and writes that only land when they are complete.
 - `src/main.cpp`: the `pith` command (`c`, `d`, `bench`, `tui`). Only `bench` uses zlib.
 - `tests/test.cpp`, `tests/cli.sh`, `tests/folder.py`, `tests/tui.py` (drives the screen through a pty): run with `make test`, print PASS or FAIL.
 - `book/book.md`: The Pith Book, a picture book: one idea a page, 80 words at most. `python3 tools/gen-book.py` makes `site/book/index.html`, and `make test` fails if it is stale. `book/plates.json` has the CC0 picture for each page (`tools/gen-plates.py` cuts them).
-- `brand/BRAND.md`: colour, Pith Sans (`tools/gen-font.py`), pictures. `site/tokens.css` is the source; copy it to `brand/` and `site/brand/`.
+- `brand/BRAND.md`: colour, Pith Sans (`tools/gen-font.py`), pictures, cartoons (`tools/gen-toon.py` draws `site/toon/` with `tools/toon.py`; needs `build/raster` from `tools/raster.swift`). `site/tokens.css` is the source; copy it to `brand/` and `site/brand/`.
 - `linux/deb.sh`: the `.deb`, made by the release workflow. Homebrew is `Formula/pith.rb` and `Casks/pith-app.rb` in `nulljosh/homebrew-tap`: update both after a release. The release number is in `src/main.cpp`, `mac/Info.plist` and `docs/pith.1`.
 - `web/`: the codec for the landing page. `web/build.sh` makes `site/pith.wasm`: run it when `src/` changes, then `node web/test.mjs <files>`. `site/try.js` and `site/try-worker.js` use it.
-- `site/`: the landing page, live with `npx wrangler deploy` from the root. `talk.js` is the presenter and the hecklers, `demos.js` the demo card (`window.PITH_STAGE`), `juice.js` the hero juice, `footer-band.js` the dotted footer. Bump the `?v=` in `index.html` when one changes.
+- `site/`: the landing page, live with `npx wrangler deploy` from the root. `talk.js` is the presenter and the hecklers, `demos.js` the demo card (`window.PITH_STAGE`), `juice.js` the hero juice, `footer-band.js` the dotted footer, `page.js` the rest. No inline scripts: `site/_headers` forbids them. Bump the `?v=` in `index.html` when one changes.
 - `site/demos/`: real packed files, made by `tools/gen-demos.py` (`tools/gen-orange.py` draws the 3D orange). Every size on the page comes from `list.js`. Public domain or our own only, listed in `SOURCES.md`.
-- `docs/whitepaper.md`: the design and the measured results. `docs/roadmap.md`: what is next.
+- `docs/whitepaper.md`: the design and the measured results. `docs/roadmap.md`: what is next. `docs/philosophy.md`: what Pith believes. `docs/soul.md`: its character and voice, for any copy or art.
 
 ## Rules
 - The format is version 11 (release 10), 12 for files made with `-s` (release 11), 13 for files with a mesh block (release 12), and frozen. Files in `tests/frozen` must open forever: never remake them. A new idea is a new kind of block beside the old ones, with `kVersion` bumped and older versions still read.

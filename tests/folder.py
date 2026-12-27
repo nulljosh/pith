@@ -33,7 +33,8 @@ def tree(root):
 def tar_of(entries, mark=True, end=True):
     """A folder stream with these entries: (name, type, body or link)."""
     b = io.BytesIO()
-    t = tarfile.open(fileobj=b, mode="w", format=tarfile.USTAR_FORMAT)
+    long = any(len(e[0]) > 99 for e in entries)  # those need a record of their own
+    t = tarfile.open(fileobj=b, mode="w", format=tarfile.PAX_FORMAT if long else tarfile.USTAR_FORMAT)
     for name, kind, body in entries:
         i = tarfile.TarInfo(name)
         i.type = kind
@@ -138,6 +139,10 @@ def main():
                 pith("d", name, made[0])
                 got = [subprocess.run(["xattr", "-p", "com.apple.quarantine", m], capture_output=True, text=True).stdout.strip() for m in made]
                 check(got == [flag] * len(made), f"what comes out of a download is marked as one: {name}")
+        deep = "/".join(["far" * 20] * 12)  # about 700 bytes, which every system takes
+        os.makedirs("far/" + deep)
+        open("far/" + deep + "/x", "w").write("x")
+        check(pith("c", "far", "far.pith").returncode == 0 and pith("d", "far.pith", "far2").returncode == 0 and os.path.isfile("far2/" + deep + "/x"), "a deep folder that the system takes still unpacks")
         if os.getuid():
             os.chmod("own/a", 0)
             check(pith("c", "own", "bad.pith").returncode == 1 and not os.path.exists("bad.pith"), "a file that cannot be read stops it")
@@ -169,6 +174,8 @@ def main():
             "a dot": [("a", D, None), ("a/./x", F, b"x")],
             "no folder for it": [("a", D, None), ("a/b/x", F, b"x")],
             "nothing inside": [],
+            "a path 20,000 folders deep": [("a", D, None), ("a" + "/b" * 20000, D, None)],
+            "a path longer than any disk takes": [("a", D, None), ("a" + "/b" * 1500, D, None)],
         }
         for what, entries in harm.items():
             r = pith("d", "-", "out", data=pith("c", "-", "-", data=tar_of(entries)).stdout)

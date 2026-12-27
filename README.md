@@ -35,4 +35,4 @@ make
 examples/bench.sh             # rebuild the table above
 ```
 
-[The Pith Book](book/book.md) · [Usage](docs/usage.md) · [Whitepaper](docs/whitepaper.md) · [Roadmap](docs/roadmap.md) · [Examples](examples)
+[The Pith Book](book/book.md) · [Usage](docs/usage.md) · [Whitepaper](docs/whitepaper.md) · [Roadmap](docs/roadmap.md) · [Philosophy](docs/philosophy.md) · [Soul](docs/soul.md) · [Examples](examples)

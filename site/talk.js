@@ -1,4 +1,4 @@
-// The talk. A small orange in a turtleneck presents the demos, one after another. Touch anything and it steps back and
+// The talk. A cartoon orange in a turtleneck presents the demos, one after another. Touch anything and it steps back and
 // lets you have it; leave it alone for eight seconds and it carries on. You can heckle. It has heard worse.
 // demos.js shows the files. This file only decides what to show next and what to say about it.
 (function () {
@@ -45,30 +45,30 @@
 
   // ---- the speaker, and the crowd
   var host = document.createElement('div'); host.className = 'host';
-  host.innerHTML = '<button type="button" class="body" aria-label="Poke the speaker"><svg viewBox="0 0 120 176" aria-hidden="true">' +
-    '<ellipse class="shade" cx="60" cy="171" rx="34" ry="4"/>' +
-    '<g class="leg l"><path d="M51 124V160" class="jeans"/><path d="M42 168q0-9 9-9h5v9z" class="shoe"/></g><g class="leg r"><path d="M69 124V160" class="jeans"/><path d="M60 168q0-9 9-9h5v9z" class="shoe"/></g>' +
-    '<g class="arm l"><path d="M42 100Q30 112 32 128" class="sleeve"/><circle cx="32" cy="130" r="6" class="peel"/></g>' +
-    '<path d="M38 132V104Q38 86 60 86T82 104V132Q60 140 38 132Z" class="knit"/><rect x="46" y="78" width="28" height="14" rx="6" class="knit"/>' +
-    '<g class="head"><circle cx="60" cy="45" r="38" class="peel"/><path d="M27 58A38 38 0 0 0 93 58 38 38 0 0 1 27 58Z" class="low"/><g class="pores"><circle cx="34" cy="34" r="1.6"/><circle cx="42" cy="22" r="1.6"/><circle cx="80" cy="24" r="1.6"/><circle cx="88" cy="38" r="1.6"/><circle cx="30" cy="48" r="1.6"/><circle cx="66" cy="16" r="1.6"/><circle cx="84" cy="62" r="1.6"/></g>' +
-    '<path d="M60 9Q59 3 62 0" class="stem"/><path d="M61 6Q72-6 88 2 78 14 61 6Z" class="leaf"/>' +
-    '<g class="eyes"><ellipse cx="50" cy="42" rx="7" ry="8.5" fill="#fff"/><ellipse cx="74" cy="42" rx="7" ry="8.5" fill="#fff"/><circle cx="52" cy="43" r="3.6"/><circle cx="76" cy="43" r="3.6"/></g><path d="M43 29Q50 25 56 29M68 29Q75 25 81 29" class="brow"/>' +
-    '<path class="smile" d="M54 59Q63 67 72 58"/><ellipse class="mouth" cx="63" cy="61" rx="8" ry="5"/><path d="M22 44Q22 68 48 66" class="wire"/><rect x="17" y="35" width="9" height="16" rx="4.5" class="pad"/><circle cx="49" cy="66" r="3.6" class="pad"/>' +
-    '<path class="splat" d="M60 22c8-6 10 4 18 2s6 8 2 12 8 8 2 14-12 0-16 6-12 2-14-4-14 2-16-6 6-8 4-14 4-10 10-6 6-1 10-4Z"/></g>' +
-    '<g class="arm r"><path d="M78 100Q92 108 96 94" class="sleeve"/><circle cx="96" cy="91" r="6" class="peel"/><rect x="93" y="78" width="5" height="13" rx="2" class="pad"/></g></svg></button><p class="bubble" aria-hidden="true"></p>';
-  var bubble = host.querySelector('.bubble'), body = host.querySelector('.body'), post = '';
+  host.innerHTML = '<button type="button" class="body" aria-label="Poke the speaker"><canvas class="cel" width="424" height="387"></canvas></button><p class="bubble" aria-hidden="true"></p>';
+  var bubble = host.querySelector('.bubble'), body = host.querySelector('.body'), post = '', cel = host.querySelector('.cel'), shown = -1;
   rise.appendChild(host);
-  var FRUIT = [
-    'M50 26C38 14 8 20 8 56 8 84 30 100 50 94 70 100 92 84 92 56 92 20 62 14 50 26ZM50 26Q48 10 58 4',                    // apple
-    'M50 10C36 10 36 30 30 44 22 58 10 66 10 84L10 120H90V84C90 66 78 58 70 44 64 30 64 10 50 10ZM50 10V0',               // pear
-    'M50 8C70 8 88 34 88 62V120H12V62C12 34 30 8 50 8ZM44 10Q50-4 56 10',                                                // lemon
-    'M22 60Q22 40 50 40T78 60V120H22ZM50 42L30 14 42 24 40 2 50 20 60 2 58 24 70 14Z',                                   // pineapple
-    'M50 14A40 40 0 1 1 49.900 14ZM50 14L46 4M50 14L56 5'                                                                // another orange
-  ];
-  var many = Math.min(64, Math.ceil(innerWidth / 56) + 2), heads = [];
+  // toon/speaker.webp is 32 drawings, eight to a row, made by tools/gen-toon.py. Twelve a second, as in the old cartoons.
+  var ACTS = { wait: [0, 8, 8], talk: [8, 12, 12], walk: [20, 8, 14], hit: [28, 4, 9] }, act = '', began = 0;
+  function drawn(now) {
+    var c = host.classList, a = c.contains('hit') ? 'hit' : c.contains('walk') ? 'walk' : c.contains('talk') ? 'talk' : 'wait', s = ACTS[a];
+    if (a !== act) { act = a; began = now; }
+    var n = still ? 0 : Math.floor((now - began) / 1000 * s[2]), k = s[0] + (a === 'hit' && n > 3 ? 2 + n % 2 : n % s[1]);
+    var key = k + (c.contains('flip') ? 100 : 0) + (dark.matches ? 200 : 0);
+    if (key === shown || !sheet.complete || !sheet.naturalWidth) return;
+    // Drawn here, and turned round here: a mirrored sprite with a filter on it came out as a smear in Safari.
+    var w = cel.width, h = cel.height, fw = sheet.naturalWidth / 8, fh = sheet.naturalHeight / 4;
+    shown = key; pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, w, h);
+    if (c.contains('flip')) pen.setTransform(-1, 0, 0, 1, w, 0);
+    pen.shadowColor = dark.matches ? 'rgba(255, 255, 255, .7)' : 'transparent'; pen.shadowBlur = dark.matches ? 3 : 0;   // black ink needs an edge on a black page
+    pen.drawImage(sheet, (k % 8) * fw, (k >> 3) * fh, fw, fh, 0, 0, w, h);
+  }
+  var pen = cel.getContext('2d'), sheet = new Image(), dark = matchMedia('(prefers-color-scheme: dark)');
+  sheet.onload = function () { shown = -1; drawn(performance.now()); }; sheet.src = 'toon/speaker.webp?v=3';
+  var many = Math.min(64, Math.ceil(innerWidth / 84) + 2), heads = [];
   for (var i = 0; i < many; i++) {
-    var f = document.createElement('i'), kind = (i * 7 + 3) % 5; f.style.setProperty('--n', (i * 37 % 10) / 10); f.style.setProperty('--h', 72 + (i * 53 % 34) + 'px');
-    f.innerHTML = '<svg viewBox="0 0 100 100"><path d="' + FRUIT[kind] + '"/>' + (i % 6 === 2 ? '<rect class="phone" x="66" y="4" width="26" height="42" rx="4"/>' : '') + '</svg>';
+    var f = document.createElement('i'); f.style.setProperty('--n', (i * 37 % 10) / 10); f.style.setProperty('--h', 116 + (i * 53 % 34) + 'px'); f.style.setProperty('--f', (i * 7 + 3) % 6);
+    f.innerHTML = '<b></b>';
     crowd.appendChild(f); heads.push(f);
   }
 
@@ -80,9 +80,9 @@
     if (!first && !still && body.animate) body.animate([{ transform: 'translateY(-70px)', opacity: 0 }, { transform: 'translateY(0) scale(1.08,.9)', opacity: 1, offset: .7 }, { transform: 'none' }], { duration: 420, easing: 'ease-in' });
   }
   function walk(to) {
-    var was = +host.dataset.at || 0; host.dataset.at = to; host.style.setProperty('--at', to); host.classList.toggle('left', to > .5);
+    var was = +host.dataset.at || 0; host.dataset.at = to; host.style.setProperty('--at', to); host.classList.toggle('left', to > .5); host.classList.toggle('flip', was === to || still ? to > .5 : to < was);
     if (was === to || still) return;
-    host.classList.add('walk'); clearTimeout(walk.t); walk.t = setTimeout(function () { host.classList.remove('walk'); }, 1100);
+    host.classList.add('walk'); clearTimeout(walk.t); walk.t = setTimeout(function () { host.classList.remove('walk'); host.classList.toggle('flip', to > .5); }, 1100);
   }
 
   // ---- the running order. One clock drives it all, and it only runs while the stage is in view.
@@ -146,7 +146,7 @@
   }
   function hurl(from) {
     var a = from.getBoundingClientRect(), b = body.getBoundingClientRect(), o = document.createElement('div'); if (still || !o.animate) return hit();
-    o.className = 'hurled'; o.innerHTML = '<svg viewBox="288 118 624 624"><use href="#p-fruit"/></svg>'; document.body.appendChild(o);
+    o.className = 'hurled'; document.body.appendChild(o);
     var x0 = a.left + a.width / 2, y0 = a.top, x1 = b.left + b.width / 2, y1 = b.top + b.height * .26, top = Math.min(y0, y1) - 90;
     o.animate([{ transform: 'translate(' + x0 + 'px,' + y0 + 'px) rotate(0)', easing: 'cubic-bezier(.2,.7,.5,1)' }, { transform: 'translate(' + (x0 + x1) / 2 + 'px,' + top + 'px) rotate(260deg)', easing: 'cubic-bezier(.5,0,.8,.4)' }, { transform: 'translate(' + x1 + 'px,' + y1 + 'px) rotate(520deg)' }], { duration: 620 }).onfinish = function () { o.remove(); hit(); if (window.pithSplash) window.pithSplash(x1, y1); };
   }
@@ -164,9 +164,9 @@
 
   // ---- curtain up
   var seen = false, last = 0;
-  addEventListener('scroll', stand, { passive: true }); addEventListener('resize', stand); stand(); walk(.06);
+  drawn(0); addEventListener('scroll', stand, { passive: true }); addEventListener('resize', stand); stand(); walk(.06);
   if ('IntersectionObserver' in window) { var io = new IntersectionObserver(function (es) { es.forEach(function (e) { e.target.inView = e.isIntersecting; }); seen = box.inView || pit.inView; }, { threshold: .05 }); io.observe(box); io.observe(pit); } else seen = true;
-  setInterval(function () { var t = performance.now(), ms = Math.min(120, t - last); last = t; if (seen && !document.hidden) tick(ms); }, 40);
+  setInterval(function () { var t = performance.now(), ms = Math.min(120, t - last); last = t; if (seen && !document.hidden) drawn(t); if (seen && !document.hidden) tick(ms); }, 40);
   var want = list.map(function (d) { return '#' + d.id; }).indexOf(location.hash);
   if (mode === 'auto') slide(Math.max(0, want), 0, HELLO.slice()); else { at = Math.max(0, want); put(HELLO[0]); label(); }
   show.open(Math.max(0, want), 0);

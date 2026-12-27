@@ -3,7 +3,7 @@
 (function () {
   var hero = document.querySelector('.hero'), rise = document.querySelector('.rise'), half = document.querySelector('.half'), card = document.getElementById('demo');
   if (!hero || !half || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var fruit = half.querySelector('svg'), mark = document.querySelector('.brand i');
+  var fruit = half.querySelector('img'), mark = document.querySelector('.brand i');
   var bits = Array.prototype.map.call(document.querySelectorAll('.bit'), function (b) { return { el: b, far: +b.dataset.far, turn: +b.dataset.turn }; });
   var sky = document.createElement('canvas'), pen = sky.getContext('2d');
   sky.className = 'juice'; sky.setAttribute('aria-hidden', 'true'); hero.appendChild(sky);
@@ -30,16 +30,18 @@
   }
   function burst(n, speed, way) { for (var i = 0; i < n; i++) shoot(-Math.PI * (.12 + .76 * Math.random()), speed, way); }
 
+  // The pen goes round first and the paint covers half of it, as on a cel.
+  function ink(r) { if (r < 2.2) return; pen.lineJoin = 'round'; pen.lineWidth = Math.min(5, 1.6 + r * .4); pen.strokeStyle = '#6b2500'; pen.stroke(); }
   function draw(p) {
     var fade = Math.min(1, (h - p.y) / 120); if (fade <= 0) return;
     var v = Math.hypot(p.vx, p.vy);
     pen.save(); pen.globalAlpha = fade; pen.translate(p.x, p.y); pen.fillStyle = p.ink; pen.beginPath();
     if (p.pulp) { // a sac: fat at one end, pointed at the other, with a shine
       pen.rotate(p.a); pen.moveTo(-p.r * 1.9, 0); pen.quadraticCurveTo(-p.r * .3, -p.r * 1.05, p.r * .8, -p.r * .62);
-      pen.arc(p.r * .8, 0, p.r * .62, -Math.PI / 2, Math.PI / 2); pen.quadraticCurveTo(-p.r * .3, p.r * 1.05, -p.r * 1.9, 0); pen.fill();
+      pen.arc(p.r * .8, 0, p.r * .62, -Math.PI / 2, Math.PI / 2); pen.quadraticCurveTo(-p.r * .3, p.r * 1.05, -p.r * 1.9, 0); ink(p.r); pen.fill();
       pen.fillStyle = 'rgba(255,255,255,.45)'; pen.beginPath(); pen.ellipse(p.r * .5, -p.r * .22, p.r * .5, p.r * .14, 0, 0, 6.3); pen.fill();
     } else { // a drop: round in front, drawn out behind by its speed
-      pen.rotate(Math.atan2(p.vy, p.vx)); pen.moveTo(-Math.min(p.r * 6, p.r + v * .022), 0); pen.lineTo(0, -p.r); pen.arc(0, 0, p.r, -Math.PI / 2, Math.PI / 2); pen.closePath(); pen.fill();
+      pen.rotate(Math.atan2(p.vy, p.vx)); pen.moveTo(-Math.min(p.r * 6, p.r + v * .022), 0); pen.lineTo(0, -p.r); pen.arc(0, 0, p.r, -Math.PI / 2, Math.PI / 2); pen.closePath(); ink(p.r); pen.fill();
       if (p.r > 3.5) { pen.fillStyle = 'rgba(255,255,255,.55)'; pen.beginPath(); pen.arc(p.r * .25, -p.r * .35, p.r * .24, 0, 6.3); pen.fill(); }
     }
     pen.restore();

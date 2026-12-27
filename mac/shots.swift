@@ -50,7 +50,12 @@ import SwiftUI
             app.draw(in: r, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high.rawValue])
             NSColor.gray.withAlphaComponent(0.35).setStroke(); card.lineWidth = 3; card.stroke()
             NSGraphicsContext.restoreGraphicsState()
-            try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(out)/\(name).png"))
+            // The store refuses a picture with an alpha channel, so it goes out through a context without one.
+            let flat = CGContext(data: nil, width: 2560, height: 1600, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+            flat.draw(rep.cgImage!, in: CGRect(x: 0, y: 0, width: 2560, height: 1600))
+            try! NSBitmapImageRep(cgImage: flat.makeImage()!).representation(using: .png, properties: [:])!
+                .write(to: URL(fileURLWithPath: "\(out)/\(name).png"))
             print("made \(name)")
         }
         func idle() -> Bool { q.running == nil && !q.items.contains { $0.state == .waiting } }

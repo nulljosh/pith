@@ -98,8 +98,20 @@ struct Item: Identifiable {
             return "This file is damaged, so nothing was unpacked."
         case "this folder is damaged": return "This folder is damaged, so nothing was unpacked."
         case "not a pith file": return "This is not a Pith file."
-        case "unknown pith version": return "This file was made by a different version of Pith."
-        default: return error.prefix(1).uppercased() + error.dropFirst() + "."
+        case "packed by a different version of pith": return "This file was made by a different version of Pith."
+        default:
+            // A path is long and says little: the name is enough.
+            var e = error
+            func short(_ path: Substring) -> String {
+                let name = (String(path) as NSString).lastPathComponent.filter { !$0.isNewline }
+                return name.count > 40 ? name.prefix(38) + "\u{2026}" : name
+            }
+            for lead in ["cannot open ", "cannot write ", "cannot read all of ", "cannot read ", "cannot finish writing "] where e.hasPrefix(lead) {
+                e = lead + short(e.dropFirst(lead.count))
+                break
+            }
+            if e.hasSuffix(" is already there") { e = short(e.dropLast(17)) + " is already there" }
+            return e.prefix(1).uppercased() + e.dropFirst() + "."
         }
     }
 

@@ -7,7 +7,7 @@
 <meta name="description" content="Pith's mark, colour, typeface, pictures, space and components, in one page.">
 <link rel="icon" href="../icon.svg">
 <link rel="stylesheet" href="../tokens.css?v=3">
-<link rel="stylesheet" href="../landing.css?v=11">
+<link rel="stylesheet" href="../landing.css?v=14">
 <style>
 .kit { max-width: 1020px; margin: 0 auto; padding: 120px 20px 24px; }
 .kit h1 { font-family: var(--display); font-size: clamp(56px, 9vw, 120px); line-height: 1; letter-spacing: -.01em; }
@@ -34,6 +34,7 @@
 .b { display: inline-flex; align-items: center; height: 48px; padding: 0 24px; border-radius: 999px; font-weight: 600; text-decoration: none; background: var(--solid); color: var(--on-solid); }
 .b.g { background: none; color: var(--text); border: 1px solid var(--border); }
 @media (max-width: 760px) { .marks, .pics, .sw.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sw { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dos { grid-template-columns: minmax(0, 1fr); } .scale td { display: block; padding: 14px 0 0; border: 0; } .scale td:last-child { padding: 4px 0 14px; text-align: left; border-bottom: 1px solid var(--border); } }
+.toons { display: grid; gap: 16px; } .toons img { display: block; width: 100%; height: auto; border-radius: 14px; background: var(--card); }
 </style>
 </head>
 <body>
@@ -112,13 +113,20 @@
     <a href="../book/"><img src="../book/plates/b.jpg" width="1600" height="800" loading="lazy" alt="Yellow citrons and a red butterfly along a branch"></a>
   </div>
   <div class="dos">
-    <ul><li>Citrus, from a museum, and marked CC0 there.</li><li>Twice as wide as tall, 14 px corners, cropped close.</li><li>One line under it that ties it to the page, then title, maker, date and museum.</li><li>Paper that has yellowed goes back to white. Nothing else is touched.</li></ul>
+    <ul><li>Citrus, from a museum, and marked CC0 there.</li><li>Cut twice as wide as tall, 14 px corners, cropped close. A page of the book shows the middle of one.</li><li>One line under it that ties it to the page, then title, maker, date and museum.</li><li>Paper that has yellowed goes back to white. Nothing else is touched.</li></ul>
     <ul><li>No stock photos and no made-up paintings.</li><li>No filters, tints or text on top.</li><li>Never the same picture twice in one book.</li><li>A picture that says nothing about its page goes.</li></ul>
+  </div>
+
+  <h2>Cartoons</h2>
+  <div class="toons"><img src="../toon/speaker.webp?v=3" width="3392" height="1549" loading="lazy" alt="The speaker, an orange in a black turtleneck with a microphone, drawn 32 times: waiting, talking, walking and hit by a tomato"><img src="../toon/crowd.webp?v=1" width="1800" height="600" loading="lazy" alt="Six fruit in hats, sitting and then cheering with their gloves up"></div>
+  <div class="dos">
+    <ul><li>A thick ink line that swells and thins, in dark brown or green.</li><li>Pie-cut eyes, white gloves, noodle arms, soft shadow, paper grain.</li><li>Twelve drawings a second. A still frame for reduced motion.</li></ul>
+    <ul><li>Our own characters. Never one copied from a film or a game.</li><li>Never a cartoon of a result: that is always the real file.</li><li>No pure black line on fruit.</li></ul>
   </div>
 
   <h2>Space</h2>
   <div class="space"><div><i style="--n:8px"></i>8</div><div><i style="--n:16px"></i>16</div><div><i style="--n:24px"></i>24</div><div><i style="--n:32px"></i>32</div><div><i style="--n:48px"></i>48</div><div><i style="--n:72px"></i>72</div><div><i style="--n:88px"></i>88</div></div>
-  <p style="color:var(--sub);max-width:60ch">Everything sits on the 8 point grid. Cards and pictures have 14 px corners, the demo has 28, and controls are 48 point capsules.</p>
+  <p style="color:var(--sub);max-width:60ch">Everything sits on the 8 point grid. Cards and pictures have 14 px corners, the demo has 28, and controls are 48 point capsules, 44 on a phone.</p>
 
   <h2>Components</h2>
   <div class="row"><a class="b" href="#">Get it</a><a class="b g" href="#">Read the paper</a></div>
