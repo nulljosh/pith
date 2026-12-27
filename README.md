@@ -33,6 +33,7 @@ make
 ./pith d book.pith book.txt
 ./pith c photos photos.pith   # a whole folder
 examples/bench.sh             # rebuild the table above
+make paper                    # check the results in the whitepaper
 ```
 
 [The Pith Book](book/book.md) · [Usage](docs/usage.md) · [Whitepaper](docs/whitepaper.md) · [Roadmap](docs/roadmap.md) · [Philosophy](docs/philosophy.md) · [Soul](docs/soul.md) · [Examples](examples)

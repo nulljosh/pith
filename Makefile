@@ -18,6 +18,10 @@ test: pith build/test
 	python3 tests/tui.py
 	python3 tools/gen-book.py --check
 
+# Measures the results in docs/whitepaper.md again. Fetches about 70 MB and takes a while.
+paper: test
+	python3 tools/check-paper.py
+
 install: pith
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(PREFIX)/share/man/man1
 	install -m 755 pith $(DESTDIR)$(PREFIX)/bin/pith
@@ -26,4 +30,4 @@ install: pith
 clean:
 	rm -rf pith build
 
-.PHONY: all test install clean
+.PHONY: all test paper install clean

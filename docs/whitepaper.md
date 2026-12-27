@@ -77,7 +77,17 @@ One long walk from the front is smaller than two walks from the middle, but only
 
 ## 4. Results
 
-Every number here is a real file that was packed, unpacked and checked against the original. `examples/bench.sh` makes the tables again. Sizes are in bytes.
+Every number here is a real file that was packed, unpacked and checked against the original. Sizes are in bytes.
+
+### Check it yourself
+
+```sh
+make paper
+```
+
+That one command runs the tests, fetches the three public test sets, packs and unpacks everything, and compares what it gets with the tables on this page. Every Pith size has to match to the byte. The other programs change a little between releases, so theirs may be 1 percent out. It also times Pith and measures its memory on your computer, to read beside section 5. If a program is not installed, it says so and skips it.
+
+Some claims it cannot check yet, because the files behind them are not in the repository: the MP4, MP3 and JPEG rows, and the six programs. It does not repeat the trial of one walk against two in section 2 either.
 
 ### Text and mixed files
 
