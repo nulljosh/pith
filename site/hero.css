@@ -32,14 +32,15 @@
 .stage .wave { padding: 0 24px 32px; box-sizing: border-box; }
 .stage[data-kind="film"] { background: #000; } .stage .reel { object-fit: cover; }
 .stage .game { image-rendering: pixelated; touch-action: none; outline-offset: -2px; background: #000; }
-.stage .page { height: 100%; padding: 24px 28px; overflow: auto; font: 14px/22px var(--mono); white-space: pre; }
+/* a long page or sheet scrolls inside the stage: it must never set the card's height */
+.stage .page { position: absolute; inset: 0; margin: 0; padding: 24px 28px; overflow: auto; font: 13px/21px var(--mono); white-space: pre-wrap; }
 .sorry { display: grid; place-items: center; height: 100%; padding: 24px; color: var(--sub); }
 .tip { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, .72); color: #fff; font-size: 13px; line-height: 20px; white-space: nowrap; pointer-events: none; }
 .play { position: absolute; left: 50%; bottom: 16px; width: 48px; height: 48px; margin-left: -24px; border: 0; border-radius: 50%; background: var(--solid); cursor: pointer; }
 .stage[data-kind="film"] .play { background: #fff; --on-solid: #000; }
 .play::before { content: ""; position: absolute; inset: 0; margin: auto; width: 16px; height: 18px; left: 3px; background: var(--on-solid); clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .play[aria-pressed="true"]::before { left: 0; width: 14px; height: 16px; clip-path: polygon(0 0, 34% 0, 34% 100%, 0 100%, 0 0, 66% 0, 100% 0, 100% 100%, 66% 100%, 66% 0); }
-.sheet { height: 100%; overflow: auto; background: var(--bg); }
+.sheet { position: absolute; inset: 0; overflow: auto; background: var(--bg); }
 .sheet table { border-collapse: collapse; font: 13px/20px var(--mono); }
 .sheet th, .sheet td { min-width: 76px; max-width: 160px; padding: 5px 10px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sheet th { min-width: 44px; background: var(--card); color: var(--sub); font-weight: 400; text-align: center; }

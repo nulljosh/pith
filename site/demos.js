@@ -46,7 +46,7 @@
   // ---- what each kind looks like
   var show = {};
   show.text = function (b) {
-    var p = el('pre', 'page', new TextDecoder().decode(b.subarray(0, 6000)).replace(/^\s+/, '')); p.tabIndex = 0; p.setAttribute('aria-label', 'The start of the book'); stage.append(p);
+    var p = el('pre', 'page', new TextDecoder().decode(b.subarray(0, 6000)).replace(/^\s+/, '').replace(/^ {6,}/gm, '').replace(/([^\n])\n(?=\S)/g, '$1 ')); p.tabIndex = 0; p.setAttribute('aria-label', 'The start of the book'); stage.append(p);
   };
   show.picture = function (b, d) {
     var i = el('img', 'photo'), u = URL.createObjectURL(new Blob([b], { type: 'image/bmp' })); i.alt = d.alt; i.src = u; stage.append(i);
