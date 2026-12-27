@@ -139,7 +139,7 @@ def main():
         pith("c", "-b", "1", "much", "much.pith")
         check(pith("cat", "much.pith", "much/huge.bin").stdout == much, "cat reads a file over several blocks")
         check(b"much/last/\n" in pith("ls", "much.pith").stdout, "ls passes over blocks to what follows them")
-        pith("c", "own/a", "one.pith")
+        pith("c", "much/huge.bin", "one.pith")
         r = pith("ls", "one.pith")
         check(r.returncode == 1 and b"is not a packed folder" in r.stderr, "ls refuses a packed file that is not a folder")
         half = open("much.pith", "rb").read()
