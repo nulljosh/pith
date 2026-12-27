@@ -22,9 +22,6 @@ Start by timing packing and unpacking and recording peak memory, then cap the bl
 
 ## The road to 20
 
-- [x] 10. The format, frozen. What it packs opens forever
-- [x] 11. The small mode, folders, a `.deb`, Homebrew, the browser demo
-- [x] 12. 3D models: 88 percent off four STL files, and the triangles of PLY files
 - [ ] 13. Songs: each sample guessed from the ones before it. In tests, 63 percent off seven WAV clips, but two are still under 50. The released pith is 7 percent behind FLAC on the march `[fable]`
 - [ ] 14. Pictures: each pixel guessed from its neighbours. The BMP on the landing page is at 56 percent off, and JPEG XL gets 66 `[fable]`
 - [ ] 15. Film: each frame guessed from the one before. The raw film there is at 60, and FFV1 gets 66 `[fable]`
