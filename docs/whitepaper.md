@@ -71,6 +71,8 @@ One long walk from the front is smaller than two walks from the middle, but only
 
 **3D models.** A 3D model is a list of triangles. Every corner is shared by about six triangles, and the file writes it out again each time. Pith gives each corner a number the first time it sees it, and after that it only says which corner it means. For a new corner it guesses the spot: two triangles that share an edge make a shape close to a parallelogram, so the fourth corner is nearly known. Each triangle also carries an arrow that points away from its face. Pith works the arrow out from the corners and writes nothing if it is right. This is new in Pith 12 and reads STL files and the triangles in PLY files.
 
+**Pictures.** A dot in a picture looks like the dots around it. For each colour of each dot Pith makes ten simple guesses from the dots beside it and in the row before, trusts the ones that were close nearby, and writes down only how far off it was. This is newer than Pith 12 and reads BMP files. The results below were measured before it.
+
 **Folders.** A folder is packed file by file, and files of the same kind share a block. Text next to a photo next to a program would spoil the guessing for all three.
 
 **The small mode.** `pith c -s` packs each block the usual way and then a second way, with no sort and one bigger set of guessers for the whole block. It keeps the smaller of the two. It takes about ten times as long.
@@ -128,7 +130,7 @@ These are the files in the demo on the landing page. "Best of the rest" is the s
 
 Two honest notes.
 
-Pith beats every general compressor on every row. The three in bold are formats built for one job, and on sound, pictures and film they still beat Pith. They know that a sound is a wave and a picture is a grid, and Pith does not know that yet. It is next on the [roadmap](roadmap.md).
+Pith beats every general compressor on every row. The three in bold are formats built for one job, and on sound, pictures and film they still beat Pith. They know that a sound is a wave and a picture is a grid, and Pith 12, measured here, does not. Pictures have since been taught to it, and the rest is next on the [roadmap](roadmap.md).
 
 MP4, MP3 and JPEG files are packed already, and what they threw away to get small is gone. Nobody gets much more out of them.
 
@@ -144,7 +146,7 @@ Six programs from macOS and Linux, 640 KB to 2.3 MB each. Pith comes out 14 to 1
 
 **It is not the smallest there is.** Programs like PAQ and cmix use hundreds of guessers and make text a good deal smaller. They are also hundreds of times slower.
 
-**It does not understand sound, pictures or film yet.** See the table above.
+**It does not understand sound or film yet.** See the table above. Of pictures it knows only BMP files, and only the first block of a big one. A BMP inside a folder is packed the usual way.
 
 ## 6. For programmers: the file format
 
@@ -153,6 +155,7 @@ file    "PITH"  version (1 byte)
                 11  the usual way
                 12  made with -s
                 13  holds 3D blocks (Pith 12)
+                14  holds a picture block (after Pith 12)
         block*
         0x00    check of the whole file
 
@@ -173,18 +176,23 @@ payload what was done before the sort (varint):
         first walk, arithmetic coded: middle to end
         second walk, arithmetic coded: middle back to start
 
-        or, in version 12 and 13:
+        or, in version 12 and up:
         7, plus 8 times what it is (varint): 0 text, 3 x86, 4 ARM, 6 anything else
         record width, or 0 (varint)
         one walk, arithmetic coded: middle to end, then start to middle
 
-        or, in version 13 only:
+        or, in version 13 and up:
         14 for STL triangles, 22 for PLY triangles (varint)
         number of runs (varint), then for each run:
           bytes that are not triangles, then the number of triangles (varints)
         seven streams for STL, four for PLY. Each is:
           raw length (varint)  packed length (varint)
           a payload as above, or the raw bytes if the two lengths are equal
+
+        or, in version 14 only:
+        30 for a picture (varint)
+        bytes in a row, bytes in a dot, where the first row begins (varints)
+        size of the first walk (varint), then the two walks as above
 ```
 
 The seven streams of an STL block are the bytes that are not triangles, one code for each corner (new, one of the likely corners, or far back), how far back, the places of new corners as the difference from the guess, which arrow was guessed, the arrows as the difference from the guess, and the two spare bytes of each triangle. A PLY block has the first three and the numbers of new corners.

@@ -27,6 +27,7 @@
 #include "direct.hpp"
 #include "mesh.hpp"
 #include "model.hpp"
+#include "picture.hpp"
 #include "records.hpp"
 
 // A web page and Joshua Tree give a program one thread.
@@ -39,7 +40,8 @@ namespace pith {
 const uint8_t kVersion = 11;       // release 10, frozen: see tests/frozen
 const uint8_t kSmallVersion = 12;  // the same, and blocks may be deep: release 11
 const uint8_t kMeshVersion = 13;   // the same, and blocks may be meshes: release 12
-inline bool known_version(uint8_t v) { return v >= kVersion && v <= kMeshVersion; }
+const uint8_t kPictureVersion = 14;  // the same, and blocks may be pictures: after release 12
+inline bool known_version(uint8_t v) { return v >= kVersion && v <= kPictureVersion; }
 const size_t kMaxBlock = size_t(64) << 20;
 const size_t kDefaultBlock = size_t(16) << 20;
 const size_t kInHand = size_t(32) << 20;  // input being worked on at once, unless one block is bigger
@@ -180,26 +182,28 @@ void run_pair(Spare& spare, Job job) {
     if (both) spare.give();
 }
 
-// The two walks, out from the middle, each with its own model and output.
-template <class M>
-void pack_walks(uint8_t* b, size_t n, std::vector<uint8_t> (&walk)[2], Spare& spare, Progress* progress) {
+// The two walks, out from the middle, each with its own model and output. more
+// is what else the model has to know.
+template <class M, class... More>
+void pack_walks(uint8_t* b, size_t n, std::vector<uint8_t> (&walk)[2], Spare& spare, Progress* progress,
+                const More&... more) {
     const size_t mid = n / 2;
     run_pair(spare, [&](size_t i) {
         Encoder enc(walk[i]);
-        M model(n - mid);
+        M model(n - mid, more...);
         if (i == 0) model.walk(enc, b + mid, 1, n - mid, progress);
         else model.walk(enc, b + mid - 1, -1, mid, progress);
         enc.finish();
     });
 }
 
-template <class M>
+template <class M, class... More>
 void unpack_walks(uint8_t* b, size_t n, const uint8_t* p, const uint8_t* cut, const uint8_t* end, Spare& spare,
-                  Progress* progress) {
+                  Progress* progress, const More&... more) {
     const size_t mid = n / 2;
     run_pair(spare, [&](size_t i) {
         Decoder dec(i == 0 ? p : cut, i == 0 ? cut : end);
-        M model(n - mid);
+        M model(n - mid, more...);
         if (i == 0) model.walk(dec, b + mid, 1, n - mid, progress);
         else model.walk(dec, b + mid - 1, -1, mid, progress);
         if (!dec.done()) throw std::runtime_error("corrupt block");
@@ -270,10 +274,28 @@ inline std::vector<uint8_t> pack_small(const uint8_t* s, size_t n, const std::ve
 
 const uint32_t kStlCode = uint32_t(8 * kStl + Shape::kDirect);
 const uint32_t kPlyCode = uint32_t(8 * kPly + Shape::kDirect);
+const uint32_t kPictureCode = uint32_t(8 * kPicture + Shape::kDirect);
 const size_t kLeastTris = 256;
 
 inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare, Progress* progress = nullptr,
-                                       bool small = false, bool meshes = false);
+                                       bool small = false, bool meshes = false, bool pictures = false);
+
+// A block that begins with a picture. Empty if this one does not.
+inline std::vector<uint8_t> pack_picture(const uint8_t* s, size_t n, Spare& spare, Progress* progress) {
+    std::vector<uint8_t> out;
+    Grid grid;
+    if (!find_picture(s, n, grid)) return out;
+    std::vector<uint8_t> block(s, s + n), walk[2];
+    pack_walks<PictureModel>(block.data(), n, walk, spare, progress, grid, n / 2);
+    put_varint(out, kPictureCode);
+    put_varint(out, uint32_t(grid.row));
+    put_varint(out, uint32_t(grid.dot));
+    put_varint(out, uint32_t(grid.start));
+    put_varint(out, uint32_t(walk[0].size()));
+    for (const std::vector<uint8_t>& w : walk) out.insert(out.end(), w.begin(), w.end());
+    if (n / kMostBytes > out.size()) return std::vector<uint8_t>();
+    return out;
+}
 
 inline void put_mesh(std::vector<uint8_t>& out, uint32_t code, const std::vector<mesh::Run>& runs,
                      const std::vector<uint8_t>* streams, int count, Spare& spare, Progress* progress) {
@@ -331,12 +353,13 @@ inline std::vector<uint8_t> pack_mesh(const uint8_t* s, size_t n, Spare& spare, 
 }
 
 inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare, Progress* progress, bool small,
-                                       bool meshes) {
-    if (meshes) {
+                                       bool meshes, bool pictures) {
+    if (meshes || pictures) {
         Progress work(progress, uint64_t(small ? kSmallWork : 4) * n);
-        std::vector<uint8_t> out = pack_mesh(s, n, spare, &work);
-        // Asked for the smallest, look at both.
-        if (out.empty() || small) {
+        std::vector<uint8_t> out = pictures ? pack_picture(s, n, spare, &work) : pack_mesh(s, n, spare, &work);
+        // Asked for the smallest, look at both. A drawing in a few flat colours
+        // can do better the usual way, so always look at both for a picture.
+        if (out.empty() || small || pictures) {
             std::vector<uint8_t> usual = pack_block(s, n, spare, &work, small, false);
             if (out.empty() || usual.size() < out.size()) out = std::move(usual);
         }
@@ -358,9 +381,23 @@ inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare,
 }
 
 inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n, Spare& spare,
-                                         Progress* progress = nullptr, bool deep = true, bool meshes = true);
+                                         Progress* progress = nullptr, bool deep = true, bool meshes = true,
+                                         bool pictures = true);
 
-// What pack_mesh wrote, after its code. A stream cannot be a mesh or deep.
+// What pack_picture wrote, after its code.
+inline std::vector<uint8_t> unpack_picture(Cursor& in, size_t n, Spare& spare, Progress* progress) {
+    Grid grid;
+    grid.row = in.varint();
+    grid.dot = in.varint();
+    grid.start = in.varint();
+    const size_t first = in.varint();
+    if (!grid.real(n) || first > size_t(in.end - in.p)) throw std::runtime_error("corrupt block");
+    std::vector<uint8_t> out(n);
+    unpack_walks<PictureModel>(out.data(), n, in.p, in.p + first, in.end, spare, progress, grid, n / 2);
+    return out;
+}
+
+// What pack_mesh wrote, after its code. A stream cannot be a mesh, a picture or deep.
 inline std::vector<uint8_t> unpack_mesh(Cursor& in, size_t n, size_t kind, Spare& spare, Progress* progress) {
     auto damaged = [] { throw std::runtime_error("corrupt block"); };
     const size_t each = kind == kPly ? mesh::kFace : mesh::kTri;
@@ -379,7 +416,7 @@ inline std::vector<uint8_t> unpack_mesh(Cursor& in, size_t n, size_t kind, Spare
         const size_t raw = in.varint(), len = in.varint();
         if (raw > (kind == kPly ? mesh::most_faces(i, n, tris) : mesh::most(i, n, tris)) || len > raw || raw / kMostBytes > len || len > size_t(in.end - in.p)) damaged();
         if (len == raw) streams[i].assign(in.p, in.p + len);
-        else streams[i] = unpack_block(in.p, len, raw, spare, progress, false, false);
+        else streams[i] = unpack_block(in.p, len, raw, spare, progress, false, false, false);
         in.p += len;
     }
     if (in.p != in.end) damaged();
@@ -389,18 +426,19 @@ inline std::vector<uint8_t> unpack_mesh(Cursor& in, size_t n, size_t kind, Spare
 }
 
 // Deep blocks belong in version 12 and up, where the reader has counted their
-// memory, and meshes in version 13.
+// memory, meshes in version 13 and up, and pictures in version 14.
 inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n, Spare& spare, Progress* progress,
-                                         bool deep, bool meshes) {
+                                         bool deep, bool meshes, bool pictures) {
     Cursor in{p, p + len};
     Shape shape;
     if (!Shape::parse(in.varint(), shape)) throw std::runtime_error("corrupt block");
     if (shape.kind == Shape::kDeep && !deep) throw std::runtime_error("corrupt block");
     const size_t raw = n;
     if (shape.kind == Shape::kDirect && shape.width) {
-        if (!meshes) throw std::runtime_error("corrupt block");
+        const bool picture = shape.width == kPicture;
+        if (picture ? !pictures : !meshes) throw std::runtime_error("corrupt block");
         Progress work(progress, 4 * uint64_t(raw));
-        std::vector<uint8_t> out = unpack_mesh(in, n, shape.width, spare, &work);
+        std::vector<uint8_t> out = picture ? unpack_picture(in, n, spare, &work) : unpack_mesh(in, n, shape.width, spare, &work);
         work.finish();
         return out;
     }
@@ -465,10 +503,10 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
     if (block == 0 || block > kMaxBlock) throw std::runtime_error("bad block size");
     const size_t workers = worker_count(threads, small ? std::max(block, kDeepWeight) : block, size_t(-1));
     // The first block says which version this is, so the head waits for it.
-    bool meshes = true, begun = false;
-    auto begin = [&](bool mesh) {
-        meshes = mesh, begun = true;
-        const uint8_t head[5] = {'P', 'I', 'T', 'H', mesh ? kMeshVersion : small ? kSmallVersion : kVersion};
+    bool meshes = true, pictures = false, begun = false;
+    auto begin = [&](bool mesh, bool picture) {
+        meshes = mesh, pictures = picture, begun = true;
+        const uint8_t head[5] = {'P', 'I', 'T', 'H', picture ? kPictureVersion : mesh ? kMeshVersion : small ? kSmallVersion : kVersion};
         write(head, sizeof head);
     };
     uint32_t crc = 0;
@@ -486,11 +524,15 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
             raw.push_back(std::move(b));
         }
         if (raw.empty()) break;
-        if (!begun) begin(meshes_inside || may_hold_meshes(raw[0].data(), raw[0].size()));
+        if (!begun) {
+            Grid grid;
+            const bool picture = !meshes_inside && find_picture(raw[0].data(), raw[0].size(), grid);
+            begin(!picture && (meshes_inside || may_hold_meshes(raw[0].data(), raw[0].size())), picture);
+        }
         packed.resize(raw.size());
         Spare spare(thread_count(threads) - raw.size());
         run_jobs(raw.size(), workers, spare,
-                 [&](size_t i) { packed[i] = pack_block(raw[i].data(), raw[i].size(), spare, progress, small, meshes); });
+                 [&](size_t i) { packed[i] = pack_block(raw[i].data(), raw[i].size(), spare, progress, small, meshes, pictures); });
         for (size_t i = 0; i < raw.size(); i++) {
             const bool shrank = packed[i].size() + 4 < raw[i].size();
             const std::vector<uint8_t>& body = shrank ? packed[i] : raw[i];
@@ -502,7 +544,7 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
             write(body.data(), body.size());
         }
     }
-    if (!begun) begin(false);
+    if (!begun) begin(false, false);
     std::vector<uint8_t> tail = {0};
     put_u32(tail, crc);
     write(tail.data(), tail.size());
@@ -554,7 +596,7 @@ void unpack_stream(Read read, Write write, int threads = 0, Progress* progress =
     while (next.type != 0) {
         std::vector<BlockHead> heads;
         std::vector<std::vector<uint8_t>> body, out;
-        const bool small = head[4] >= kSmallVersion, meshes = head[4] == kMeshVersion;
+        const bool small = head[4] >= kSmallVersion, meshes = head[4] >= kMeshVersion, pictures = head[4] >= kPictureVersion;
         const size_t least = small ? kDeepWeight : 0;
         size_t held = 0;
         // At least one block, and no more than 32 MiB of output at a time.
@@ -570,7 +612,7 @@ void unpack_stream(Read read, Write write, int threads = 0, Progress* progress =
         Spare spare(thread_count(threads) - heads.size());
         run_jobs(heads.size(), heads.size(), spare, [&](size_t i) {
             if (heads[i].type == 1) {
-                out[i] = unpack_block(body[i].data(), body[i].size(), heads[i].raw, spare, progress, small, meshes);
+                out[i] = unpack_block(body[i].data(), body[i].size(), heads[i].raw, spare, progress, small, meshes, pictures);
             } else {
                 out[i].swap(body[i]);
                 if (progress) progress->add(4 * heads[i].raw);

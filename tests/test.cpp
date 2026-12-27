@@ -443,6 +443,57 @@ int main() {
     const std::string plain_words(20000, 'x');
     check(pith::compress(reinterpret_cast<const uint8_t*>(plain_words.data()), plain_words.size())[4] == pith::kVersion, "no mesh, no new version");
 
+    // A shaded picture with some grain, as a BMP with 1, 3 and 4 bytes to a dot.
+    // 201 dots across, so the rows of the first two end in padding.
+    for (size_t dot : {1, 3, 4}) {
+        const std::string name = "a BMP with " + std::to_string(dot) + " to a dot";
+        const uint32_t across = 201, down = 150, from = dot == 1 ? 54 + 1024 : 54;
+        std::vector<uint8_t> bmp(from, 0);
+        bmp[0] = 'B', bmp[1] = 'M', bmp[26] = 1, bmp[28] = uint8_t(8 * dot);
+        pith::mesh::set32(bmp.data() + 10, from);
+        pith::mesh::set32(bmp.data() + 14, 40);
+        pith::mesh::set32(bmp.data() + 18, across);
+        pith::mesh::set32(bmp.data() + 22, down);
+        for (uint32_t y = 0; y < down; y++) {
+            for (uint32_t x = 0; x < across; x++) {
+                const uint32_t slope = (x + y) % 60, light = 40 + 3 * (slope < 30 ? slope : 60 - slope) + x / 4 + uint32_t(rng() % 3);
+                for (size_t k = 0; k < dot; k++) bmp.push_back(uint8_t(k == 3 ? 255 : light + uint32_t(k) * (10 + y / 8)));
+            }
+            while ((bmp.size() - from) % 4) bmp.push_back(0);
+        }
+        const std::vector<uint8_t> drawn = pith::compress(bmp.data(), bmp.size());
+        const size_t usual = pith::pack_block(bmp.data(), bmp.size(), none).size();
+        check(drawn[4] == pith::kPictureVersion && drawn[kPayload] == pith::kPictureCode && drawn.size() < usual, name + " is packed as a picture");
+        bool same = true;
+        for (int threads : {1, 2, 8}) {
+            same = same && pith::compress(bmp.data(), bmp.size(), pith::kDefaultBlock, threads) == drawn;
+            same = same && pith::decompress(drawn.data(), drawn.size(), threads) == bmp;
+        }
+        for (size_t blocks : {size_t(60), size_t(2000), size_t(20001)}) same = same && round_trip(bmp, blocks);
+        const std::vector<uint8_t> least = pith::compress(bmp.data(), bmp.size(), pith::kDefaultBlock, 0, nullptr, true);
+        same = same && least.size() <= drawn.size() && pith::decompress(least.data(), least.size()) == bmp;
+        check(same, name + " goes back as it was");
+        pith::Progress in_all, out_all;
+        pith::compress(bmp.data(), bmp.size(), pith::kDefaultBlock, 1, &in_all);
+        pith::decompress(drawn.data(), drawn.size(), 1, &out_all);
+        check(in_all.done == 4 * bmp.size() && out_all.done == 4 * bmp.size(), name + ": progress ends at the end");
+        std::vector<uint8_t> relabelled = drawn;
+        relabelled[4] = pith::kMeshVersion;
+        check(refused(relabelled), name + ": a picture block in a version 13 file is refused");
+        // Straight at the block, past the checksum: refused or wrong, never a crash.
+        const std::vector<uint8_t> block = pith::pack_picture(bmp.data(), bmp.size(), none, nullptr);
+        for (int iter = 0; iter < 60; iter++) {
+            std::vector<uint8_t> bad = block;
+            if (iter % 5 == 0) bad.resize(1 + rng() % bad.size());
+            bad[iter % 2 ? rng() % bad.size() : rng() % std::min<size_t>(bad.size(), 10)] ^= uint8_t(1 + rng() % 255);
+            try {
+                pith::unpack_block(bad.data(), bad.size(), bmp.size(), none);
+            } catch (const std::exception&) {
+            }
+        }
+        check(true, name + ": damaged picture blocks do no harm");
+    }
+
     // Every machine must write the same bytes, or a file packed on one would not
     // open on another. These were made on an Intel Mac. They change only when
     // the format does.

@@ -7,6 +7,7 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `src/bwt.hpp`: Burrows-Wheeler transform and its inverse.
 - `src/records.hpp`: finds fixed-width records and lines them up before the sort.
 - `src/mesh.hpp`: 3D meshes (binary STL, PLY triangles): corners numbered, positions and normals guessed, streams packed as blocks. Integer only, own float32, so every machine agrees.
+- `src/picture.hpp`: BMP pictures, each byte guessed from the dots round it. Not sorted, integer only.
 - `src/calls.hpp`: the same for x86 and ARM programs, call distances to places. No two calls may overlap, or it cannot be undone.
 - `src/lines.hpp`: the same for sorted lists, each line as a change to the one above.
 - `src/model.hpp`: the middle-out walk and the model (same as the last byte? if not, spell it out), blended by a mixer. Integer only.
@@ -30,7 +31,7 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `docs/whitepaper.md`: the design and the measured results. `docs/roadmap.md`: what is next. `docs/philosophy.md`: what Pith believes. `docs/soul.md`: its character and voice, for any copy or art.
 
 ## Rules
-- The format is version 11 (release 10), 12 for files made with `-s` (release 11), 13 for files with a mesh block (release 12), and frozen. Files in `tests/frozen` must open forever: never remake them. A new idea is a new kind of block beside the old ones, with `kVersion` bumped and older versions still read.
+- The format is version 11 (release 10), 12 for files made with `-s` (release 11), 13 for files with a mesh block (release 12), and frozen. 14 is for files with a picture block: not released yet, so freeze it with the next release. Files in `tests/frozen` must open forever: never remake them. A new idea is a new kind of block beside the old ones, with `kVersion` bumped and older versions still read.
 - Numbers in the README and whitepaper are measured on the Canterbury corpus (11 files, 2,810,784 bytes). Re-run `./pith bench` on it and update both when the codec changes.
 - Say what does not shrink too: JPEG, MP3 and MP4 stay where they are. Half off is for raw files.
 - `tests` does not run by itself on a side branch: `gh workflow run tests --ref <branch>`.

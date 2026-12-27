@@ -50,7 +50,7 @@ pith bench <files>           # size and speed against gzip -6
 
 Use `-` for stdin or stdout, so pith works in a pipe.
 
-3D models need nothing switched on. Pith finds the triangles of an STL or a binary PLY file by looking inside, whatever the file is called, and a file with a model in it needs version 12 to open.
+3D models need nothing switched on. Pith finds the triangles of an STL or a binary PLY file by looking inside, whatever the file is called, and a file with a model in it needs version 12 to open. BMP pictures are found the same way, and a packed one needs a version newer than 12.
 
 ### Folders
 
