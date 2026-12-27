@@ -1,5 +1,5 @@
-// Just enough of std::vector, for plain numbers: nothing is constructed or
-// destroyed element by element.
+// Just enough of std::vector. Elements move by memcpy and are never destroyed,
+// so a vector of vectors leaks, which a program that packs one file can bear.
 #pragma once
 #include <algorithm>
 #include <initializer_list>
@@ -50,13 +50,13 @@ public:
     }
     void resize(size_t count, const T& x = T()) {
         grow(count);
-        for (size_t i = n; i < count; i++) p[i] = x;
+        for (size_t i = n; i < count; i++) new (static_cast<void*>(p + i)) T(x);
         n = count;
     }
     void push_back(const T& x) {
         const T copy = x;
         grow(n + 1);
-        p[n++] = copy;
+        new (static_cast<void*>(p + n++)) T(copy);
     }
     // Only ever at the end, with data that is not its own.
     void insert(T*, const T* a, const T* b) {
