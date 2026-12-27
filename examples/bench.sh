@@ -8,6 +8,7 @@
 #        examples/bench.sh <folder>       your own files
 # Set PITH_OPTIONS=-s for the small mode, or PITH_OPTIONS="-s -b 64" for its biggest blocks.
 # Every pith file is unpacked again and compared with the original.
+# The last lines say how fast pith packed, if the system has /usr/bin/time.
 set -eu
 cd "$(dirname "$0")/.."
 make -s pith
@@ -46,6 +47,9 @@ trap 'rm -rf "${work:?}"' EXIT
 
 have() { command -v "$1" >/dev/null 2>&1; }
 size() { wc -c < "$1" | tr -d ' '; }
+timer=
+if /usr/bin/time -p true >/dev/null 2>&1; then timer='/usr/bin/time -p'; fi
+: > "$work/times"
 
 raw=0 gz=0 bz=0 x=0 b3=0 bs=0 pi=0
 printf '%-14s %10s %10s %10s %10s %10s %10s %10s\n' file bytes gzip bzip2 xz bzip3 bsc pith
@@ -62,7 +66,8 @@ for f in "$dir"/*; do
     a=$(size "$f") b=$(size "$work/gzip") c=$(size "$work/bzip2") d=$(size "$work/xz")
     g=$(size "$work/bzip3") h=$(size "$work/bsc")
     # shellcheck disable=SC2086 # options, one per word
-    ./pith c ${PITH_OPTIONS:-} "$f" "$work/packed" >/dev/null
+    $timer ./pith c ${PITH_OPTIONS:-} "$f" "$work/packed" >/dev/null 2>>"$work/times" ||
+        { cat "$work/times" >&2; exit 1; }
     ./pith d "$work/packed" "$work/back" >/dev/null
     cmp -s "$f" "$work/back" || { echo "FAIL $f did not come back the same" >&2; exit 1; }
     e=$(size "$work/packed")
@@ -76,3 +81,5 @@ if [ "$name" = enwik9 ] && have zip; then
     s=$(size "$work/source.zip")
     echo "benchmark total: $pi packed + $s zipped source = $((pi + s)) bytes"
 fi
+awk -v raw="$raw" '$1 == "real" { s += $2 }
+    END { if (s > 0) printf "pith packed at %.1f MB a second\n", raw / s / 1000000 }' "$work/times"
