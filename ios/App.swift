@@ -27,6 +27,14 @@ struct PhoneView: View {
             if case .success(let urls) = result { take(urls) }
         }
         .onOpenURL { if $0.isFileURL { take([$0]) } }
+#if targetEnvironment(simulator)
+        // For the store pictures (ios/shots.sh): -add <name> packs a file already in the app's folder.
+        .onAppear {
+            let args = CommandLine.arguments
+            let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            take(zip(args, args.dropFirst()).compactMap { $0 == "-add" ? folder.appendingPathComponent($1) : nil })
+        }
+#endif
         .onReceive(queue.$items) { letGo($0) }
     }
 

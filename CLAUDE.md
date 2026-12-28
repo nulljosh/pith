@@ -8,6 +8,10 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `src/records.hpp`: finds fixed-width records and lines them up before the sort.
 - `src/mesh.hpp`: 3D meshes (binary STL, PLY triangles): corners numbered, positions and normals guessed, streams packed as blocks. Integer only, own float32, so every machine agrees.
 - `src/sound.hpp`: 16-bit WAV. Each sample guessed from the ones before it (fixed weights per 4096 frames, then ones that keep learning), only the miss coded. Unpacking is integer only. A WAV longer than a block carries into the next. `examples/songs.sh` measures it.
+- `src/picture.hpp`: BMP (24 and 32 bit), PPM and PGM pixels. Each guessed from the ones around it (a blend of simple guesses, then weights that keep learning), the miss coded with a mix of nine contexts. Integer only, both ways. A tall picture carries into the next block. `examples/pictures.sh` measures it.
+- `src/film.hpp`: raw film (YUV4MPEG2). The picture idea with 16x16 motion vectors and the two frames before. Integer only; only the packer searches for motion. `examples/film.sh` measures it.
+- `src/packed.hpp`: files that are packed already (PNG, ZIP, gzip), taken apart into a recipe and the plain data, and put back byte for byte. Works on any block, so inside a folder too.
+- `src/deflate.hpp`: a deflate stream taken apart and rebuilt, and a copy of zlib's match choices: a recipe keeps only where a stream differs. Those choices are part of the format.
 - `src/calls.hpp`: the same for x86 and ARM programs, call distances to places. No two calls may overlap, or it cannot be undone.
 - `src/lines.hpp`: the same for sorted lists, each line as a change to the one above.
 - `src/model.hpp`: the middle-out walk and the model (same as the last byte? if not, spell it out), blended by a mixer. Integer only.
@@ -19,8 +23,8 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `examples/scan.sh`: packs and unpacks one big file and prints the time and peak memory of each.
 - `examples/paq.sh`: size and speed on text against zpaq and paq8px, for item 600 of the roadmap.
 - `tools/check-paper.py`: `make paper` runs the tests, then measures the tables in the whitepaper again and fails if a pith size differs. It reads the numbers out of the paper, so keep the table headings and row names.
-- `mac/`: the Mac app, SwiftUI over `src/job.hpp`. `mac/build.sh` builds it, `mac/qa.sh` tests it offscreen and leaves pictures in `build/qa`. `mac/attack.sh` drops harmful files on it (`tools/gen-attacks.py`) and must end ALL PASS. `mac/release.sh` signs the download, `mac/appstore.sh` the App Store package (sandboxed, so it saves in Downloads).
-- `ios/`: the iPhone and iPad app, on `mac/Model.swift`, `mac/Views.swift` (the parts outside `#if os(macOS)`) and `mac/Bridge.cpp`. `sh ios/build.sh` builds it for the simulator (needs Xcode). CI does not build it.
+- `mac/`: the Mac app, SwiftUI over `src/job.hpp`. `mac/build.sh` builds it, `mac/qa.sh` tests it offscreen and leaves pictures in `build/qa`. `mac/attack.sh` drops harmful files on it (`tools/gen-attacks.py`) and must end ALL PASS. `mac/release.sh` signs the download, `mac/appstore.sh` the App Store package (sandboxed, so it saves in Downloads). `mac/gif.sh <folder>` draws the moving screenshot on the landing page.
+- `ios/`: the iPhone and iPad app, on `mac/Model.swift`, `mac/Views.swift` (the parts outside `#if os(macOS)`) and `mac/Bridge.cpp`. `sh ios/build.sh` builds it for the simulator (needs Xcode). The store build is made by GitHub (`.github/workflows/ios.yml`) from `ios/project.yml`, then signed here.
 - `src/job.hpp`: one file packed or unpacked on its own thread, shared by the terminal screen and the apps.
 - `src/folder.hpp`: a folder as a marked tar stream and back, cut into blocks where the kind of file changes. Unpacking trusts nothing in it: keep `tests/folder.py` passing.
 - `src/look.hpp`: `ls` and `cat`, reading a packed folder where it is, opening only the blocks needed.
@@ -40,7 +44,7 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `docs/whitepaper.md`: the design and the measured results. `docs/roadmap.md`: what is next. `docs/philosophy.md`: what Pith believes. `docs/soul.md`: its character and voice, for any copy or art.
 
 ## Rules
-- The format is version 11 (release 10), 12 for files made with `-s` (release 11), 13 for files with a mesh block (release 12), 14 for files with a sound block (release 13), and frozen. Files in `tests/frozen` must open forever: never remake them. A new idea is a new kind of block beside the old ones, with `kVersion` bumped and older versions still read.
+- The format is version 11 (release 10), 12 for files made with `-s` (release 11), 13 for files with a mesh block (release 12), 14 for files with a sound block (release 13), 15 for files packed from input that holds a picture (release 14), 16 for film (release 15), 17 for files that hold a PNG, ZIP or gzip file (release 17), and frozen. Files in `tests/frozen` must open forever: never remake them. A new idea is a new kind of block beside the old ones, with `kVersion` bumped and older versions still read.
 - Numbers in the README and whitepaper are measured on the Canterbury corpus (11 files, 2,810,784 bytes). Re-run `./pith bench` on it and update both when the codec changes.
 - Say what does not shrink too: JPEG, MP3 and MP4 stay where they are. Half off is for raw files.
 - `tests` does not run by itself on a side branch: `gh workflow run tests --ref <branch>`.

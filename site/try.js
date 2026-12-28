@@ -23,7 +23,7 @@
     if (link) URL.revokeObjectURL(link);
     link = URL.createObjectURL(new Blob([r.packed])); save.href = link; save.download = name + '.pith'; save.hidden = false;
     var times = r.raw / size;
-    ready(times < 1.02 ? name + ' is already as small as it gets. Photos, music and zip files usually are.'
+    ready(times < 1.02 ? name + ' is already as small as it gets. Photos, music and video usually are.'
       : name + ' is ' + times.toFixed(2) + ' times smaller, in ' + (r.seconds < 0.1 ? 'under 0.1' : r.seconds.toFixed(1)) + ' seconds. It was unpacked again and matches.');
   }
   function start(blob, as) {
@@ -32,7 +32,7 @@
     if (!blob.size) return ready('That file is empty.');
     if (blob.size > MOST) return ready('That one is over 8 MB. The app and the command line take any size.');
     busy = true; name = as; drop.classList.add('busy'); say.textContent = 'Packing ' + as;
-    if (!worker) { worker = new Worker('try-worker.js?v=5'); worker.onmessage = done; worker.onerror = function () { worker = null; done({ data: { failed: true } }); }; }
+    if (!worker) { worker = new Worker('try-worker.js?v=8'); worker.onmessage = done; worker.onerror = function () { worker = null; done({ data: { failed: true } }); }; }
     worker.postMessage(blob);
   }
   pick.onchange = function () { if (pick.files[0]) start(pick.files[0], pick.files[0].name); pick.value = ''; };

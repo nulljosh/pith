@@ -153,6 +153,29 @@ class FolderInput {
         return !finder.find(b, n).empty() || finder.left > 0;
     }
 
+    // Raw film that can be read, going by how it starts.
+    static bool holds_film(const std::filesystem::path& p) {
+        uint8_t b[4096] = {0};
+        const size_t n = start_of(p, b);
+        pith::film::Finder finder;
+        return !finder.find(b, n).empty() || finder.size > 0;
+    }
+
+    // A BMP, PPM or PGM that can be read pixel by pixel, going by how it starts.
+    static bool holds_picture(const std::filesystem::path& p) {
+        uint8_t b[4096] = {0};
+        const size_t n = start_of(p, b);
+        pith::picture::Finder finder;
+        return !finder.find(b, n).empty() || finder.left > 0;
+    }
+
+    // A PNG, ZIP or gzip file, going by how it starts.
+    static bool holds_packed(const std::filesystem::path& p) {
+        uint8_t b[4096] = {0};
+        const size_t n = start_of(p, b);
+        return pith::packed::begins(b, n);
+    }
+
     static bool looks_like_text(const std::filesystem::path& p) {
         uint8_t b[4096];
         const size_t n = start_of(p, b);
@@ -189,6 +212,9 @@ class FolderInput {
             for (char& c : kind) c = c >= 'A' && c <= 'Z' ? char(c + 32) : c;
             if (!meshes && (kind == ".stl" || kind == ".ply")) meshes = holds_mesh(at, kind);
             if (!sounds && kind == ".wav") sounds = holds_sound(at);
+            if (!pictures && (kind == ".bmp" || kind == ".ppm" || kind == ".pgm")) pictures = holds_picture(at);
+            if (!films && kind == ".y4m") films = holds_film(at);
+            if (!packs && (kind == ".png" || kind == ".zip" || kind == ".docx" || kind == ".xlsx" || kind == ".pptx" || kind == ".gz")) packs = holds_packed(at);
             const std::string sorted = kind + std::string(1, '\0') + at.filename().string() + std::string(1, '\0') + name;
             if (it.size >= kBig) it.group = "3" + name, it.order = "4" + sorted;
             else if (looks_like_text(at)) it.order = "2" + sorted;  // with the links
@@ -214,6 +240,9 @@ public:
     std::vector<std::string> left_out;  // sockets and devices, which hold no bytes to keep
     bool meshes = false;                // there is an STL or a PLY somewhere in it
     bool sounds = false;                // and the same for a WAV
+    bool pictures = false;              // or a BMP, PPM or PGM
+    bool films = false;                 // or raw film
+    bool packs = false;                 // or a PNG, ZIP or gzip file, to be opened up
 
     // `out` is where the result goes, which is not packed even if it is in there.
     FolderInput(const std::string& path, const std::string& out, const std::atomic<bool>* stopped) : stop(stopped) {
@@ -490,6 +519,9 @@ public:
     std::vector<std::string> left_out() const { return folder ? folder->left_out : std::vector<std::string>(); }
     bool meshes_inside() const { return folder && folder->meshes; }
     bool sounds_inside() const { return folder && folder->sounds; }
+    bool pictures_inside() const { return folder && folder->pictures; }
+    bool films_inside() const { return folder && folder->films; }
+    bool packs_inside() const { return folder && folder->packs; }
 };
 
 // Where to unpack: a folder if that is what was packed, or else a file. A name

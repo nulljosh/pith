@@ -65,7 +65,7 @@ So a thousand easy answers fit in the room of one hard one.
 ## Every kind of file.
 art: 09
 
-A spreadsheet is rows. A program is instructions. A 3D model is triangles that share their corners.
+A spreadsheet is rows. A song is a wave. A photo is a grid of dots. A film is nearly the same photo, again and again. A 3D model is triangles that share their corners.
 
 Pith looks at what a file is made of first, and lines it up so the guessing is easy.
 
@@ -87,7 +87,7 @@ Pith is lossless. A photo comes back with every dot, and a program with every in
 
 Each packed file carries a check of the original. If it was damaged on the way, Pith says so and stops.
 
-It never hands you a file that is nearly right.
+It never hands you a file that is nearly right, and `pith r` saves every part that is still whole.
 
 ## How small?
 art: 07
@@ -97,6 +97,8 @@ Take eleven test files that the people who make compressors have shared for year
 gzip leaves 26 parts in every hundred. xz leaves 18. Pith leaves 13.
 
 Four 3D models come out 88 parts in a hundred smaller.
+
+A PNG is packed already, so Pith opens it, packs the picture inside, and closes it again. Five of ours came out 60 parts in a hundred smaller.
 
 ## Slow, and worth it.
 art: 03
@@ -138,9 +140,9 @@ Pack a JPEG and see how little it moves.
 ## What's next.
 art: 12
 
-Songs, pictures and films, each at half the size or better.
+An app for iPhone and iPad.
 
-An app for iPhone.
+JPEG photos, MP3 songs and MP4 films: take what little is left.
 
 Faster packing, so you wait less.
 

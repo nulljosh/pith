@@ -37,8 +37,7 @@ class Packed {
         if (in.read(body.data(), head.len) != head.len) throw std::runtime_error("truncated input");
         if (head.type == 1) {
             pith::Spare spare(pith::thread_count(threads) - 1);
-            block = pith::unpack_block(body.data(), body.size(), head.raw, spare, nullptr, version >= pith::kSmallVersion,
-                                       version == pith::kMeshVersion);
+            block = pith::unpack_block_of(version, false, body.data(), body.size(), head.raw, spare, nullptr);
         } else {
             block.swap(body);
         }

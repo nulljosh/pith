@@ -21,7 +21,7 @@ The format is frozen. The files in `tests/frozen` are never remade. A new idea i
 Integer arithmetic only, and our own float32 where a mesh needs one. One thread or eight, a Mac, a Linux box or a browser tab: the same bytes come out.
 
 ## Say what it costs
-Every number is measured, and the command that made it is in the repo. Rivals run at their strongest. Where they win, the page says so: FLAC, JPEG XL and FFV1 are still ahead on songs, pictures and film, and gzip is far quicker. JPEG, MP3 and MP4 files barely move, and the chart shows that too.
+Every number is measured, and the command that made it is in the repo. Rivals run at their strongest. Where they win, the page says so: JPEG XL is still ahead on the drawing in the demo, and gzip is far quicker. JPEG, MP3 and MP4 files barely move, and the chart shows that too.
 
 ## Small enough to read
 One language, nothing to install but a compiler, about four thousand lines. Someone curious can read the whole codec in a weekend, and should be able to.
@@ -40,4 +40,4 @@ Nothing is uploaded. The browser demo runs in the tab, and the apps collect noth
 - A claim that a JPEG shrank.
 
 ## Where it is going
-Half the size or better for every kind of raw file, always lossless, at a speed people will wait for. Songs, pictures and film are next. The steps are in [the roadmap](roadmap.md), and who Pith is while it gets there is in [soul.md](soul.md).
+Half the size or better for every kind of raw file, always lossless, at a speed people will wait for. Songs, pictures and film each have their own way now; files that are packed already are next. The steps are in [the roadmap](roadmap.md), and who Pith is while it gets there is in [soul.md](soul.md).

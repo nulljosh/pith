@@ -63,11 +63,17 @@ One long walk from the front is smaller than two walks from the middle, but only
 
 ## 3. Different files, different tricks
 
+**Files packed already.** A PNG, a ZIP, a Word file or a gzip file has been through deflate, and there is little left to find in it as it stands. So Pith takes the deflate apart, packs the plain data with its own coders (a PNG's picture goes to the picture coder), and keeps a short note of how it was written. Pith carries its own copy of the choices zlib makes, so for most files the note only says where one differs. Unpacking writes the first file again, byte for byte. Pith only packs a file this way if it has already rebuilt it once and found it the same, and only if that comes out smaller. Five PNGs from the landing page go from 374,360 bytes to 150,941, and the 24 Kodak photos as PNG from 15,394,305 to 10,110,330. A zip of our source code goes from 101,187 to 75,905, about what the source packs to on its own. A screenshot from a Mac went from 1,709,627 to 753,765, and a Word file from 13,093 to 10,252.
+
 **Tables and rows.** If a file is rows of the same length, Pith either reads it column by column or writes each byte as the change from the row above. A spreadsheet in the test set went from 49 KB to 17 KB this way.
 
 **Sorted lists.** For each line, Pith writes how many letters to rub off the end of the line above, and then only the new letters. After `apple`, the word `apply` is "rub off 1, add y".
 
 **Programs.** A program is full of jumps that say "go 500 bytes ahead". Two jumps to the same spot hold different numbers, because they start in different places. Pith rewrites each one as the place it lands, so they match. Programs also skip the sort: what an instruction means depends on the bytes just before it, and sorting would throw that away.
+
+**Pictures.** A BMP, PPM or PGM picture is a grid of dots. Pith guesses each dot from the ones above it and beside it, and writes only how far off it was. The guess keeps learning as it moves down the picture.
+
+**Film.** Raw film (YUV4MPEG2, the `.y4m` files video tools pass around) is a picture many times a second, and each one is nearly the one before. Pith cuts each frame into squares 16 dots wide and writes down where each square was in the frame before, to a quarter of a dot. Then it guesses every dot from the ones around it and from the two frames before, and writes only how far off it was. What it learns is kept from one frame to the next.
 
 **Songs.** A WAV file is a long list of heights of a wave, 44,100 of them a second. Pith guesses each one from the ones just before it and writes only how far off it was. The guess keeps learning as the song goes.
 
@@ -132,7 +138,7 @@ These are the files in the demo on the landing page. "Best of the rest" is the s
 | A game, WebAssembly | 237,629 | 50,775 | 79% | xz, 55,008 |
 | A book | 152,089 | 40,165 | 74% | Brotli, 46,487 |
 | A film, raw frames | 1,232,357 | 491,966 | 60% | **FFV1, 418,447** |
-| A picture, BMP | 614,454 | 271,782 | 56% | **JPEG XL, 206,400** |
+| A picture, BMP | 614,454 | 221,285 | 64% | **JPEG XL, 206,400** |
 | A song, WAV | 529,244 | 320,004 | 40% | FLAC, 331,963 |
 | An MP4 film | 1,711,330 | 1,655,085 | 3.3% | Brotli, 1,683,455 |
 | An MP3 song | 3,836,156 | 3,769,068 | 1.7% | Brotli, 3,787,626 |
@@ -140,9 +146,37 @@ These are the files in the demo on the landing page. "Best of the rest" is the s
 
 Two honest notes.
 
-Pith beats every general compressor on every row, and FLAC on the song. The two in bold are formats built for one job, and on pictures and film they still beat Pith. They know that a picture is a grid, and Pith does not know that yet. It is next on the [roadmap](roadmap.md).
+Pith beats every general compressor on every row, and FLAC on the song. The two in bold are formats built for one job, and they still win on this picture, a hand-coloured engraving, and on the film. On photos Pith comes out a little ahead of JPEG XL, see below. Film is next on the [roadmap](roadmap.md).
 
 MP4, MP3 and JPEG files are packed already, and what they threw away to get small is gone. Nobody gets much more out of them.
+
+### Pictures
+
+The 24 photos of the Kodak test set as 24-bit BMP, 28,312,848 bytes. `examples/pictures.sh` fetches them and makes the table again.
+
+| | Bytes | Smaller by |
+|---|---:|---:|
+| **pith** | 10,069,853 | 64% |
+| JPEG XL -e 9 | 10,209,936 | 64% |
+| WebP -lossless -z 9 | 11,204,040 | 60% |
+| PNG | 15,796,007 | 44% |
+| gzip -9 | 17,710,936 | 37% |
+
+JPEG XL and WebP unpack many times faster than Pith, and they keep the pixels where Pith keeps the file, byte for byte. A drawing or a screenshot with large flat areas is usually smaller sorted, and Pith keeps whichever way is smaller.
+
+### Film
+
+Four standard test clips as raw frames (akiyo, foreman, coastguard and carphone, 176 by 144, 48,744,380 bytes), the ones video coders are measured on. `examples/film.sh` fetches them and makes the table again. The rivals are FFV1, H.264 and H.265, each set to lose nothing, at a slow setting, and its frames are checked against the original.
+
+| | Bytes | Smaller by |
+|---|---:|---:|
+| **pith** | 12,564,425 | 74% |
+| H.265, lossless | 13,664,472 | 72% |
+| H.264, lossless | 13,769,206 | 72% |
+| FFV1 | 19,119,000 | 61% |
+| gzip -9 | 33,504,138 | 31% |
+
+The video coders unpack many times faster than Pith, and can jump to any point in a film, which Pith cannot. These clips are small, so treat the figures as a guide for larger film, not a promise.
 
 ### Songs
 
@@ -163,13 +197,13 @@ Six programs from macOS and Linux, 640 KB to 2.3 MB each. Pith comes out 14 to 1
 
 ## 5. What it cannot do
 
-**It is slow.** Pith packs text at 3 to 4 MB a second on one part of the computer, and programs at about 0.8. gzip is many times faster. Unpacking takes about as long as packing, because it has to make all the same guesses. `-s` runs at 0.3 to 0.4 MB a second. Songs pack and unpack at about 10 MB a second. Release 12.1 sorts faster and writes the same bytes: on four cores of a 2017 iMac a 41 MB dictionary packs in 8 seconds where 12.0 took 16, and unpacks in 5 where it took 9. On one core text packs about a quarter faster.
+**It is slow.** Pith packs text at 3 to 4 MB a second on one part of the computer, and programs at about 0.8. gzip is many times faster. Unpacking takes about as long as packing, because it has to make all the same guesses. `-s` packs at about 0.6 MB a second on four cores and unpacks at about 0.4. Songs pack and unpack at about 10 MB a second. A 72 MB picture packs in 25 seconds and unpacks in 9 on the four cores of a 2017 iMac. Release 12.1 sorts faster and writes the same bytes: on four cores of a 2017 iMac a 41 MB dictionary packs in 8 seconds where 12.0 took 16, and unpacks in 5 where it took 9. On one core text packs about a quarter faster.
 
-**It wants memory.** About 280 MB to pack and 240 MB to unpack, on four cores. Before release 12.1 packing text took 690 MB; most of that was the sort. `-b 4` uses smaller blocks and less, for files about 7 percent bigger. Songs need about 60 MB.
+**It wants memory.** About 280 MB to pack and 240 MB to unpack, on four cores. Before release 12.1 packing text took 690 MB; most of that was the sort. `-b 4` uses smaller blocks and less, for files about 7 percent bigger. Songs need about 60 MB, and a big picture about 270 MB to pack and 120 to unpack.
 
 **It is not the smallest there is.** Programs like PAQ and cmix use hundreds of guessers and make text a good deal smaller. They are also hundreds of times slower.
 
-**It does not understand pictures or film yet.** See the table above.
+**It can do very little for what is already packed,** such as JPEG, MP3 and MP4. Film here means raw frames, not the video a phone records. See the table above.
 
 ## 6. For programmers: the file format
 
@@ -179,6 +213,9 @@ file    "PITH"  version (1 byte)
                 12  made with -s
                 13  holds 3D blocks (Pith 12)
                 14  holds sound blocks (Pith 13)
+                15  holds picture blocks (Pith 14)
+                16  holds film blocks (Pith 15)
+                17  may hold opened files (Pith 17)
         block*
         0x00    check of the whole file
 
@@ -199,12 +236,12 @@ payload what was done before the sort (varint):
         first walk, arithmetic coded: middle to end
         second walk, arithmetic coded: middle back to start
 
-        or, in version 12 and 13:
+        or, in version 12 and up:
         7, plus 8 times what it is (varint): 0 text, 3 x86, 4 ARM, 6 anything else
         record width, or 0 (varint)
         one walk, arithmetic coded: middle to end, then start to middle
 
-        or, in version 13 only:
+        or, in version 13 and up:
         14 for STL triangles, 22 for PLY triangles (varint)
         number of runs (varint), then for each run:
           bytes that are not triangles, then the number of triangles (varints)
@@ -212,7 +249,7 @@ payload what was done before the sort (varint):
           raw length (varint)  packed length (varint)
           a payload as above, or the raw bytes if the two lengths are equal
 
-or, in version 14 only:
+or, in version 14 and up:
 30 for 16-bit sound (varint)
 number of runs (varint), then for each run:
   bytes before it that are not sound, frames, channels (varints)
@@ -220,6 +257,36 @@ the bytes that are not sound, as one stream like those above
 for each run, one coded part, or two of half the frames each if it has 131072 or more:
   length (varint), then arithmetic coded: every 4096 frames the eight fixed
   weights of each channel, then each sample as how far it was from the guess
+
+or, in version 15 and up:
+38 for pictures (varint)
+number of runs (varint), then for each run:
+  bytes before it that are not pixels, width, rows, bytes to a pixel, bytes to a row (varints)
+the bytes that are not pixels, with the unused ends of the rows, as one stream like those above
+for each run, one coded part, or two of half the rows each if it has 2097152 bytes of pixels or more:
+  length (varint), then arithmetic coded: each byte of each pixel as how far it was from the guess
+
+or, in version 16 and up:
+46 for film (varint)
+number of runs (varint), then for each run:
+  bytes before it that are not pixels, width, height, colour (0 none, 1 4:2:0,
+  2 4:2:2, 3 4:4:4), frames, bytes between two frames (varints)
+the bytes that are not pixels, with the lines between frames, as one stream like those above
+for each run, one coded part, or two (light, then colour) if it is in colour and has 2097152 bytes or more:
+  length (varint), then arithmetic coded, frame by frame and plane by plane: where each
+  square came from, then each byte as how far it was from the guess
+
+or, in version 17:
+54 for files that were packed already (varint)
+length of the recipe (varint), the recipe as a pith file, then the plain data as a pith file
+  neither may hold another block like this one
+the recipe: 2, number of parts (varint, at most 32768), then for each part:
+  the bytes before it, kind (0 a deflate stream, 1 a PNG), length of its plain data
+  a stream: the zlib level and settings it is closest to, its blocks and their code tables,
+    then each place where its matches differ from zlib's
+  a PNG: its other chunks, the sizes of its data chunks, whether the row filters
+    were undone, and its stream as above
+then the bytes after the last part
 ```
 
 The seven streams of an STL block are the bytes that are not triangles, one code for each corner (new, one of the likely corners, or far back), how far back, the places of new corners as the difference from the guess, which arrow was guessed, the arrows as the difference from the guess, and the two spare bytes of each triangle. A PLY block has the first three and the numbers of new corners.
@@ -228,7 +295,11 @@ A block that will not shrink is stored as it is (type 2). The worst case is 9 by
 
 **Sound.** Each sample of a 16-bit WAV is guessed from the eight before it, with weights that are sent for every 4096 frames. What that misses is guessed again by two small sets of weights that move a little after every sample, one 32 long and one 16, and a second channel also learns from the first. Only the last miss is coded. Unpacking makes the same guesses in whole numbers, so it takes about as long as packing, 8 to 10 MB a second for each half of a long recording, and both halves run side by side. A WAV in a folder, or one longer than a block, is found by its header. Sound that repeats byte for byte, a loop for one, is sorted as before if that is smaller.
 
-**The format is frozen.** Files made by Pith 10 open in every later version, and so do files made with `-s` by Pith 11, 3D files made by Pith 12 and songs packed by Pith 13. The repository keeps 21 of them and the tests open them all. A new idea is a new kind of block beside the old ones.
+**Pictures.** The pixels of a 24 or 32 bit BMP, a PPM or a PGM are coded in the order they are stored, green first, then red and blue as how far they are from green. Each byte is guessed from a blend of thirteen simple guesses (the pixel above, the one to the left, the slope between them and so on), trusting whichever has been closest nearby, then corrected by two small sets of weights that keep learning and by the average miss seen in places that looked the same. The miss is written one yes or no at a time, with the odds mixed from nine descriptions of the surroundings. All of it is whole-number math, both ways, so unpacking takes about as long as packing, about 2 MB a second for each half of a tall picture. A few rows decide whether a block is coded this way. Unless three samples of them are far ahead and nothing repeats, the usual way is tried too and the smaller is kept, so a drawing that sorts well is still sorted.
+
+**Film.** The frames of an 8-bit YUV4MPEG2 file are coded in order, the light plane and the two colour planes each with a memory of its own. From the second frame on, each 16 by 16 square first says where it came from: a move in quarters of a dot from the frame before, written as how it differs from the moves around it. The frame two back is read through the same move, doubled. Each byte is then guessed as in a picture, with the two lined-up frames added to the simple guesses, to the weights and to the odds. All of it is whole-number math. Pith looks up to 7 dots away for a move; a file may hold moves of up to 255. A film block ends on a whole frame and is made big enough for 24 of them, up to 64 MiB.
+
+**The format is frozen.** Files made by Pith 10 open in every later version, and so do files made with `-s` by Pith 11, 3D files made by Pith 12, songs packed by Pith 13, pictures packed by Pith 14 and film packed by Pith 15. The repository keeps 23 of them and the tests open them all. A new idea is a new kind of block beside the old ones.
 
 **Damage.** The reader checks each block before it writes a byte of it. It refuses a length that cannot be real, a block that ends in the wrong place, extra bytes after the end and anything that fails the check. The tests damage a file 400 ways and confirm that each one is refused.
 

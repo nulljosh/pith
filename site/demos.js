@@ -23,7 +23,7 @@
     if (kept[d.file]) return kept[d.file];
     kept[d.file] = fetch('demos/' + d.file + '.pith?v=' + d.pith).then(function (r) { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(function (packed) {
       if (!worker) {
-        worker = new Worker('try-worker.js?v=5');
+        worker = new Worker('try-worker.js?v=7');
         worker.onmessage = function (e) { var w = waiting[e.data.id]; delete waiting[e.data.id]; if (w) e.data.failed || solid[e.data.id] && !e.data.mesh ? w[1](Error('unpack')) : w[0](e.data); };
         worker.onerror = function () { for (var k in waiting) waiting[k][1](Error('worker')); waiting = {}; worker = null; };
       }
@@ -69,7 +69,7 @@
     var p = el('pre', 'page', new TextDecoder().decode(b.subarray(0, 6000)).replace(/^\s+/, '').replace(/^ {6,}/gm, '').replace(/([^\n])\n(?=\S)/g, '$1 ')); p.tabIndex = 0; p.setAttribute('role', 'region'); p.setAttribute('aria-label', 'The start of the book'); put(p);
   };
   show.picture = function (b, d) {
-    var i = el('img', 'photo'), u = URL.createObjectURL(new Blob([b], { type: 'image/bmp' })); i.alt = d.alt; i.src = u; put(i);
+    var i = el('img', 'photo'), u = URL.createObjectURL(new Blob([b], { type: /\.png$/.test(d.file) ? 'image/png' : 'image/bmp' })); i.alt = d.alt; i.src = u; put(i);
     return function () { URL.revokeObjectURL(u); };
   };
   // An Excel 2 sheet is a plain list of records: kind, length, then row, column and value.

@@ -49,7 +49,7 @@ static int bench(int argc, char** argv, size_t block, int threads, bool small) {
     return 0;
 }
 
-static const char kRelease[] = "13.0.0";  // the same as in mac/Info.plist and docs/pith.1
+static const char kRelease[] = "17.0.0";  // the same as in mac/Info.plist and docs/pith.1
 // Never over a file that is there: it may be the damaged one, or a better copy.
 static int repair(const std::string& from, const std::string& to, int threads) {
     if (from == "-") throw std::runtime_error("repair needs a file, not a pipe");
@@ -153,7 +153,7 @@ int main(int argc, char** argv) {
             Source in(argv[a], argv[a + 1]);
             Output out(argv[a + 1], argv[a]);
             pith::pack_stream([&](uint8_t* to, size_t n) { return in.read(to, n); },
-                              [&](const uint8_t* from, size_t n) { out.write(from, n); }, block, threads, nullptr, small, in.meshes_inside(), in.sounds_inside());
+                              [&](const uint8_t* from, size_t n) { out.write(from, n); }, block, threads, nullptr, small, in.meshes_inside(), in.sounds_inside(), in.pictures_inside(), in.films_inside(), in.packs_inside());
             out.finish();
             for (const std::string& name : in.left_out()) fprintf(stderr, "pith: left out %s, which is not a file, a folder or a link\n", printable(name).c_str());
         } else {

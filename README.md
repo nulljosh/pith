@@ -22,6 +22,16 @@ Middle-out compression. Pith starts at the middle of a file and works outward bo
 
 That is four models, 3,465,986 bytes: an orange, an asteroid, a wrench and a spacecraft.
 
+| Photos (BMP) | Bytes | Smaller by |
+|---|---:|---:|
+| **pith** | 10,069,853 | 64% |
+| JPEG XL, hardest setting | 10,209,936 | 64% |
+| WebP, lossless | 11,204,040 | 60% |
+| PNG | 15,796,007 | 44% |
+| gzip | 17,710,936 | 37% |
+
+The 24 photos of the Kodak test set, 28,312,848 bytes. `examples/pictures.sh` makes the table again. JPEG XL and WebP unpack many times faster than pith.
+
 | Songs (WAV) | Bytes | Smaller by |
 |---|---:|---:|
 | **pith** | 11,243,515 | 75% |
@@ -31,7 +41,27 @@ That is four models, 3,465,986 bytes: an orange, an asteroid, a wrench and a spa
 
 That is the first minute of four public domain recordings, 45,144,176 bytes: Bach, Haydn, Grieg and Brahms. `examples/songs.sh` makes the table again. A loud or noisy recording shrinks much less, sometimes only by a third. JPEG, MP3 and MP4 files are packed already and barely shrink.
 
-It packs 3 to 4 MB a second on one core, 0.8 for programs and about 10 for songs. `-s` makes the smallest file and takes about ten times as long. gzip is still far quicker. A big file takes about 280 MB of memory to pack and 240 MB to unpack.
+| Raw film | Bytes | Smaller by |
+|---|---:|---:|
+| **pith** | 12,564,425 | 74% |
+| H.265, lossless | 13,664,472 | 72% |
+| H.264, lossless | 13,769,206 | 72% |
+| FFV1 | 19,119,000 | 61% |
+| gzip | 33,504,138 | 31% |
+
+Four standard test clips, 48,744,380 bytes of frames, against video coders set to lose nothing. `examples/film.sh` makes the table again. This is raw film, not the video a phone records, and the video coders unpack many times faster.
+
+| Packed already | Bytes | With pith |
+|---|---:|---:|
+| 24 photos of the Kodak set, PNG | 15,394,305 | 10,110,330 |
+| a screenshot from a Mac, PNG | 1,709,627 | 753,765 |
+| five PNGs from our own page | 374,360 | 150,941 |
+| a Word file | 13,093 | 10,252 |
+| source code, zipped with `zip -9` | 101,187 | 75,905 |
+
+PNG, ZIP, Word and gzip files are opened up, the plain data packed, and the first file written again byte for byte. Folders of them work the same way. How much comes off depends on the file: pictures a third to a half, text in a ZIP about a quarter.
+
+It packs 3 to 4 MB a second on one core, 0.8 for programs, about 10 for songs, 3 for pictures (which unpack at 8) and about 1 for film. `-s` makes the smallest file and takes about ten times as long. gzip is still far quicker. A big file takes about 280 MB of memory to pack and 240 MB to unpack.
 
 Run `brew install nulljosh/tap/pith`, or make it yourself:
 

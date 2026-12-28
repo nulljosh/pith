@@ -14,5 +14,4 @@ xcrun --sdk "$sdk" clang++ -O2 -std=c++17 -target "$target" -isysroot "$root" -c
 xcrun --sdk "$sdk" swiftc -O -swift-version 5 -target "$target" -sdk "$root" -import-objc-header mac/Bridge.h \
     mac/Model.swift mac/Views.swift ios/App.swift build/ios/bridge.o -lc++ -o "$app/Pith"
 cp ios/Info.plist "$app/Info.plist"
-cp site/icon-180.png "$app/icon-180.png"
 echo "built $app ($target)"

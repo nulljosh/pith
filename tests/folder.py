@@ -1,5 +1,5 @@
 """Folders go in and come back the same, and an archive made to do harm does none."""
-import io, os, shutil, stat, subprocess, sys, tarfile, tempfile
+import io, math, os, shutil, stat, struct, subprocess, sys, tarfile, tempfile, wave, zlib
 
 PITH = os.path.abspath("./pith")
 failures = 0
@@ -145,6 +145,22 @@ def main():
         half = open("much.pith", "rb").read()
         open("half.pith", "wb").write(half[: len(half) // 2])
         check(pith("ls", "half.pith").returncode == 1, "ls refuses a file cut short")
+        # A picture, a song and a PNG each get their own kind of block, which ls and cat have to know too.
+        rows = bytes((x * y // 97 + x) & 255 for y in range(300) for x in range(400))
+        chunk = lambda kind, body: struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+        lined = b"".join(b"\0" + rows[y * 400:(y + 1) * 400] for y in range(300))
+        png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 400, 300, 8, 0, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(lined, 9)) + chunk(b"IEND", b"")
+        song = io.BytesIO()
+        with wave.open(song, "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(8000)
+            w.writeframes(b"".join(struct.pack("<h", int(9000 * math.sin(i / 9))) for i in range(40000)))
+        for name, body in ("a.png", png), ("b.pgm", b"P5\n400 300\n255\n" + rows), ("c.wav", song.getvalue()):
+            os.mkdir("own-" + name)
+            open(f"own-{name}/{name}", "wb").write(body)
+            pith("c", "own-" + name, name + ".pith")
+            r = pith("ls", name + ".pith")
+            check(r.returncode == 0 and f"own-{name}/{name}".encode() in r.stdout, f"ls reads past {name}")
+            check(pith("cat", name + ".pith", f"own-{name}/{name}").stdout == body, f"cat gives back {name}")
         os.mkdir("void")
         check(pith("c", "void", "void.pith").returncode == 0 and pith("d", "void.pith", "void2").returncode == 0 and os.listdir("void2") == [], "an empty folder")
         os.mkdir("own")
