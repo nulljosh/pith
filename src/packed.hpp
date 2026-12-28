@@ -496,6 +496,11 @@ inline bool open_file(const uint8_t* file, size_t size, std::vector<uint8_t>& re
             at++;
             continue;
         }
+        // Deflate gained nothing here (a JPEG, say), so there is nothing to gain.
+        if (s.used * 100 >= s.plain.size() * 97) {
+            at = from + s.used;
+            continue;
+        }
         Out how;
         if (!write_stream(s, how)) {
             at = from + s.used;

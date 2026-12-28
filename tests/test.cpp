@@ -1069,7 +1069,8 @@ int main() {
                               pith::crc32(picture_packed.data(), picture_packed.size()), pith::crc32(film_packed.data(), film_packed.size()),
                               pith::crc32(big_packed.data(), big_packed.size()),
                               pith::crc32(png_packed.data(), png_packed.size()), pith::crc32(zip_packed.data(), zip_packed.size())};
-    const uint32_t known[11] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7, 0x15164e0e, 0xb65911a8, 0xd6c86d11, 0xb4b01b2e, 0x0ec2f45b, 0, 0};
+    const uint32_t known[11] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7, 0x15164e0e, 0xb65911a8, 0xd6c86d11, 0xb4b01b2e, 0x0ec2f45b,
+                               0xc248f581, 0xc987c23c};
     check(std::equal(made, made + 11, known), "the same bytes as on every other machine");
     if (!std::equal(made, made + 11, known))
         printf("made %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3], made[4], made[5], made[6], made[7], made[8], made[9], made[10]);

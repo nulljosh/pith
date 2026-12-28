@@ -53,11 +53,13 @@ Four standard test clips, 48,744,380 bytes of frames, against video coders set t
 
 | Packed already | Bytes | With pith |
 |---|---:|---:|
+| 24 photos of the Kodak set, PNG | 15,394,305 | 10,110,330 |
 | a screenshot from a Mac, PNG | 1,709,627 | 753,765 |
 | five PNGs from our own page | 374,360 | 150,941 |
 | a Word file | 13,093 | 10,252 |
+| source code, zipped with `zip -9` | 101,187 | 75,905 |
 
-PNG, ZIP, Word and gzip files are opened up, the plain data packed, and the first file written again byte for byte. Folders of them work the same way. How much comes off depends on the file: pictures a lot, text in a ZIP about a fifth.
+PNG, ZIP, Word and gzip files are opened up, the plain data packed, and the first file written again byte for byte. Folders of them work the same way. How much comes off depends on the file: pictures a third to a half, text in a ZIP about a quarter.
 
 It packs 3 to 4 MB a second on one core, 0.8 for programs, about 10 for songs, 3 for pictures (which unpack at 8) and about 1 for film. `-s` makes the smallest file and takes about ten times as long. gzip is still far quicker. A big file takes about 280 MB of memory to pack and 240 MB to unpack.
 
