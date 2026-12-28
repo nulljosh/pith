@@ -22,9 +22,6 @@ Tried in 12.1 and dropped: fetching the model's tables early (no gain) and a sec
 
 ## The road to 20
 
-- [x] 13. Songs: each sample guessed from the ones before it. On four public recordings pith takes 75 percent off and FLAC 73. A loud, noisy one can stay under half, so 20 is still open for songs `[fable]`
-- [x] 14. Pictures: each pixel guessed from its neighbours. On the 24 Kodak photos pith takes 64.4 percent off and JPEG XL 63.9. The BMP on the landing page, a drawing, is at 64 and JPEG XL gets 66, so that one is still open `[fable]`
-- [x] 15. Film: each frame guessed from the two before, moved to line up. On four standard test clips pith makes a smaller file than FFV1, H.264 or H.265 set to lose nothing. The film on the landing page went from 60 percent off to 70 `[fable]`
 - [ ] 16. An iPhone and iPad app, and the Mac app in the App Store `[opus]`
 - [ ] 17. Files that are packed already: open a PNG, a ZIP or a Word file, pack what is inside, and put the first file back byte for byte `[fable]`
 - [ ] 18. JPEG, MP3 and MP4. They have thrown away what is easy to pack, so half is out of reach. Take what is left `[fable]`
@@ -37,9 +34,7 @@ Tried in 12.1 and dropped: fetching the model's tables early (no gain) and a sec
 - [ ] 30. Text at 5 MB a second on one core, from 3 to 4. A shortcut for long runs was tried and gained only 5 percent `[fable]`
 - [ ] 40. The small mode at 1 MB a second, on every core. Fetching tables early and AVX2 were tried: 4 and 1.5 percent. Packing now shares each block between cores, same bytes out, not timed yet. Unpacking still uses one core a block: it needs fewer lookups, so a new kind of block `[fable]`
 - [ ] 50. Fuzzed: a week of libFuzzer and sanitizers with nothing found `[sonnet]`
-- [x] 60. Bindings: C, Python, Rust and Swift, one test suite across all four `[opus]`
 - [ ] 70. Levels: a fast mode near bzip2's speed `[fable]`
-- [x] 80. Repair: a damaged file gives back every block that is still whole `[opus]`
 - [ ] 90. The paper, second edition: every claim reproduced by one command `[opus]`
 - [ ] 100. Ahead of every block-sorting compressor on Canterbury, Silesia and enwik8, at 10 MB a second `[fable]`
 
