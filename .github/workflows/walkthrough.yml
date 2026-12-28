@@ -13,7 +13,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Newest Xcode
         run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
-      - run: brew install xcodegen ffmpeg
+      - name: xcodegen
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xg.zip" https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q "$RUNNER_TEMP/xg.zip" -d "$RUNNER_TEMP/xg"
+          echo "$RUNNER_TEMP/xg/xcodegen/bin" >> "$GITHUB_PATH"
       - name: Sample files
         run: |
           make pith
@@ -48,9 +52,9 @@ jobs:
           kill -INT $REC; wait $REC || true
           mkdir -p out && grep '^STEP' test.log | tee out/steps.txt
           grep -E 'error:|\*\* ' test.log | head -20 || true
-          ffmpeg -v error -i raw.mp4 -vf scale=-2:1280 -c:v libx264 -crf 28 -pix_fmt yuv420p -an out/pith-walkthrough.mp4
+          cp raw.mp4 out/pith-walkthrough.mp4
           cp test.log out/
-          ffprobe -v error -show_entries format=duration,size -of csv out/pith-walkthrough.mp4
+          ls -l out
           exit $T
       - uses: actions/upload-artifact@v4
         if: always()
