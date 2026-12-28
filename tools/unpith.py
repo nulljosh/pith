@@ -3,8 +3,8 @@
 
     python3 tools/unpith.py file.pith > file
 
-It reads stored blocks and sorted blocks (plain, columns, steps, lines). Other
-kinds are refused. It is slow: it is here to check the spec.
+It reads stored blocks, sorted blocks (plain, columns, steps, lines) and
+unsorted ones (x86, ARM, other binary). Other kinds are refused. It is slow: it is here to check the spec.
 """
 import sys
 import zlib
@@ -51,6 +51,16 @@ def stretch_table():
 
 
 STRETCH = stretch_table()
+
+
+def learn(e, bit):
+    """One estimate learns one bit."""
+    target = 65535 if bit else 0
+    slow, fast, seen = e
+    fast += 16
+    e[0] = hold(slow + (((target - slow) * RATE[min(seen, 28)]) >> 16))
+    e[1] = hold(fast + (((target - fast) * RATE[min(seen, 4)]) >> 16)) & 0xFFE0
+    e[2] = min(seen + 1, 31)
 
 
 class Estimates(dict):
@@ -103,15 +113,9 @@ class Mixer:
     def learn(self, bit):
         err = (bit << 16) - self.pr
         w, shift = self.w, self.shift
-        target = 65535 if bit else 0
         for i, x in enumerate(self.x):
             w[i] += (x * err) >> shift
-            e = self.inputs[i]
-            slow, fast, seen = e
-            fast += 16
-            e[0] = hold(slow + (((target - slow) * RATE[min(seen, 28)]) >> 16))
-            e[1] = hold(fast + (((target - fast) * RATE[min(seen, 4)]) >> 16)) & 0xFFE0
-            e[2] = min(seen + 1, 31)
+            learn(self.inputs[i], bit)
 
 
 class Corrector:
@@ -210,6 +214,127 @@ def walk(data, count, m):
     return out
 
 
+def bucket(table, x, bits):
+    """The bucket for a context, as [check, estimates]."""
+    i = (x * 0x9E3779B1 & 0xFFFFFFFF) >> (32 - bits)
+    check = (x | 1) & 0xFFFF
+    a = table.setdefault(i, [0, Estimates()])
+    if a[0] == check:
+        return a[1]
+    b = table.setdefault(i ^ 1, [0, Estimates()])
+    if b[0] == check:
+        return b[1]
+    if b[1][1][2] < a[1][1][2]:
+        a = b
+    else:
+        b[1][1][2] = (b[1][1][2] + 1) >> 1
+    a[0], a[1] = check, Estimates()
+    return a[1]
+
+
+def direct_walk(data, count, m):
+    """The same as walk, for an unsorted block."""
+    dec = Decoder(data)
+    bits = 10
+    while bits < 17 and (4 << bits) < m * 2:
+        bits += 1
+    tables = [{} for _ in range(6)]
+    after_last, after_match = Estimates(), Estimates()
+    by_node, by_second, places = {}, {}, {}
+    fix = Corrector(1024)
+    out = bytearray()
+    past = match = length = 0
+    for at in range(count):
+        likely = out[match] if length else -1
+        c, last, second, r = past & 0xFFFFFFFF, past & 255, past >> 8 & 255, at & 3
+        h = (c & 0xFFFF, c, c >> 8 & 0xFFFF, last | r << 8 | c >> 24 << 16,
+             c >> 24 | past >> 56 << 8 | r << 16, (c & 0xF0F0F0F0) * 7 + (past >> 32 & 0xF0))
+        h = [(v + k * 0x3C6EF372) * 0x9E3779B1 & 0xFFFFFFFF for k, v in enumerate(h)]
+        if length < 32:
+            reach = length if length < 16 else 16 + (length - 16) // 4
+        else:
+            reach = 20 + length // 40 if length < 400 else 31
+        trusted = 1 if length < 8 else 2 if length < 24 else 3
+        node = 1
+        for half in range(2):
+            tree = []
+            for k in range(6):
+                x = (h[k] + (node if half else 0) * 0xD6E8FEB9) * 0x85EBCA6B & 0xFFFFFFFF
+                tree.append(bucket(tables[k], x ^ x >> 15, bits))
+            leaf = 1
+            for i in (3, 2, 1, 0):
+                shift = i if half else i + 4
+                matching = likely >= 0 and (likely | 256) >> (shift + 1) == node
+                inputs = [t[leaf] for t in tree]
+                inputs.append(after_last[last * 256 + node])
+                inputs.append(after_match[reach * 2 + (likely >> shift & 1)] if matching else [32768, 32768, 0])
+                xs = [STRETCH[(e[0] + e[1] + 16) >> 5] for e in inputs]
+                context = node + 256 * (trusted if matching else 0)
+                sets = (by_node.setdefault(context, [14000] * 8),
+                        by_second.setdefault(second * 8 + shift, [14000] * 8))
+                answers = []
+                for w in sets:
+                    dot = sum((v >> 4) * x for v, x in zip(w, xs)) >> 12
+                    answers.append(SQUASH[max(-3071, min(3071, dot)) + 3071])
+                both = STRETCH[answers[0] >> 4] + STRETCH[answers[1] >> 4]
+                p = SQUASH[(both // 2 if both >= 0 else -(-both // 2)) + 3071]
+                bit = dec.bit(fix.refine(p, context))
+                for w, answer in zip(sets, answers):
+                    err = (bit << 16) - answer
+                    for j, x in enumerate(xs):
+                        w[j] = max(-(1 << 20), min(1 << 20, w[j] + ((x * err) >> 14)))
+                for e in inputs:
+                    learn(e, bit)
+                fix.learn(bit)
+                leaf = leaf * 2 + bit
+                node = node * 2 + bit
+        now = node - 256
+        out.append(now)
+        past = (past << 8 | now) & 0xFFFFFFFFFFFFFFFF
+        # keep the match going, or look for one
+        if length and out[match] == now:
+            length += 1
+            match += 1
+        else:
+            length = 0
+        n = at + 1
+        if n < 5:
+            continue
+        key = (((past & 0xFFFFFFFF) + (past >> 32 & 255) * 0x1000193) * 0x9E3779B1 & 0xFFFFFFFF) >> 14
+        place = places.get(key, 0)
+        if not length and place:
+            match = place
+            while length < 400 and length < match and out[match - 1 - length] == out[n - 1 - length]:
+                length += 1
+        places[key] = n
+    if dec.at != len(data):
+        raise Damaged("a walk has bytes left over")
+    return out
+
+
+def calls_back(data, kind):
+    """Turn the places in a program back into distances, in place."""
+    n = len(data)
+    if kind == 4:
+        for i in range(0, n - 3, 4):
+            v = int.from_bytes(data[i:i + 4], "little")
+            if v >> 26 == 0x25:
+                data[i:i + 4] = (0x94000000 | (v - i // 4) & 0x3FFFFFF).to_bytes(4, "little")
+        return
+    i = 0
+    while i + 5 <= n:
+        if data[i] & 0xFE != 0xE8:
+            i += 1
+            continue
+        top = data[i + 4]
+        if top in (0, 0xFF):
+            v = int.from_bytes(data[i + 1:i + 4], "big") | (0x1000000 if top else 0)
+            v = (v - (i + 5)) & 0xFFFFFFFF
+            data[i + 1:i + 4] = (v & 0xFFFFFF).to_bytes(3, "little")
+            data[i + 4] = 0xFF if v & 0x1000000 else 0
+        i += 5
+
+
 def unsort(column, primary):
     n = len(column)
     if not 1 <= primary <= n:
@@ -280,19 +405,25 @@ def unpack_block(payload, raw):
     if kind in (1, 2):
         if not 1 <= width <= 1024:
             raise Damaged("bad width")
-    elif kind not in (0, 5) or width:
+    elif kind not in (0, 3, 4, 5, 6) or width:
         raise Damaged("a kind of block this reader does not cover, or a damaged one")
     n = r.varint() if kind == 5 else raw
     if not 1 <= n <= raw:
         raise Damaged("bad length")
-    primary = r.varint()
+    sorts = kind not in (3, 4, 6)
+    primary = r.varint() if sorts else 0
     walk0 = r.take(r.varint())
     walk1 = payload[r.at:]
     mid = n // 2
-    upper = walk(walk0, n - mid, n - mid)
-    lower = walk(walk1, mid, n - mid)
-    data = unsort(lower[::-1] + upper, primary)
-    if kind == 1:
+    read = walk if sorts else direct_walk
+    upper = read(walk0, n - mid, n - mid)
+    lower = read(walk1, mid, n - mid)
+    data = lower[::-1] + upper
+    if sorts:
+        data = unsort(data, primary)
+    if kind in (3, 4):
+        calls_back(data, kind)
+    elif kind == 1:
         rows = n // width
         out = bytearray(data)
         for c in range(width):
