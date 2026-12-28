@@ -9,7 +9,5 @@
 
 /demos/*.pith
   Cache-Control: public, max-age=31536000, immutable
-/toon/*
-  Cache-Control: public, max-age=31536000, immutable
 /pith.wasm
   Cache-Control: public, max-age=31536000, immutable

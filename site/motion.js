@@ -1,4 +1,4 @@
-// Each section rises in as it arrives. The orange in the hero is juice.js.
+// Each section rises in as it arrives.
 // Reduced motion gets a still page with everything visible.
 (function () {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;

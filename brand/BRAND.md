@@ -67,23 +67,18 @@ Real citrus, from museums. `../book/plates.json` lists each one with its maker, 
 - Paper that has yellowed goes back to white. No other change: no filters, no tints, no text on top.
 - Never the same picture twice in one book.
 
-## Cartoons
-The speaker, the crowd and the fruit in the air are drawn like a cartoon short from the 1930s, by `../tools/gen-toon.py` with the kit in `../tools/toon.py`.
+## The drawn orange
+The icon's orange is drawn like a cartoon short from the 1930s, by `../tools/toon.py`: a thick ink line that swells and thins, in dark brown or dark green, with a soft airbrushed shadow and paper grain.
 
-- A thick ink line that swells and thins, in dark brown or dark green, never pure black on fruit.
-- Pie-cut eyes, white gloves, noodle arms and legs, flat colour with a soft airbrushed shadow and paper grain.
-- Twelve drawings a second, held on a still frame for reduced motion.
-- The speaker is an orange in a black turtleneck, blue jeans and white trainers, with a chrome microphone. The crowd is other fruit in hats. They are our own characters: never copy one from a film or a game.
-- Cartoons are for characters and the fruit around them. A result is always the real thing: a real file, a real screenshot, a real painting.
-- On a black page the ink gets a thin light edge so the turtleneck does not vanish.
+The landing page has no mascot and no cartoons. It shows the real thing: a real file, a real screenshot, a real painting.
 
 ## Space and shape
 - Space on the 8 point grid.
 - Cards and pictures 14 px corners, the demo and the drop box 28 px, small things inside a card 8 px.
 - Controls are 48 point capsules, 44 on a phone. The chips inside the demo are 40.
-- The hero is white. Half a slice rises from behind the demo and turns as the page moves.
+- The hero is white: a headline, one line, and the demo under it. Nothing floats around them.
 - Focus is a 2 px ring in the accent.
-- A change of state is 0.2 s ease. Things that travel, like the speaker crossing the stage, take as long as the trip. All of it honours reduced motion.
+- A change of state is 0.2 s ease. All of it honours reduced motion.
 
 ## The demo
 The first thing on the site is a real file, not a drawing of one. Each kind of file is sent packed, unpacked in the page by Pith itself, and shown for what it is: a model turns, a song plays, a game can be played. Its size sits beside it next to gzip and xz. `../tools/gen-demos.py` packs and measures them, and `../site/demos/SOURCES.md` says where each came from. Files that barely shrink (JPEG, MP3, MP4) are in the chart too.
@@ -93,7 +88,6 @@ Plain English, short sentences, real numbers. Say what it costs as well as what 
 
 ## Files
 - `tokens.css`: the colours and fonts above as CSS variables. It expects the font files at `/fonts`, from `../site/fonts`.
-- `../site/toon/`: the cartoon sheets. `speaker.webp` is 32 drawings, eight to a row.
 - `../docs/soul.md` and `../docs/philosophy.md`: who Pith is and what it believes.
 - `../site/landing.css`, `../site/hero.css`: the components (pill nav, hero, demo, tiles, bars, specs, footer).
 - `../site/brand/`: this kit as a page, at pith.jaybulb.com/brand.

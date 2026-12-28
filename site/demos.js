@@ -1,6 +1,6 @@
 // The demo at the top: one real file of each kind. The site sends the .pith file, try-worker.js unpacks it here with the
 // real compressor, and what comes out is shown for what it is: a model turns, a song plays, a game can be played.
-// demos/list.js has the files and their sizes, all measured by tools/gen-demos.py. talk.js runs it like a talk.
+// demos/list.js has the files and their sizes, all measured by tools/gen-demos.py.
 (function () {
   var box = document.getElementById('demo'), list = window.PITH_DEMOS;
   if (!box || !list) return;
@@ -520,7 +520,7 @@
   if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { seen = es[0].isIntersecting; wake(); }).observe(box);
   document.addEventListener('visibilitychange', wake);
   how.removeAttribute('role');   // it only says how long the unpacking took; what a person picks is said in #heard
-  // What talk.js needs: open one, know what is on, and be told when a person picks for themselves.
+  // For a script that drives the card (mac/gif.sh and the like): open one, know what is on, and be told when a person picks for themselves.
   // hold(true) while the talk is paused: nothing on the stage moves by itself, but it still answers a drag, a key or
   // its own play button. loading() is true from open() until that file is on the stage, or has failed.
   var api = window.PITH_STAGE = {
@@ -529,5 +529,5 @@
     busy: function () { return list[now].show === 'song' && !!stage.querySelector('.play[aria-pressed="true"]'); },
     progress: function (p) { var w = Math.round(200 * p) / 2 + '%'; if (w !== shownP && tabs.children[now]) { shownP = w; tabs.children[now].style.setProperty('--p', w); } }
   };
-  if (!document.getElementById('pit')) open(0);
+  open(0);
 })();

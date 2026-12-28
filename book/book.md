@@ -129,7 +129,7 @@ art: 01
 
 Drop a file on pith.jaybulb.com and watch it shrink in your browser. It never leaves your computer.
 
-Heckle the orange. It answers back.
+Open the junk drawer and give something a spin.
 
 Pack a whole folder:
 

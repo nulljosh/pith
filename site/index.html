@@ -23,8 +23,7 @@
 <link rel="preload" href="/fonts/PithSans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="tokens.css?v=3">
 <link rel="stylesheet" href="landing.css?v=15">
-<link rel="stylesheet" href="hero.css?v=25">
-  <link rel="preload" as="image" href="toon/speaker.webp?v=4">
+<link rel="stylesheet" href="hero.css?v=27">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -38,37 +37,20 @@
 
 <main id="main">
 <header class="hero">
-  <div class="bits" aria-hidden="true">
-    <i class="bit wide" style="--x:-7%;--y:calc(100% - var(--s) - 4px);--s:230px" data-far="0.1" data-turn="0.1"><b style="--b:0"></b></i>
-    <i class="bit" style="--x:89%;--y:4%;--s:200px;--px:88%;--py:-1%" data-far="0.7" data-turn="-0.09"><b style="--b:0"></b></i>
-    <i class="bit" style="--x:31%;--y:9%;--s:84px;--px:4%;--py:3%" data-far="0.32" data-turn="0.16"><b style="--b:0"></b></i>
-    <i class="bit wide" style="--x:3%;--y:9%;--s:92px" data-far="0.42" data-turn="-0.14"><b style="--b:0"></b></i>
-    <i class="bit" style="--x:27%;--y:80%;--s:56px" data-far="0.5" data-turn="0.2"><b style="--b:2"></b></i>
-    <i class="bit" style="--x:33%;--y:64%;--s:60px;--px:84%;--py:19%" data-far="0.24" data-turn="-0.18"><b style="--b:1"></b></i>
-    <i class="bit wide" style="--x:17%;--y:12%;--s:34px" data-far="0.18" data-turn="0.3"><b style="--b:3"></b></i>
-    <i class="bit wide" style="--x:97%;--y:46%;--s:36px" data-far="0.28" data-turn="-0.3"><b style="--b:3"></b></i>
-    <i class="bit" style="--x:33%;--y:42%;--s:28px;--px:3%;--py:43%" data-far="0.14" data-turn="0.25"><b style="--b:3"></b></i>
-    <i class="bit wide" style="--x:18%;--y:88%;--s:30px" data-far="0.6" data-turn="0.3"><b style="--b:3"></b></i>
-    <i class="bit wide" style="--x:36%;--y:30%;--s:20px" data-far="0.55" data-turn="0.03"><b style="--b:4"></b></i>
-    <i class="bit wide" style="--x:90%;--y:36%;--s:16px" data-far="0.2" data-turn="-0.03"><b style="--b:4"></b></i>
-  </div>
   <div class="copy">
-    <h1>They squeezed <em>an orange.</em></h1>
-    <p class="lead"><span id="big">1.22 MB</span> in, <span id="small">119 KB</span> out, and every byte comes back. It works on your files too.</p>
+    <h1>Files, <em>squeezed.</em></h1>
+    <p class="lead">A free, lossless compressor. Smaller files, and every byte comes back.</p>
     <p class="cta"><a class="btn solid" href="#install">Get it</a><a class="btn quiet" href="#try">Try a file</a></p>
   </div>
   <div class="rise">
-    <div class="half" aria-hidden="true"><img src="toon/orange.webp?v=1" width="1280" height="1280" alt="" fetchpriority="high"></div>
     <div class="demo kinds" id="demo">
-      <div class="bar"><div class="tabs" id="kinds" role="tablist" aria-label="Kinds of file"><button type="button" id="kind-3d" data-id="3d" role="tab" aria-controls="stage" aria-selected="true">3D</button><button type="button" id="kind-song" data-id="song" role="tab" aria-controls="stage" aria-selected="false">Song</button><button type="button" id="kind-picture" data-id="picture" role="tab" aria-controls="stage" aria-selected="false">Picture</button><button type="button" id="kind-jpg" data-id="jpg" role="tab" aria-controls="stage" aria-selected="false">JPEG</button><button type="button" id="kind-png" data-id="png" role="tab" aria-controls="stage" aria-selected="false">PNG</button><button type="button" id="kind-game" data-id="game" role="tab" aria-controls="stage" aria-selected="false">Game</button><button type="button" id="kind-film" data-id="film" role="tab" aria-controls="stage" aria-selected="false">Film</button><button type="button" id="kind-sheet" data-id="sheet" role="tab" aria-controls="stage" aria-selected="false">Spreadsheet</button><button type="button" id="kind-text" data-id="text" role="tab" aria-controls="stage" aria-selected="false">Text</button></div><button type="button" class="pause" id="pause">Pause</button></div>
+      <div class="bar"><div class="tabs" id="kinds" role="tablist" aria-label="Kinds of file"><button type="button" id="kind-3d" data-id="3d" role="tab" aria-controls="stage" aria-selected="true">3D</button><button type="button" id="kind-song" data-id="song" role="tab" aria-controls="stage" aria-selected="false">Song</button><button type="button" id="kind-picture" data-id="picture" role="tab" aria-controls="stage" aria-selected="false">Picture</button><button type="button" id="kind-jpg" data-id="jpg" role="tab" aria-controls="stage" aria-selected="false">JPEG</button><button type="button" id="kind-png" data-id="png" role="tab" aria-controls="stage" aria-selected="false">PNG</button><button type="button" id="kind-game" data-id="game" role="tab" aria-controls="stage" aria-selected="false">Game</button><button type="button" id="kind-film" data-id="film" role="tab" aria-controls="stage" aria-selected="false">Film</button><button type="button" id="kind-sheet" data-id="sheet" role="tab" aria-controls="stage" aria-selected="false">Spreadsheet</button><button type="button" id="kind-text" data-id="text" role="tab" aria-controls="stage" aria-selected="false">Text</button></div></div>
       <div class="show"><div class="stage" id="stage" role="tabpanel"></div>
-        <p class="caption" id="caption" aria-hidden="true"></p>
         <div class="tally"><p class="was" id="was">1.22 MB</p><p class="pct"><b id="now">119 KB</b><span id="pct">90% smaller</span></p><p class="what" id="what">An orange, cut open. The colours are in the file.</p><div class="bars" id="sizes"><div class="" style="--w:100.0"><b>gzip</b><i></i><span>482 KB</span></div><div class="" style="--w:88.7"><b>zstd</b><i></i><span>428 KB</span></div><div class="" style="--w:77.6"><b>Brotli</b><i></i><span>374 KB</span></div><div class="" style="--w:73.1"><b>xz</b><i></i><span>352 KB</span></div><div class="us" style="--w:24.7"><b>pith</b><i></i><span>119 KB</span></div></div><p class="how" id="how" role="status"></p><a class="btn quiet" id="keep" hidden>Save the original</a></div>
       </div>
     </div>
-    <div class="heckles" role="group" aria-label="Heckle the speaker"><button type="button" data-heckle="boo">Boo</button><button type="button" data-heckle="clap">Clap</button><button type="button" data-heckle="fast">Is it fast?</button><button type="button" data-heckle="gzip">Who beats you?</button><button type="button" data-heckle="prove">Prove it</button></div>
   </div>
-  <div class="pit" id="pit"><div class="crowd" id="crowd" aria-hidden="true"></div><p class="unseen" id="heard" role="status"></p></div>
+  <p class="unseen" id="heard" role="status"></p>
 </header>
 
 <section class="sec" id="results">
@@ -103,19 +85,6 @@
     <div style="--w:100"><b>gzip</b><i></i><span>731,193</span></div>
   </div>
   <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md#4-results">See every number</a></p>
-</section>
-
-<section class="sec" id="film">
-  <h2>Film, too.</h2>
-  <p class="sub">Four clips of raw frames, in bytes. Every coder here loses nothing.</p>
-  <div class="bars">
-    <div class="us" style="--w:37.5"><b>pith</b><i></i><span>12,564,425</span></div>
-    <div style="--w:40.8"><b>H.265</b><i></i><span>13,664,472</span></div>
-    <div style="--w:41.1"><b>H.264</b><i></i><span>13,769,206</span></div>
-    <div style="--w:57.1"><b>FFV1</b><i></i><span>19,119,000</span></div>
-    <div style="--w:100.0"><b>gzip</b><i></i><span>33,504,138</span></div>
-  </div>
-  <p class="more"><a href="https://github.com/nulljosh/pith/blob/main/docs/whitepaper.md#film">How it was measured</a></p>
 </section>
 
 <section class="sec" id="try">
@@ -193,14 +162,12 @@
     <div><h3>Source</h3><ul><li><a href="https://github.com/nulljosh/pith">GitHub</a></li><li><a href="https://github.com/nulljosh/pith/tree/main/examples">Examples</a></li></ul></div>
     <div><h3>Project</h3><ul><li><a href="brand/">Brand kit</a></li><li><a href="mailto:info@jaybulb.com?subject=Pith">Feedback</a></li></ul></div>
   </nav>
-  <p class="fine">Pith 15 &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC &middot; <a href="/privacy">Privacy</a></p>
+  <p class="fine">Pith 18 &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC &middot; <a href="/privacy">Privacy</a></p>
   <div class="word-band" aria-hidden="true"><canvas class="word-canvas"></canvas></div>
 </footer>
 <script src="demos/list.js?v=13" defer></script>
-<script src="demos.js?v=22" defer></script>
-<script src="motion.js?v=3" defer></script>
-<script src="juice.js?v=6" defer></script>
-<script src="talk.js?v=17" defer></script>
+<script src="demos.js?v=23" defer></script>
+<script src="motion.js?v=4" defer></script>
 <script src="footer-band.js?v=2" defer></script>
 <script src="try.js?v=9" defer></script>
 <script src="page.js?v=9" defer></script>
