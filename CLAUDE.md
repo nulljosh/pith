@@ -21,7 +21,7 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `examples/scan.sh`: packs and unpacks one big file and prints the time and peak memory of each.
 - `examples/paq.sh`: size and speed on text against zpaq and paq8px, for item 600 of the roadmap.
 - `mac/`: the Mac app, SwiftUI over `src/job.hpp`. `mac/build.sh` builds it, `mac/qa.sh` tests it offscreen and leaves pictures in `build/qa`. `mac/attack.sh` drops harmful files on it (`tools/gen-attacks.py`) and must end ALL PASS. `mac/release.sh` signs the download, `mac/appstore.sh` the App Store package (sandboxed, so it saves in Downloads). `mac/gif.sh <folder>` draws the moving screenshot on the landing page.
-- `ios/`: the iPhone and iPad app, on `mac/Model.swift`, `mac/Views.swift` (the parts outside `#if os(macOS)`) and `mac/Bridge.cpp`. `sh ios/build.sh` builds it for the simulator (needs Xcode). CI does not build it.
+- `ios/`: the iPhone and iPad app, on `mac/Model.swift`, `mac/Views.swift` (the parts outside `#if os(macOS)`) and `mac/Bridge.cpp`. `sh ios/build.sh` builds it for the simulator (needs Xcode). The store build is made by GitHub (`.github/workflows/ios.yml`) from `ios/project.yml`, then signed here.
 - `src/job.hpp`: one file packed or unpacked on its own thread, shared by the terminal screen and the apps.
 - `src/folder.hpp`: a folder as a marked tar stream and back, cut into blocks where the kind of file changes. Unpacking trusts nothing in it: keep `tests/folder.py` passing.
 - `src/tui.hpp`: the terminal screen, plain ANSI. `src/files.hpp`: reads a piece at a time, and writes that only land when they are complete.

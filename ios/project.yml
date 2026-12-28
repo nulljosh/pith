@@ -1,0 +1,25 @@
+# The App Store build. GitHub makes the Xcode project from this (.github/workflows/ios.yml):
+# the store wants Xcode's own build, with the newest SDK. ios/build.sh is the simulator build.
+name: Pith
+targets:
+  Pith:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - App.swift
+      - ../mac/Model.swift
+      - ../mac/Views.swift
+      - ../mac/Bridge.cpp
+      - Assets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nulljosh.pith
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Info.plist
+        SWIFT_OBJC_BRIDGING_HEADER: ../mac/Bridge.h
+        SWIFT_VERSION: "5.0"
+        CLANG_CXX_LANGUAGE_STANDARD: c++17
+        GCC_OPTIMIZATION_LEVEL: 2
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"

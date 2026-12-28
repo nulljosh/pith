@@ -5,7 +5,7 @@
 
 Makes brand/icon.svg and its copy site/icon.svg, site/icon-180.png for a phone's home screen, site/icon-64.png for the
 browser tab, and mac/Pith.icns. Small sizes are drawn again with fewer, thicker lines, not shrunk. "sheet" only makes
-build/icon/sheet.svg, every size side by side, to look at. Needs swiftc, and iconutil on a Mac."""
+build/icon/sheet.svg, every size side by side, to look at; "ios" makes only the iPhone app's icon. Needs swiftc, and iconutil on a Mac."""
 import importlib.util
 import math
 import os
@@ -75,8 +75,8 @@ def leaf(c, x, y, turn, k, level):
     c.end()
 
 
-def art(level=0, room=0, tiny=False):
-    """The tile, 1024 across, with `room` of it left clear on each side."""
+def art(level=0, room=0, tiny=False, square=False):
+    """The tile, 1024 across, with `room` of it left clear on each side. square: no round corners, for iOS, which cuts its own."""
     c = toon.Cel(1024, 1024, 5, 0)
     R, x, y = ((392, 512, 566), (400, 512, 568), (420, 512, 566))[level]
     leaf_at = ((672, 122, -24, 1.42), (684, 126, -24, 1.6), (716, 116, -20, 1.9))[level]
@@ -87,10 +87,10 @@ def art(level=0, room=0, tiny=False):
     body = svg.index('<svg x="0"')
     side = 1024 - 2 * room
     tile = ('<g transform="translate(%g %g) scale(%.5f)">' % (room, room, side / 1024)
-            + '<rect width="1024" height="1024" rx="229" fill="url(#tile)"/>'
-            + '<rect x="3" y="3" width="1018" height="1018" rx="226" stroke="url(#edge)" stroke-width="6"/>' * (level < 2)
+            + '<rect width="1024" height="1024" rx="%d" fill="url(#tile)"/>' % (0 if square else 229)
+            + '<rect x="3" y="3" width="1018" height="1018" rx="226" stroke="url(#edge)" stroke-width="6"/>' * (level < 2 and not square)
             + '<ellipse cx="%d" cy="%d" rx="%d" ry="%d" fill="#000" opacity=".55" filter="url(#b30)" clip-path="url(#in)"/>' % (x + 10, y + 34, R, R))
-    defs = ('<clipPath id="in"><rect width="1024" height="1024" rx="229"/></clipPath><linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2c30"/><stop offset="1" stop-color="#000"/></linearGradient>'
+    defs = ('<clipPath id="in"><rect width="1024" height="1024" rx="%d"/></clipPath>' % (0 if square else 229) + '<linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2c30"/><stop offset="1" stop-color="#000"/></linearGradient>'
             '<linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".4" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity=".07"/></linearGradient>')
     return svg[:head] + defs + svg[head:body] + tile + svg[body:-6] + '</g></svg>'
 
@@ -116,6 +116,10 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     if sys.argv[1:] == ['sheet']:
         draw([(art(0, 100), OUT + '/a.png', 1024), (art(1, 100), OUT + '/b.png', 128), (art(1, 100), OUT + '/c.png', 64), (art(2, 100), OUT + '/d.png', 32), (art(2, 60, True), OUT + '/e.png', 16)])
+        sys.exit()
+    if sys.argv[1:] == ['ios']:   # the store refuses an icon with an alpha channel
+        draw([(art(0, square=True), OUT + '/ios.png', 1024)])
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', OUT + '/ios.png', '-pix_fmt', 'rgb24', ROOT + '/ios/Assets.xcassets/AppIcon.appiconset/icon-1024.png'], check=True)
         sys.exit()
     svg = art(0)
     for to in ('brand', 'site'):

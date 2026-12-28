@@ -1,0 +1,24 @@
+# The iPhone and iPad app as the store wants it, built with the newest Xcode and not
+# signed: the certificates stay off GitHub.
+name: ios
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, ios]
+    paths: ['ios/**', 'mac/Model.swift', 'mac/Views.swift', 'mac/Bridge.*', 'src/**', '.github/workflows/ios.yml']
+jobs:
+  store:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: Build
+        run: |
+          cd ios && xcodegen
+          xcodebuild archive -quiet -project Pith.xcodeproj -scheme Pith -configuration Release -destination "generic/platform=iOS" -archivePath build/Pith.xcarchive COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E 'error:' build.log | sort -u | head -30; tail -5 build.log; exit 1; }
+          cd build/Pith.xcarchive/Products/Applications && ditto -c -k --keepParent Pith.app "$GITHUB_WORKSPACE/Pith-unsigned.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-store
+          path: Pith-unsigned.zip

@@ -3,3 +3,5 @@ build/
 node_modules/
 .wrangler/
 __pycache__/
+ios/Pith.xcodeproj/
+ios/build/
