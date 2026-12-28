@@ -4,7 +4,8 @@
 #        examples/bench.sh silesia        fetch the Silesia corpus, 212 MB (takes minutes)
 #        examples/bench.sh enwik8         fetch the first 100 MB of the Large Text Compression Benchmark's text
 #        examples/bench.sh enwik9         the same, 1 GB, the file that benchmark ranks by (takes a long time)
-#                                         also adds pith's zipped source, as the benchmark counts the program too
+#                                         also adds pith's zipped source, as the benchmark counts the program too,
+#                                         and gives the times and memory an entry there needs
 #        examples/bench.sh <folder>       your own files
 # Set PITH_OPTIONS=-s for the small mode, or PITH_OPTIONS="-s -b 64" for its biggest blocks.
 # Give it one kind of file at a time to see whether that kind gets to half.
@@ -48,9 +49,15 @@ trap 'rm -rf "${work:?}"' EXIT
 
 have() { command -v "$1" >/dev/null 2>&1; }
 size() { wc -c < "$1" | tr -d ' '; }
-timer=
-if /usr/bin/time -p true >/dev/null 2>&1; then timer='/usr/bin/time -p'; fi
-: > "$work/times"
+timer= unit=1
+if /usr/bin/time -lp true >/dev/null 2>&1; then
+    timer='/usr/bin/time -lp'  # macOS, memory in bytes
+elif /usr/bin/time -f '%e' true >/dev/null 2>&1; then
+    timer='/usr/bin/time -f real\t%e\n%M\tmaximum' unit=1024  # GNU time, memory in KiB
+elif /usr/bin/time -p true >/dev/null 2>&1; then
+    timer='/usr/bin/time -p'
+fi
+: > "$work/times"; : > "$work/untimes"
 
 raw=0 gz=0 bz=0 x=0 b3=0 bs=0 pi=0
 printf '%-14s %10s %10s %10s %10s %10s %10s %10s\n' file bytes gzip bzip2 xz bzip3 bsc pith
@@ -69,7 +76,9 @@ for f in "$dir"/*; do
     # shellcheck disable=SC2086 # options, one per word
     $timer ./pith c ${PITH_OPTIONS:-} "$f" "$work/packed" >/dev/null 2>>"$work/times" ||
         { cat "$work/times" >&2; exit 1; }
-    ./pith d "$work/packed" "$work/back" >/dev/null
+    # shellcheck disable=SC2086
+    $timer ./pith d "$work/packed" "$work/back" >/dev/null 2>>"$work/untimes" ||
+        { cat "$work/untimes" >&2; exit 1; }
     cmp -s "$f" "$work/back" || { echo "FAIL $f did not come back the same" >&2; exit 1; }
     e=$(size "$work/packed")
     printf '%-14s %10d %10d %10d %10d %10d %10d %10d\n' "$(basename "$f")" "$a" "$b" "$c" "$d" "$g" "$h" "$e"
@@ -83,6 +92,19 @@ if [ "$name" = enwik9 ] && have zip; then
     zip -q -9 "$work/source.zip" Makefile src/main.cpp src/*.hpp
     s=$(size "$work/source.zip")
     echo "benchmark total: $pi packed + $s zipped source = $((pi + s)) bytes"
+fi
+if [ "$name" = enwik9 ]; then
+    for way in pack unpack; do
+        case $way in pack) log=$work/times ;; *) log=$work/untimes ;; esac
+        awk -v way="$way" -v raw="$raw" -v unit="$unit" '
+            $1 == "real" { s += $2 }
+            $2 == "maximum" { m = $1 * unit / 1000000 }
+            END {
+                if (s > 0) printf "%s: %.0f nanoseconds a byte by the clock", way, s * 1000000000 / raw
+                if (s > 0 && m > 0) printf ", %.0f MB of memory at most", m
+                if (s > 0) print ""
+            }' "$log"
+    done
 fi
 awk -v raw="$raw" '$1 == "real" { s += $2 }
     END { if (s > 0) printf "pith packed at %.1f MB a second\n", raw / s / 1000000 }' "$work/times"
