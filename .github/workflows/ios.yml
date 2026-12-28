@@ -22,3 +22,13 @@ jobs:
         with:
           name: ios-store
           path: Pith-unsigned.zip
+  shots:   # App Store pictures, from simulators
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh ios/shots.sh shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-shots
+          path: shots
