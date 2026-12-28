@@ -1179,6 +1179,48 @@ int main() {
         names_ok = names_ok && said_no;
     }
     check(names_ok, "a name that leads out of the folder is refused on Joshua Tree");
+    // Folders inside the folder: read when asked for, and refused when not.
+    std::vector<uint8_t> tree;
+    archive::begin(tree);
+    archive::put(tree, "TOP.TXT", text.data(), 10);
+    archive::put(tree, "SUB/IN IT/NOTES.TXT", text.data(), text.size());
+    archive::header(tree, "files/", "SUB/IN IT/", '5', 0, 0755);
+    archive::header(tree, "files/", "SUB/", '5', 0, 0755);
+    archive::end(tree);
+    std::vector<uint8_t> tree_again(tree.size() + 4096);
+    bool tree_ok = true;
+    try {
+        FolderOutput folder(to.string(), "-");
+        folder.write(tree.data(), tree.size());
+        folder.finish();
+        FolderInput back(to.string(), "-", nullptr);
+        size_t got = 0;
+        for (size_t k; (k = back.read(tree_again.data() + got, tree_again.size() - got)) > 0;) got += k;
+        tree_again.resize(got);
+        for (const std::vector<uint8_t>* in : {&tree, &tree_again}) {
+            bool top = false, notes = false, refused = false;
+            size_t count = 0;
+            archive::Entry e;
+            for (archive::Reader files(in->data(), in->size(), true); files.next(e); count++) {
+                top = top || (std::string(e.name) == "TOP.TXT" && e.size == 10);
+                notes = notes || (std::string(e.name) == "SUB/IN IT/NOTES.TXT" && std::vector<uint8_t>(e.data, e.data + e.size) == text);
+            }
+            try {
+                for (archive::Reader files(in->data(), in->size()); files.next(e);) {}
+            } catch (const std::runtime_error&) {
+                refused = true;
+            }
+            tree_ok = tree_ok && top && notes && count == 2 && refused;
+        }
+    } catch (const std::exception& e) {
+        printf("%s\n", e.what());
+        tree_ok = false;
+    }
+    std::filesystem::remove_all(to, gone);
+    check(tree_ok, "a folder with folders in it can be read on Joshua Tree");
+    bool ways_out = false;
+    for (const char* name : {"/A", "../A", "A/../B", "A/./B", "A//B", "A/", "A/B\\C"}) ways_out = ways_out || archive::nested(name);
+    check(!ways_out && archive::nested("A") && archive::nested("A/B/C.TXT"), "a name in folders that leads out of them is refused on Joshua Tree");
     // A header with one wrong byte, or a stream cut short: refused, never read past its end.
     bool cut_ok = true;
     for (int iter = 0; iter < 400; iter++) {
