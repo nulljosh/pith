@@ -2,8 +2,9 @@
 //
 // It is the same tar stream that src/folder.hpp makes, so `pith d` on any other
 // machine opens it as a folder. That code needs more of the C++ library than
-// Joshua Tree has. This does not, and keeps to files side by side: a folder
-// with folders or links in it is refused.
+// Joshua Tree has. This does not, and packs only files side by side. A folder
+// with folders in it can be read if the caller asks for that. One with links in
+// it is refused.
 #pragma once
 #include <cstdint>
 #include <cstring>
@@ -25,6 +26,22 @@ inline bool plain(const char* name) {
     for (size_t i = 0; i < n; i++)
         if (name[i] == '/' || name[i] == '\\' || uint8_t(name[i]) < 32 || name[i] == 127) return false;
     return true;
+}
+
+// The same for a file that may be in folders inside the folder: A/B/C.TXT.
+inline bool nested(const char* name) {
+    char one[kMostName + 1];
+    for (size_t n = 0;; name++) {
+        if (*name && *name != '/') {
+            if (n == kMostName) return false;
+            one[n++] = *name;
+            continue;
+        }
+        one[n] = 0;
+        if (!plain(one)) return false;
+        if (!*name) return true;
+        n = 0;
+    }
 }
 
 // Many disks see no difference between capitals and small letters.
@@ -86,6 +103,7 @@ struct Entry {
 class Reader {
     const uint8_t* p;
     size_t left;
+    bool deep;
 
     static uint64_t octal(const uint8_t* h, size_t at, size_t n) {
         uint64_t v = 0;
@@ -96,7 +114,8 @@ class Reader {
     }
 
 public:
-    Reader(const uint8_t* from, size_t n) : p(from), left(n) {}
+    // Files in folders inside the folder are refused, unless `folders_too`.
+    Reader(const uint8_t* from, size_t n, bool folders_too = false) : p(from), left(n), deep(folders_too) {}
 
     // Is this the start of a folder?
     static bool starts(const uint8_t* from, size_t n) {
@@ -132,8 +151,10 @@ public:
             for (at++; at < 100 && h[at]; at++) e.name[n++] = char(h[at]);
             e.name[n] = 0;
             if (type == '5' && n == 0) continue;
-            if (type == '5') throw std::runtime_error("this folder has folders in it");
-            if (!plain(e.name)) throw std::runtime_error("a name in this folder cannot be used here");
+            if (type == '5' && e.name[n - 1] == '/') e.name[n - 1] = 0;
+            if (!nested(e.name)) throw std::runtime_error("a name in this folder cannot be used here");
+            if (!deep && (type == '5' || !plain(e.name))) throw std::runtime_error("this folder has folders in it: see pith l IN, then pith d IN NUMBER OUT");
+            if (type == '5') continue;
             return true;
         }
     }

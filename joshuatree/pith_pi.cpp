@@ -1,6 +1,8 @@
 // pith on Joshua Tree (the Pi): pith c IN OUT, pith d IN OUT.
 // Several files as one: pith c IN IN ... OUT, and pith d IN puts each of them
-// back under its own name.
+// back under its own name. pith l IN lists what is in there with a number for
+// each file, and pith d IN NUMBER OUT takes out just that one. That also works
+// for a folder with folders in it, packed on another machine.
 //
 // A file is read and written whole, so it can be up to 6 MB, the kernel's
 // limit, and so can several together. There is no -s: the small mode needs
@@ -95,9 +97,39 @@ static void gather(int count, char** names, uint8_t* in, std::vector<uint8_t>& a
     archive::end(all);
 }
 
+static void need_folder(const std::vector<uint8_t>& all) {
+    if (!archive::Reader::starts(all.data(), all.size())) stop("that holds a single file: use pith d IN OUT");
+}
+
+// Shows every file, with its number.
+static void list(const std::vector<uint8_t>& all) {
+    need_folder(all);
+    archive::Entry e;
+    unsigned long at = 0;
+    for (archive::Reader files(all.data(), all.size(), true); files.next(e);) printf("%lu  %s: %lu bytes\n", ++at, e.name, (unsigned long)e.size);
+}
+
+// Writes out one file, by its number in the list. A number is easy to type
+// when a name has spaces in it.
+static void pick(const std::vector<uint8_t>& all, const char* number, const char* to) {
+    need_folder(all);
+    unsigned long want = 0;
+    const char* c = number;
+    for (; *c >= '0' && *c <= '9' && want < 100000; c++) want = want * 10 + (unsigned long)(*c - '0');
+    if (*c || want == 0) stop("which file? give its number from pith l IN");
+    archive::Entry e;
+    for (archive::Reader files(all.data(), all.size(), true); files.next(e);) {
+        if (--want) continue;
+        save(to, e.data, e.size);
+        printf("%s: %lu bytes\n", e.name, (unsigned long)e.size);
+        return;
+    }
+    stop("there is no file with that number");
+}
+
 // Writes out every file, once all the names are known to be good and free.
 static void scatter(const std::vector<uint8_t>& all) {
-    if (!archive::Reader::starts(all.data(), all.size())) stop("that holds a single file: use pith d IN OUT");
+    need_folder(all);
     archive::Entry e;
     for (archive::Reader look(all.data(), all.size()); look.next(e);) need_free(e.name);
     for (archive::Reader files(all.data(), all.size()); files.next(e);) {
@@ -109,13 +141,14 @@ static void scatter(const std::vector<uint8_t>& all) {
 
 static int run(int argc, char** argv) {
     const bool pack = argc >= 3 && strcmp(argv[0], "c") == 0;
-    if (!pack && ((argc != 2 && argc != 3) || strcmp(argv[0], "d") != 0)) stop("use: pith c IN OUT, or pith d IN OUT. Several files: pith c IN IN OUT, then pith d IN");
+    const bool show = argc == 2 && strcmp(argv[0], "l") == 0;
+    if (!pack && !show && (argc < 2 || argc > 4 || strcmp(argv[0], "d") != 0)) stop("use: pith c IN OUT, or pith d IN OUT. Several files: pith c IN IN OUT, then pith d IN. One of them: pith l IN, then pith d IN NUMBER OUT");
     if (argc > 2) need_free(argv[argc - 1]);
 
     uint8_t* in = static_cast<uint8_t*>(operator new(kMostFile));
     std::vector<uint8_t> all;
     int n;
-    if (argc > 3) {
+    if (pack && argc > 3) {
         gather(argc - 2, argv + 1, in, all);
         operator delete(in);
         in = all.data(), n = int(all.size());
@@ -143,8 +176,10 @@ static int run(int argc, char** argv) {
         if (size > kMostFile) stop("it unpacks to over 6 MB");
         out = pith::decompress(in, size_t(n), 1);
     }
-    if (argc == 2) {
-        scatter(out);
+    if (argc == 2 || (!pack && argc == 4)) {
+        if (show) list(out);
+        else if (argc == 4) pick(out, argv[2], argv[3]);
+        else scatter(out);
         return 0;
     }
     save(argv[argc - 1], out.data(), out.size());
