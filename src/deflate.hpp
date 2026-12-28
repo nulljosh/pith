@@ -264,5 +264,97 @@ inline void close(const Stream& s, std::vector<uint8_t>& out) {
     if (to.have) out.push_back(uint8_t(to.held | uint32_t(s.tail) << to.have));
 }
 
+// The choices zlib would make for this data at a level from 1 to 9: Pith's own
+// copy of its matcher. A stream is kept as where it differs from these, so this
+// is part of the format and may never change.
+inline std::vector<Token> guess(const uint8_t* p, size_t n, int level, bool filtered) {
+    static const uint16_t kHow[9][4] = {{4, 4, 8, 4}, {4, 5, 16, 8}, {4, 6, 32, 32}, {4, 4, 16, 16}, {8, 16, 32, 32},
+                                        {8, 16, 128, 128}, {8, 32, 128, 256}, {32, 128, 258, 1024}, {32, 258, 258, 4096}};  // good, lazy, nice, chain
+    if (level < 1 || level > 9) bad();
+    const uint16_t* how = kHow[level - 1];
+    const size_t kWindow = 32768, kAhead = 262, kFar = kWindow - kAhead;
+    std::vector<uint32_t> head(kWindow, 0), prev(kWindow, 0);
+    std::vector<Token> out;
+    size_t pos = 0, base = 0;  // base: where zlib's window starts. A place at or before it counts as none.
+    size_t length = 2, start = 0;
+    // Put pos in its chain and give back the place that was at the head of it.
+    auto insert = [&](size_t at) -> size_t {
+        const uint32_t h = (uint32_t(p[at]) << 10 ^ uint32_t(p[at + 1]) << 5 ^ p[at + 2]) & 32767;
+        const uint32_t was = head[h];
+        prev[at & 32767] = was;
+        head[h] = uint32_t(at);
+        return was;
+    };
+    auto longest = [&](size_t from, size_t best) {
+        const size_t ahead = n - pos, most = ahead < 258 ? ahead : 258;
+        const size_t nice = how[2] < ahead ? how[2] : ahead;
+        const size_t limit = pos - base > kFar ? pos - kFar : base;
+        unsigned chain = how[3];
+        if (best >= how[0]) chain >>= 2;
+        do {
+            if (best < most && p[from + best] == p[pos + best] && p[from] == p[pos]) {
+                size_t len = 0;
+                while (len < most && p[from + len] == p[pos + len]) len++;
+                if (len > best) {
+                    start = from;
+                    best = len;
+                    if (len >= nice) break;
+                }
+            }
+            from = prev[from & 32767];
+        } while (from > limit && --chain != 0);
+        return best < ahead ? best : ahead;
+    };
+    auto slide = [&] {
+        if (pos - base >= kWindow + kFar && (n < base + 2 * kWindow ? n : base + 2 * kWindow) - pos < kAhead) base += kWindow;
+    };
+    auto near = [&](size_t at) { return at > base && pos - at <= kFar; };
+    if (level <= 3) {
+        while (pos < n) {
+            slide();
+            size_t at = 0;
+            if (n - pos >= 3) at = insert(pos);
+            size_t len = 2;
+            if (near(at)) len = longest(at, 2);
+            if (len >= 3) {
+                out.push_back({uint16_t(len), uint16_t(pos - start), 0});
+                if (len <= how[1] && n - pos - len >= 3)
+                    for (size_t i = 1; i < len; i++) insert(pos + i);
+                pos += len;
+            } else {
+                out.push_back({0, p[pos], 0});
+                pos++;
+            }
+        }
+        return out;
+    }
+    bool waiting = false;
+    while (pos < n) {
+        slide();
+        size_t at = 0;
+        if (n - pos >= 3) at = insert(pos);
+        const size_t before = length, from = start;
+        length = 2;
+        if (near(at) && before < how[1]) {
+            length = longest(at, before);
+            if (length <= 5 && (filtered || (length == 3 && pos - start > 4096))) length = 2;
+        }
+        if (before >= 3 && length <= before) {
+            out.push_back({uint16_t(before), uint16_t(pos - 1 - from), 0});
+            const size_t end = pos - 1 + before;
+            while (++pos < end)
+                if (n - pos >= 3) insert(pos);
+            waiting = false;
+            length = 2;
+        } else {
+            if (waiting) out.push_back({0, p[pos - 1], 0});
+            waiting = true;
+            pos++;
+        }
+    }
+    if (waiting) out.push_back({0, p[n - 1], 0});
+    return out;
+}
+
 }  // namespace deflate
 }  // namespace pith
