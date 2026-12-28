@@ -1,0 +1,20 @@
+# The app plus a test that taps through it, for the recording App Review asked for.
+include: [project.yml]
+targets:
+  Walkthrough:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Pith
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nulljosh.pith.walkthrough
+        TEST_TARGET_NAME: Pith
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Walkthrough:
+    build:
+      targets: {Pith: all, Walkthrough: [test]}
+    test:
+      targets: [Walkthrough]

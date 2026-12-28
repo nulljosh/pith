@@ -1,0 +1,57 @@
+# Records a scripted walkthrough of the app in the iOS Simulator, for App Review. Runs only on this branch.
+name: walkthrough
+on:
+  push:
+    branches: [walkthrough]
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen ffmpeg
+      - name: Sample files
+        run: |
+          make pith
+          mkdir files
+          for f in alice.txt orange.bmp; do cp site/demos/$f.pith files/x.pith; ./pith d files/x.pith files/$f; rm files/x.pith; done
+          cp site/demos/march.wav.pith files/
+      - name: Build
+        working-directory: ios
+        run: |
+          xcodegen --spec walk.yml
+          D=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          ds=[(k,d) for k,v in json.load(sys.stdin)['devices'].items() if 'iOS' in k for d in v if d['name'].startswith('iPhone') and d['name'].endswith('Pro')]
+          k,d=sorted(ds,key=lambda x:([int(n) for n in x[0].split('iOS-')[1].split('-')],x[1]['name']))[-1]
+          print(d['udid']); print(k,d['name'],file=sys.stderr)")
+          echo "D=$D" >> "$GITHUB_ENV"
+          xcrun simctl boot "$D"
+          xcodebuild build-for-testing -scheme Walkthrough -destination "platform=iOS Simulator,id=$D" -derivedDataPath build CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= > build.log 2>&1 || { grep -E 'error:' build.log | head -20; tail -20 build.log; exit 1; }
+          xcrun simctl bootstatus "$D" -b
+          xcrun simctl ui "$D" appearance light
+          xcrun simctl status_bar "$D" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          xcrun simctl install "$D" build/Build/Products/Debug-iphonesimulator/Pith.app
+          docs="$(xcrun simctl get_app_container "$D" com.nulljosh.pith data)/Documents"
+          mkdir -p "$docs" && cp ../files/* "$docs/"
+      - name: Record
+        working-directory: ios
+        run: |
+          xcrun simctl io "$D" recordVideo --codec h264 --force raw.mp4 > rec.log 2>&1 &
+          REC=$!
+          until grep -q 'Recording started' rec.log; do sleep 0.2; done
+          T=0; xcodebuild test-without-building -scheme Walkthrough -destination "platform=iOS Simulator,id=$D" -derivedDataPath build > test.log 2>&1 || T=1
+          kill -INT $REC; wait $REC || true
+          mkdir -p out && grep '^STEP' test.log | tee out/steps.txt
+          grep -E 'error:|\*\* ' test.log | head -20 || true
+          ffmpeg -v error -i raw.mp4 -vf scale=-2:1280 -c:v libx264 -crf 28 -pix_fmt yuv420p -an out/pith-walkthrough.mp4
+          cp test.log out/
+          ffprobe -v error -show_entries format=duration,size -of csv out/pith-walkthrough.mp4
+          exit $T
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: walkthrough
+          path: ios/out
