@@ -526,9 +526,16 @@ int main() {
                    packed_small.size() <= pith::compress(in.data(), in.size()).size();
     }
     check(small_ok, "the small mode goes back as it was, and is never bigger");
-    // Text, records and a program, each longer than the stretch threads share.
+    // Text, text with odd bytes in it, records and a program, each longer than
+    // the stretch threads share.
     bool shared_ok = true;
-    for (const std::vector<uint8_t>* in : {&prose, &rows, &program}) {
+    std::vector<uint8_t> marked;
+    for (uint8_t c : prose) {
+        if (c == ' ') marked.push_back(2);
+        marked.push_back(c);
+    }
+    shared_ok = shared_ok && pith::looks_binary(marked.data(), marked.size());
+    for (const std::vector<uint8_t>* in : {&prose, &marked, &rows, &program}) {
         const std::vector<uint8_t> alone = small(*in, pith::kDefaultBlock, 1);
         for (int threads : {2, 3, 8}) shared_ok = shared_ok && small(*in, pith::kDefaultBlock, threads) == alone;
     }
