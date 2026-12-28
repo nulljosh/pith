@@ -77,7 +77,7 @@ for f in "$dir"/*; do
     $timer ./pith c ${PITH_OPTIONS:-} "$f" "$work/packed" >/dev/null 2>>"$work/times" ||
         { cat "$work/times" >&2; exit 1; }
     # shellcheck disable=SC2086
-    $timer ./pith d"$work/packed" "$work/back" >/dev/null 2>>"$work/untimes" ||
+    $timer ./pith d "$work/packed" "$work/back" >/dev/null 2>>"$work/untimes" ||
         { cat "$work/untimes" >&2; exit 1; }
     cmp -s "$f" "$work/back" || { echo "FAIL $f did not come back the same" >&2; exit 1; }
     e=$(size "$work/packed")
