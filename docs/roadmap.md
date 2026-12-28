@@ -22,7 +22,7 @@ Tried in 12.1 and dropped: fetching the model's tables early (no gain) and a sec
 
 ## The road to 20
 
-- [ ] 16. An iPhone and iPad app, and the Mac app in the App Store `[opus]`
+- [ ] 16. An iPhone and iPad app, and the Mac app in the App Store. Both are built and waiting for Apple `[opus]`
 - [x] 17. Files that are packed already: open a PNG, a ZIP or a Word file, pack what is inside, and put the first file back byte for byte. The 24 Kodak photos as PNG come out 34 percent smaller, a Mac screenshot more than half, ZIP and Word files about a quarter `[fable]`
 - [ ] 18. JPEG, MP3 and MP4. They have thrown away what is easy to pack, so half is out of reach. Take what is left. JPEG is done in 18.0: a fifth off, byte for byte. MP3 and MP4 are still to do `[fable]`
 - [x] 19. A 30 GB scan, packed and unpacked from start to finish, with the time and memory written down `[sonnet]`
@@ -60,6 +60,6 @@ That is every total, not every file. A star catalogue, `sao`, gives up 36%, and 
 - [ ] 500. Learned contexts: the model picks its own tables per file, and still needs nothing shipped `[fable]`
 - [ ] 600. Level with PAQ-class compressors on text, at a hundred times their speed. `sh examples/paq.sh` measures how far there is to go, packing and unpacking `[fable]`
 - [ ] 700. An RFC-style format spec and a second, independent implementation that agrees byte for byte `[opus]`
-- [ ] 800. In the package managers people already have, installed with one word `[sonnet]`
+- [ ] 800. In the package managers people already have, installed with one word. The files for Arch's shared list, the AUR, are in `linux/`. Left: publishing them there, then Homebrew's own list and Debian `[sonnet]`
 - [ ] 900. A filesystem layer: a folder that is always packed and reads like any other `[opus]`
 - [ ] 1000. On the Large Text Compression Benchmark's first page, with the order still starting in the middle. `examples/bench.sh enwik9` gives the size, times and memory an entry needs. Left: a full run, a small enough total, and sending it in `[fable]`
