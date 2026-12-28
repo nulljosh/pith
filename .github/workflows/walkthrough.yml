@@ -7,10 +7,12 @@ permissions:
   contents: read
 jobs:
   record:
-    runs-on: macos-26
-    timeout-minutes: 40
+    runs-on: macos-15-intel   # the Intel line starts soonest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Newest Xcode
+        run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
       - run: brew install xcodegen ffmpeg
       - name: Sample files
         run: |
