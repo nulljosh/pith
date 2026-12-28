@@ -10,7 +10,8 @@
 # Set PITH_OPTIONS=-s for the small mode, or PITH_OPTIONS="-s -b 64" for its biggest blocks.
 # Give it one kind of file at a time to see whether that kind gets to half.
 # Every pith file is unpacked again and compared with the original.
-# The last lines say how fast pith packed, if the system has /usr/bin/time.
+# The last lines say whether pith's total is smaller than bzip2's, bzip3's and bsc's,
+# and how fast pith packed, if the system has /usr/bin/time.
 set -eu
 cd "$(dirname "$0")/.."
 make -s pith
@@ -88,6 +89,17 @@ printf '%-14s %10d %10d %10d %10d %10d %10d %10d\n' total "$raw" "$gz" "$bz" "$x
 # rounded down, so 50 really is half or better
 [ "$raw" -eq 0 ] || echo "pith made the total $(((raw - pi) * 100 / raw))% smaller"
 echo "every file came back the same (0 means that tool is not installed)"
+# item 100 of the roadmap: smaller in total than every block-sorting compressor
+for pair in "bzip2 $bz" "bzip3 $b3" "bsc $bs"; do
+    tool=${pair% *} theirs=${pair#* }
+    if ! have "$tool"; then
+        echo "$tool is not installed, so pith was not compared with it"
+    elif [ "$pi" -lt "$theirs" ]; then
+        echo "pith is ahead of $tool by $((theirs - pi)) bytes"
+    else
+        echo "pith is not ahead of $tool: it is $((pi - theirs)) bytes bigger"
+    fi
+done
 if [ "$name" = enwik9 ] && have zip; then
     zip -q -9 "$work/source.zip" Makefile src/main.cpp src/*.hpp
     s=$(size "$work/source.zip")
