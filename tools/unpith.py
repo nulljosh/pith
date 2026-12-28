@@ -3,8 +3,8 @@
 
     python3 tools/unpith.py file.pith > file
 
-It reads stored blocks, sorted blocks (plain, columns, steps, lines) and
-unsorted ones (x86, ARM, other binary). Other kinds are refused. It is slow: it is here to check the spec.
+It reads stored blocks, sorted blocks (plain, columns, steps, lines), unsorted
+ones (x86, ARM, other binary) and sound. Other kinds are refused. It is slow: it is here to check the spec.
 """
 import sys
 import zlib
@@ -399,9 +399,161 @@ class Reader:
         raise Damaged("number too long")
 
 
-def unpack_block(payload, raw):
+REACH = 65535 << 4  # the most a miss can be, with its four binary places
+
+
+def clip(v, limit):
+    return -limit if v < -limit else limit if v > limit else v
+
+
+class Number:
+    """Reads the numbers of a sound block, each near zero."""
+
+    def __init__(self):
+        self.odds, self.mean = {}, 16 << 8
+
+    def bit(self, dec, key):
+        p = self.odds.get(key, 32768)
+        b = dec.bit(hold(p))
+        self.odds[key] = p + ((65535 - p) >> 6) if b else p - (p >> 6)
+        return b
+
+    def read(self, dec):
+        level = (self.mean >> 4) + 16
+        top = level.bit_length() - 1
+        c = min(79, (top - 4) * 4 + (level >> (top - 2) & 3))
+        v = 0
+        if not self.bit(dec, ("zero", c)):
+            below = self.bit(dec, ("sign", c))
+            node = 1
+            for _ in range(5):
+                node = node * 2 + self.bit(dec, ("size", c, node))
+            length = node - 32
+            if length > 20:
+                raise Damaged("number too long")
+            got = 1 if length else 0
+            for k in range(length - 1):
+                if k < 2:
+                    got = got * 2 + self.bit(dec, ("low", c, length, 1 + (got & 1) if k else 0))
+                else:
+                    got = got * 2 + dec.bit(32768)
+            v = -(got + 1) if below else got + 1
+        self.mean += ((min(abs(v), 65535) << 8) - self.mean) >> 4
+        return v
+
+
+class Learner:
+    def __init__(self, size, rate):
+        self.w, self.h = [0] * size, [0] * size  # h has the newest first
+        self.rate, self.energy = rate, 0
+
+    def guess(self):
+        return clip((sum(w * h for w, h in zip(self.w, self.h)) + 32768) >> 16, REACH)
+
+    def learn(self, miss):
+        top = miss * self.rate * 65536
+        g = abs(top) // (4096 + self.energy)
+        if top < 0:
+            g = -g
+        self.w = [clip(w + ((g * h + 32768) >> 16), 1 << 22) for w, h in zip(self.w, self.h)]
+
+    def push(self, v):
+        self.energy += v * v - self.h[-1] * self.h[-1]
+        self.h = [v] + self.h[:-1]
+
+
+class Channel:
+    def __init__(self):
+        self.coef, self.past = [0] * 8, [0] * 8
+        self.beside, self.far, self.near = Learner(16, 130), Learner(32, 1600), Learner(16, 2500)
+        self.missed = 0
+
+    def guess(self, other):
+        self.p1 = clip(sum(c * x for c, x in zip(self.coef, self.past)) >> 8, 32767 << 4)
+        self.p0 = 0
+        if other:
+            self.beside.push(other.missed)
+            self.p0 = self.beside.guess()
+        self.p2, self.p3 = self.far.guess(), self.near.guess()
+        return clip((self.p1 + self.p0 + self.p2 + self.p3 + 8) >> 4, 32767)
+
+    def learn(self, x, paired):
+        self.missed = x * 16 - self.p1
+        r2 = clip(self.missed - self.p0, REACH)
+        if paired:
+            self.beside.learn(r2)
+        self.far.learn(clip(r2 - self.p2, REACH))
+        self.far.push(r2)
+        r3 = clip(r2 - self.p2, REACH)
+        self.near.learn(clip(r3 - self.p3, REACH))
+        self.near.push(r3)
+        self.past = [x] + self.past[:-1]
+
+
+def sound_walk(data, frames, channels):
+    dec = Decoder(data)
+    state = [Channel() for _ in range(channels)]
+    numbers = [Number() for _ in range(channels)]
+    weights = Number()
+    out = bytearray()
+    for f in range(frames):
+        if f % 4096 == 0:
+            for channel in state:
+                for i in range(8):
+                    channel.coef[i] += weights.read(dec)
+                    if abs(channel.coef[i]) > 1 << 18:
+                        raise Damaged("bad weight")
+        for c in range(channels):
+            g = state[c].guess(state[c - 1] if c else None)
+            x = g + numbers[c].read(dec)
+            if not -32768 <= x <= 32767:
+                raise Damaged("bad sample")
+            out += x.to_bytes(2, "little", signed=True)
+            state[c].learn(x, c > 0)
+    if dec.at != len(data):
+        raise Damaged("a walk has bytes left over")
+    return out
+
+
+def sound_back(r, n):
+    """A sound block, after its shape."""
+    count = r.varint()
+    if not 1 <= count <= n // 4096:
+        raise Damaged("bad count of runs")
+    runs, used, sounds = [], 0, 0
+    for _ in range(count):
+        gap, frames, channels = r.varint(), r.varint(), r.varint()
+        if not 1 <= channels <= 8 or gap > n - used:
+            raise Damaged("bad run")
+        used += gap
+        size = frames * 2 * channels
+        if not 4096 <= size <= n - used:
+            raise Damaged("bad run")
+        used += size
+        sounds += size
+        runs.append((gap, frames, channels))
+    raw, size = r.varint(), r.varint()
+    if raw != n - sounds or size > raw or raw // 12000 > size:
+        raise Damaged("bad block sizes")
+    body = r.take(size)
+    rest = body if size == raw else unpack_block(body, raw, False)
+    out, at = bytearray(), 0
+    for gap, frames, channels in runs:
+        out += rest[at:at + gap]
+        at += gap
+        for part in ((frames // 2, frames - frames // 2) if frames >= 1 << 17 else (frames,)):
+            out += sound_walk(r.take(r.varint()), part, channels)
+    out += rest[at:]
+    if r.at != len(r.data):
+        raise Damaged("extra bytes in a block")
+    return out
+
+
+def unpack_block(payload, raw, sounds):
     r = Reader(payload)
     width, kind = divmod(r.varint(), 8)
+    if sounds and (width, kind) == (3, 6):
+        return sound_back(r, raw)
     if kind in (1, 2):
         if not 1 <= width <= 1024:
             raise Damaged("bad width")
@@ -441,7 +593,8 @@ def unpack_block(payload, raw):
 
 def unpack(packed):
     r = Reader(packed)
-    if r.take(4) != b"PITH" or r.take(1)[0] not in (11, 12, 13):
+    magic, version = r.take(4), r.take(1)[0]
+    if magic != b"PITH" or version not in (11, 12, 13, 14):
         raise Damaged("not a pith file this reader knows")
     crc = 0
     while True:
@@ -456,7 +609,7 @@ def unpack(packed):
         if not 0 < raw <= 64 << 20 or size > raw or raw // 12000 > size:
             raise Damaged("bad block sizes")
         body = r.take(size)
-        data = unpack_block(body, raw) if kind == 1 else body
+        data = unpack_block(body, raw, version >= 14) if kind == 1 else body
         crc = zlib.crc32(data, crc)
         if crc != check:
             raise Damaged("checksum mismatch")
