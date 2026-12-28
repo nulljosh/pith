@@ -267,12 +267,15 @@ inline void close(const Stream& s, std::vector<uint8_t>& out) {
 // The choices zlib would make for this data at a level from 1 to 9: Pith's own
 // copy of its matcher. A stream is kept as where it differs from these, so this
 // is part of the format and may never change.
-inline std::vector<Token> guess(const uint8_t* p, size_t n, int level, bool filtered) {
+inline std::vector<Token> guess(const uint8_t* p, size_t n, int level, bool filtered, bool far = false) {
     static const uint16_t kHow[9][4] = {{4, 4, 8, 4}, {4, 5, 16, 8}, {4, 6, 32, 32}, {4, 4, 16, 16}, {8, 16, 32, 32},
                                         {8, 16, 128, 128}, {8, 32, 128, 256}, {32, 128, 258, 1024}, {32, 258, 258, 4096}};  // good, lazy, nice, chain
     if (level < 1 || level > 9) bad();
     const uint16_t* how = kHow[level - 1];
     const size_t kWindow = 32768, kAhead = 262, kFar = kWindow - kAhead;
+    // A match of three from further back than this is not worth it to zlib. Some
+    // builds of it, pngcrush's for one, take them anyway.
+    const size_t too_far = far ? 32767 : 4096;
     std::vector<uint32_t> head(kWindow, 0), prev(kWindow, 0);
     std::vector<Token> out;
     size_t pos = 0, base = 0;  // base: where zlib's window starts. A place at or before it counts as none.
@@ -337,7 +340,7 @@ inline std::vector<Token> guess(const uint8_t* p, size_t n, int level, bool filt
         length = 2;
         if (near(at) && before < how[1]) {
             length = longest(at, before);
-            if (length <= 5 && (filtered || (length == 3 && pos - start > 4096))) length = 2;
+            if (length <= 5 && (filtered || (length == 3 && pos - start > too_far))) length = 2;
         }
         if (before >= 3 && length <= before) {
             out.push_back({uint16_t(before), uint16_t(pos - 1 - from), 0});

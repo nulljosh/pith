@@ -212,15 +212,16 @@ inline bool write_stream(const deflate::Stream& s, Out& o) {
     size_t best = ~size_t(0);
     int how = 0;
     std::vector<deflate::Token> guessed;
-    for (int filtered = 0; filtered < 2 && best; filtered++)
+    for (int kind = 0; kind < 4 && best; kind++)  // bit 0 filtered, bit 1 far
         for (int level : {6, 1, 9, 5, 4, 7, 8, 2, 3}) {
-            auto g = deflate::guess(s.plain.data(), look, level, filtered);
+            if (kind && level < 4) continue;  // the quick levels have no such choices
+            auto g = deflate::guess(s.plain.data(), look, level, kind & 1, kind >> 1);
             const size_t miss = misses_of(g, seen);
-            if (miss < best) best = miss, how = level + 16 * filtered, guessed = std::move(g);
+            if (miss < best) best = miss, how = level + 16 * kind, guessed = std::move(g);
             if (!best) break;
         }
     if (best > seen / 3 + 8) return false;
-    if (look < s.plain.size()) guessed = deflate::guess(s.plain.data(), s.plain.size(), how & 15, how >> 4);
+    if (look < s.plain.size()) guessed = deflate::guess(s.plain.data(), s.plain.size(), how & 15, how >> 4 & 1, how >> 5 & 1);
     o.byte(uint32_t(how));
     o.num(s.blocks.size());
     for (const auto& b : s.blocks) {
@@ -269,7 +270,8 @@ inline deflate::Stream read_stream(In& in, std::vector<uint8_t> plain) {
     s.plain = std::move(plain);
     const size_t n = s.plain.size();
     const uint8_t how = in.byte();
-    const auto guessed = deflate::guess(s.plain.data(), n, how & 15, how >> 4 & 1);
+    if (how >= 64) deflate::bad();
+    const auto guessed = deflate::guess(s.plain.data(), n, how & 15, how >> 4 & 1, how >> 5 & 1);
     Walk at{guessed};
     const size_t blocks = in.num(n + 1024);
     size_t total = 0;

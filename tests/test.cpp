@@ -992,10 +992,18 @@ int main() {
         return out;
     };
     auto make_png = [&](size_t w, size_t h, size_t channels, uint8_t png_three) {
-        std::vector<uint8_t> raw;
+        std::vector<uint8_t> raw, up, row(w * channels), filtered(w * channels);
+        uint32_t grain = 1;
         for (size_t y = 0; y < h; y++) {
+            for (size_t x = 0; x < w * channels; x++) {
+                const size_t i = x / channels, c = x % channels;  // a gentle hill with grain, which deflate does badly
+                grain = grain * 1103515245u + 12345u;
+                row[x] = uint8_t(40 + (i * i + 3 * y * y) / 1200 + 30 * c + (grain >> 16) % 5);
+            }
             raw.push_back(uint8_t(y % 5));
-            for (size_t x = 0; x < w * channels; x++) raw.push_back(uint8_t((x / 7 + y / 3) * 5 + (x % 11 == 0)));
+            pith::packed::filter_row(uint8_t(y % 5), row.data(), y ? up.data() : nullptr, filtered.data(), row.size(), channels, false);
+            raw.insert(raw.end(), filtered.begin(), filtered.end());
+            up = row;
         }
         std::vector<uint8_t> z = {0x78, 0x9c}, d = deflate_as(raw, 6);
         z.insert(z.end(), d.begin(), d.end());
@@ -1031,7 +1039,7 @@ int main() {
     }
     zip_file.insert(zip_file.end(), 40, uint8_t('z'));
     gzip_file.insert(gzip_file.end(), 8, uint8_t(1));
-    const std::vector<uint8_t> png_one = make_png(90, 60, 1, 0), png_three = make_png(120, 80, 3, 2), png_four = make_png(64, 48, 4, 6);
+    const std::vector<uint8_t> png_one = make_png(200, 150, 1, 0), png_three = make_png(200, 140, 3, 2), png_four = make_png(128, 96, 4, 6);
     for (const std::vector<uint8_t>* in : std::initializer_list<const std::vector<uint8_t>*>{&png_one, &png_three, &png_four, &zip_file, &gzip_file}) {
         const std::string name = in == &png_one ? "a grey PNG" : in == &png_three ? "a colour PNG" : in == &png_four ? "a PNG with alpha" : in == &zip_file ? "a ZIP" : "a gzip file";
         const std::vector<uint8_t> seen = pith::compress(in->data(), in->size());

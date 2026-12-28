@@ -272,7 +272,7 @@ length of the recipe (varint), the recipe as a pith file, then the plain data as
   neither may hold another block like this one
 the recipe: 2, number of parts (varint, at most 32768), then for each part:
   the bytes before it, kind (0 a deflate stream, 1 a PNG), length of its plain data
-  a stream: the zlib level it is closest to, its blocks and their code tables,
+  a stream: the zlib level and settings it is closest to, its blocks and their code tables,
     then each place where its matches differ from zlib's
   a PNG: its other chunks, the sizes of its data chunks, whether the row filters
     were undone, and its stream as above
