@@ -82,6 +82,15 @@ pith cat photos.pith photos/notes.txt        # one file, to stdout
 
 Names are the ones `ls` prints, starting with the folder's own. Pith opens only the blocks it has to and checks each one it opens, so it does not check the whole archive. It needs a real file, not a pipe.
 
+On Linux, a packed folder can also be shown as a folder that other programs read like any other. It is read-only. Build it from the source with libfuse3 installed (`libfuse3-dev` or `fuse3`):
+
+```sh
+make pithfs
+mkdir photos
+./pithfs photos.pith photos    # the files are there to open
+fusermount3 -u photos          # done
+```
+
 What is inside is a plain tar file, so version 10 or later and any `tar` can open it, and a name ending in `.tar` gives you that file itself:
 
 ```sh
