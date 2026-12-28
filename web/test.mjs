@@ -21,13 +21,21 @@ const check = (ok, what) => { console.log((ok ? "PASS " : "FAIL ") + what); if (
 for (const file of process.argv.slice(2)) {
   const bytes = fs.readFileSync(file), name = file.split("/").pop();
   for (const small of [0, 1]) {
-    const x = open();
+    let x = open(), packed, as_is = false;
     x._initialize?.();
     const start = performance.now();
-    const packed = run(x, bytes, (m) => m.pack(small)), ms = performance.now() - start;
-    const same = packed.equals(execFileSync("./pith", ["c", ...(small ? ["-s"] : []), file, "-"], { maxBuffer: 1 << 28 }));
+    try {
+      packed = run(x, bytes, (m) => m.pack(small));
+    } catch {                       // as the page does: an odd file is packed as it is
+      x = open();
+      x._initialize?.();
+      packed = run(x, bytes, (m) => m.pack_as_is(small));
+      as_is = true;
+    }
+    const ms = performance.now() - start;
+    const same = as_is || packed.equals(execFileSync("./pith", ["c", ...(small ? ["-s"] : []), file, "-"], { maxBuffer: 1 << 28 }));
     const back = run(x, packed, (m) => m.unpack());
-    check(same && back.equals(bytes), `${name}${small ? " -s" : ""}: ${bytes.length} to ${packed.length} in ${ms.toFixed(0)} ms, ${(x.memory.buffer.byteLength / 1e6).toFixed(0)} MB`);
+    check(same && back.equals(bytes), `${name}${small ? " -s" : ""}: ${bytes.length} to ${packed.length} in ${ms.toFixed(0)} ms, ${(x.memory.buffer.byteLength / 1e6).toFixed(0)} MB${as_is ? ", packed as it is" : ""}`);
     packed[packed.length >> 1] ^= 4;
     let refused = false;
     try { run(x, packed, (m) => m.unpack()); } catch { refused = true; }

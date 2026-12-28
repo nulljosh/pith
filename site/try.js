@@ -32,7 +32,7 @@
     if (!blob.size) return ready('That file is empty.');
     if (blob.size > MOST) return ready('That one is over 8 MB. The app and the command line take any size.');
     busy = true; name = as; drop.classList.add('busy'); say.textContent = 'Packing ' + as;
-    if (!worker) { worker = new Worker('try-worker.js?v=9'); worker.onmessage = done; worker.onerror = function () { worker = null; done({ data: { failed: true } }); }; }
+    if (!worker) { worker = new Worker('try-worker.js?v=10'); worker.onmessage = done; worker.onerror = function () { worker = null; done({ data: { failed: true } }); }; }
     worker.postMessage(blob);
   }
   pick.onchange = function () { if (pick.files[0]) start(pick.files[0], pick.files[0].name); pick.value = ''; };

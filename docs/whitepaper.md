@@ -297,7 +297,7 @@ the recipe: 2, number of parts (varint, at most 32768), then for each part:
 then the bytes after the last part
 ```
 
-So that a few crafted bytes cannot ask for hours of work, the squares of a block's JPEGs, plus 1,024 for each JPEG, may come to no more than its bytes plus 4,096, and one JPEG may hold no more than 16 squares for each byte of the block still to be written, plus 64. A reader refuses anything over. The writer leaves such a JPEG as it is.
+So that a few crafted bytes cannot ask for hours of work, the squares of a block's JPEGs, plus 1,024 for each JPEG, may come to no more than its bytes plus 4,096, and one JPEG may hold no more than 16 squares for each byte of the block still to be written, plus 64. Its code may name no more than 16 bits of numbers for each of those bytes, plus 1,024, in any one band, counting for each number its length and one more. A reader refuses anything over. The writer leaves such a JPEG as it is.
 
 The seven streams of an STL block are the bytes that are not triangles, one code for each corner (new, one of the likely corners, or far back), how far back, the places of new corners as the difference from the guess, which arrow was guessed, the arrows as the difference from the guess, and the two spare bytes of each triangle. A PLY block has the first three and the numbers of new corners.
 

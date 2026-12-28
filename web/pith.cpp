@@ -20,6 +20,12 @@ __attribute__((export_name("pack"))) size_t pack(int small) {
     out = pith::compress(in.data(), in.size(), pith::kDefaultBlock, 1, nullptr, small != 0);
     return out.size();
 }
+// For a file that stopped the module while being opened up (an odd PNG, ZIP or
+// JPEG): it is packed as it is.
+__attribute__((export_name("pack_as_is"))) size_t pack_as_is(int small) {
+    out = pith::compress(in.data(), in.size(), pith::kDefaultBlock, 1, nullptr, small != 0, false);
+    return out.size();
+}
 __attribute__((export_name("unpack"))) size_t unpack() {
     out = pith::decompress(in.data(), in.size(), 1);
     return out.size();

@@ -1237,8 +1237,11 @@ inline std::vector<uint8_t> pack_packed(const uint8_t* s, size_t n, bool small, 
     std::vector<uint8_t> recipe, data, photos, out;
     const jpeg::Run run = beside(spare);
     if (!packed::open_file(s, n, recipe, data, photos, &pictured, run, progress) ||
-        !packed::whole(s, n, recipe, data, photos, run, progress))
+        !packed::whole(s, n, recipe, data, photos, run, progress)) {
+        // Called off while checking is not the same as not working out.
+        if (jpeg::stopped(progress)) throw std::runtime_error("stopped");
         return out;
+    }
     if (recipe.size() > packed::recipe_most(n) || data.size() > packed::kMostData) return out;
     // Nothing is opened inside what was opened: a reader would refuse it.
     const std::vector<uint8_t> how = compress(recipe.data(), recipe.size(), kDefaultBlock, 1, nullptr, small, false);

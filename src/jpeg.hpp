@@ -694,7 +694,8 @@ struct Square {
 // Code, or decode, the squares of one component from row `top` up to `bottom`.
 // Nothing above `top` is looked at, so bands can be done side by side.
 template <class C>
-void model_comp(C& coder, Model& m, Comp& comp, int chroma, size_t top, size_t bottom, Progress* progress, uint64_t units) {
+void model_comp(C& coder, Model& m, Comp& comp, int chroma, size_t top, size_t bottom, Progress* progress, uint64_t units,
+                uint64_t& spent, uint64_t most_spent) {
     uint8_t zig_of[64];
     for (int k = 0; k < 64; k++) zig_of[kZigzag[k]] = uint8_t(k);
     const size_t w = comp.bw;
@@ -788,6 +789,7 @@ void model_comp(C& coder, Model& m, Comp& comp, int chroma, size_t top, size_t b
                                         uint32_t(sn) * 16 + uint32_t((sa + 1) * 3 + sl + 1) + 13000};
                 const int negative = m.bit(coder, s.c[k] < 0, (kSign * 2 + chroma) * 64, 0, sc);
                 const int mag = m.size(coder, std::abs(int(s.c[k])), chroma, kSize, c, clip(int(pred) / 2, 15), sum);
+                if ((spent += uint64_t(length_of(uint32_t(mag))) + 1) > most_spent) bad();
                 s.c[k] = narrow(negative ? -mag : mag);
                 mags[i] = mag;
                 left--;
@@ -873,6 +875,7 @@ void model_comp(C& coder, Model& m, Comp& comp, int chroma, size_t top, size_t b
                     const int negative = m.bit(coder, s.c[k] < 0, (kSign * 2 + chroma) * 64 + 1 + side, sharp, sc);
                     const int mag = m.size(coder, std::abs(int(s.c[k])), chroma, kSize, c, sharp,
                                            int(std::min(1 << 20, 8 * std::abs(guess_here))));
+                    if ((spent += uint64_t(length_of(uint32_t(mag))) + 1) > most_spent) bad();
                     s.c[k] = narrow(negative ? -mag : mag);
                     s.dq[i] = int32_t(std::max<int64_t>(-(1 << 20), std::min<int64_t>(1 << 20, int64_t(s.c[k]) * comp.q[i])));
                     n--;
@@ -940,16 +943,20 @@ inline size_t parts_of(const Picture& pic) {
     return std::max<size_t>(1, std::min(std::min(kParts, pic.squares() / kPart), pic.mcuy));
 }
 
-// Band i of n. `units` is what the whole picture counts for in `progress`.
+// Band i of n. `units` is what the whole picture counts for in `progress`. A
+// number other than the brightness takes its length and one more bits in the
+// file, at least, so a band that names more than `most_spent` of those is
+// refused before it has asked for hours of work.
 template <class C>
-void model_part(C& coder, Picture& pic, size_t i, size_t n, Progress* progress, uint64_t units) {
+void model_part(C& coder, Picture& pic, size_t i, size_t n, Progress* progress, uint64_t units, uint64_t most_spent) {
     Model m(pic.squares() / n);
+    uint64_t spent = 0;
     const size_t from = pic.mcuy * i / n, to = pic.mcuy * (i + 1) / n;
     uint64_t steps = 0;
     for (const Comp& c : pic.comp) steps += pic.mcuy * size_t(c.v);
     for (size_t k = 0; k < pic.comp.size(); k++) {
         const size_t v = size_t(pic.comp[k].v);
-        model_comp(coder, m, pic.comp[k], k ? 1 : 0, from * v, to * v, progress, units / steps);
+        model_comp(coder, m, pic.comp[k], k ? 1 : 0, from * v, to * v, progress, units / steps, spent, most_spent);
     }
 }
 
@@ -964,7 +971,7 @@ inline void pack_model(Picture& pic, std::vector<uint8_t>& out, const Run& run, 
     std::vector<std::vector<uint8_t>> part(n);
     run(n, [&](size_t i) {
         Encoder enc(part[i]);
-        model_part(enc, pic, i, n, progress, units);
+        model_part(enc, pic, i, n, progress, units, ~uint64_t(0));
         enc.finish();
     });
     out.clear();
@@ -974,7 +981,8 @@ inline void pack_model(Picture& pic, std::vector<uint8_t>& out, const Run& run, 
     }
 }
 
-inline void unpack_model(Picture& pic, const uint8_t* at, size_t size, const Run& run, Progress* progress, uint64_t units) {
+inline void unpack_model(Picture& pic, const uint8_t* at, size_t size, const Run& run, Progress* progress, uint64_t units,
+                         uint64_t most_spent) {
     const size_t n = parts_of(pic);
     const uint8_t* const end = at + size;
     std::vector<const uint8_t*> from(n), to(n);
@@ -992,7 +1000,7 @@ inline void unpack_model(Picture& pic, const uint8_t* at, size_t size, const Run
     if (at != end) bad();
     run(n, [&](size_t i) {
         Decoder dec(from[i], to[i]);
-        model_part(dec, pic, i, n, progress, units);
+        model_part(dec, pic, i, n, progress, units, most_spent);
         if (!dec.done()) bad();
     });
 }
@@ -1026,6 +1034,9 @@ inline bool take(const uint8_t* p, size_t n, std::vector<uint8_t>& frame, std::v
     Picture pic;
     if (n < kSmallest || !read_headers(p, n, pic, std::min(room, kMostBlocks))) return false;
     length = pic.length;
+#ifdef PITH_NO_JPEG_PACKING  // turning one down takes an exception, which stops a program there
+    return false;
+#endif
     const size_t squares = pic.squares();
     if (!fits(squares, length, room)) return false;
     room -= squares + kToll;
@@ -1080,7 +1091,8 @@ inline void give(const uint8_t* frame, size_t frame_size, const uint8_t* coded, 
         if (!c.quantised) bad();
         c.coef.assign(c.bw * c.bh * 64, 0);
     }
-    unpack_model(pic, coded, coded_size, run, progress, 6 * uint64_t(coded_size));
+    // Twice the bits the file could have: some files leave the last bits of their numbers out.
+    unpack_model(pic, coded, coded_size, run, progress, 6 * uint64_t(coded_size), 16 * uint64_t(most) + 1024);
     write_file(frame, frame_size, pic, pad, out, most);
 }
 

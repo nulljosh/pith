@@ -12,6 +12,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+// A JPEG is read here but not packed anew: a photo needs more memory than an
+// app has, and one that cannot be taken apart would stop the program.
+#define PITH_NO_JPEG_PACKING
 #include "archive.hpp"
 #include "codec.hpp"
 extern "C" {

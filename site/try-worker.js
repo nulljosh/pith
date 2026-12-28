@@ -92,9 +92,15 @@ onmessage = async (e) => {
   }
   try {
     const bytes = new Uint8Array(await e.data.arrayBuffer());
-    const x = await module();
+    let x = await module(), packed;
     const start = performance.now();
-    const packed = run(x, bytes, (m) => m.pack(0)), seconds = (performance.now() - start) / 1000;
+    try {
+      packed = run(x, bytes, (m) => m.pack(0));
+    } catch (err) {                          // a file it cannot open up stops the module: pack it as it is
+      x = await module();
+      packed = run(x, bytes, (m) => m.pack_as_is(0));
+    }
+    const seconds = (performance.now() - start) / 1000;
     const back = run(x, packed, (m) => m.unpack());
     let same = back.length === bytes.length;
     for (let i = 0; same && i < bytes.length; i++) same = back[i] === bytes[i];
