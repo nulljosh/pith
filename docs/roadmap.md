@@ -36,7 +36,7 @@ Where 20 stands, from the results in [the whitepaper](whitepaper.md). The percen
 | Tables | The four in the Canterbury and Silesia corpora | 84% |
 | Programs | The three in the same two | 75% |
 | Film | Four public test clips | 74% |
-| Text | The four books and plays in the Canterbury corpus | 73% |
+| Text | The four books and plays in the Canterbury corpus | 74% |
 | Songs | The first minute of 37 classical works | 70% |
 | Pictures | The 24 Kodak photos | 64% |
 
