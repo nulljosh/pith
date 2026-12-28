@@ -369,6 +369,8 @@ inline void put_stream(std::vector<uint8_t>& out, const std::vector<uint8_t>& ra
     out.insert(out.end(), body.begin(), body.end());
 }
 
+const size_t kSoundSpots = 8;  // stretches of a song tried before all of it
+
 // The sound in a block coded sample by sample, the rest packed as a block of its
 // own. Empty if a sample of it does no better than packing it as usual, or if it
 // does not look like beating `have` bytes, when that is not 0.
@@ -383,15 +385,21 @@ inline std::vector<uint8_t> pack_sound(const uint8_t* s, size_t n, const std::ve
         from += size, all += size;
     }
     if (all < n / 4) return {};
-    // Ask a stretch from the middle of the longest. Sound that repeats exactly is better sorted.
+    // Ask a few stretches of the longest, spread out: a song has quiet parts and loud ones.
+    // Sound that repeats exactly is better sorted.
     const size_t whole = 2 * longest.channels, look = std::min(longest.frames, 65536 / whole);
-    const uint8_t* middle = s + at + (longest.frames - look) / 2 * whole;
-    std::vector<uint8_t> tried;
-    Encoder trial(tried);
-    sound::walk(trial, middle, nullptr, look, longest.channels, [](size_t) {});
-    trial.finish();
-    if (uint64_t(tried.size()) * 20 >= uint64_t(pack_block(middle, look * whole, spare).size()) * 19) return {};
-    if (have && uint64_t(have) * look * whole <= uint64_t(tried.size()) * all) return {};  // beaten by the sound alone
+    const size_t spots = std::min<size_t>(kSoundSpots, longest.frames / look);
+    size_t tried = 0, usual = 0;
+    for (size_t i = 0; i < spots; i++) {
+        const uint8_t* here = s + at + size_t(uint64_t(longest.frames - look) * (2 * i + 1) / (2 * spots)) * whole;
+        std::vector<uint8_t> coded;
+        Encoder trial(coded);
+        sound::walk(trial, here, nullptr, look, longest.channels, [](size_t) {});
+        trial.finish();
+        tried += coded.size(), usual += pack_block(here, look * whole, spare).size();
+    }
+    if (uint64_t(tried) * 20 >= uint64_t(usual) * 19) return {};
+    if (have && uint64_t(have) * look * whole * spots <= uint64_t(tried) * all) return {};  // beaten by the sound alone
     std::vector<uint8_t> out, rest;
     put_varint(out, kSoundCode);
     put_varint(out, uint32_t(runs.size()));

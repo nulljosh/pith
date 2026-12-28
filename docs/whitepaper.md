@@ -203,14 +203,13 @@ The goal for version 20 was half or better on a public test set for each kind of
 | Tables | `kennedy.xls` from Canterbury, `nci`, `osdb` and `sao` from Silesia | 51,920,817 | 8,126,168 | 84% | xz, 83% |
 | 3D, printed | The first STL in each of the 95 folders of NASA's 3D print models | 1,013,396,880 | 80,190,349 | 92% | xz, 74% |
 | 3D, scanned | The bunny, armadillo, dragon and happy Buddha from Stanford, PLY | 86,403,260 | 19,083,260 | 78% | xz, 82% |
-| Songs | The first minute of the first movement of each of 37 works in the Musopen collection | 418,753,628 | 127,434,956 | 70% | FLAC, 68% |
+| Songs | The first minute of the first movement of each of 37 works in the Musopen collection | 418,753,628 | 125,953,266 | 70% | FLAC, 68% |
 
 Every total is past half, and so is every one of the 95 models and the 37 songs. Not every file is, and Pith does not win everywhere.
 
 - `sao`, a star catalogue of packed numbers, comes out only 36% smaller, and xz does better on it, 39%. xz is also a little ahead on `sum`, 75% to 74%.
 - The mesh model reads binary STL and little-endian PLY, so it reached none of the Stanford scans. Three of them are written as text, and on those xz is ahead. The armadillo is big-endian, and there Pith is ahead with its ordinary coder, 61% to 58%.
 - Of the 95 NASA models xz is ahead on five, by one to four points.
-- FLAC is well ahead on one song of the 37, the opening of Tchaikovsky's Pathétique, 82% to 72%. We do not know why yet.
 - All 37 songs are classical recordings. Loud or noisy music can stay under half, as the march above does.
 
 Six small programs from macOS and Linux, 640 KB to 2.3 MB each, were also tried, and `sets.sh` does not make those figures: Pith comes out 14 to 17 percent smaller than xz, and 9 to 11 percent smaller than xz with its own trick for programs switched on.

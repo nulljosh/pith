@@ -40,7 +40,7 @@ Where 20 stands, from the results in [the whitepaper](whitepaper.md). The percen
 | Songs | The first minute of 37 classical works | 70% |
 | Pictures | The 24 Kodak photos | 64% |
 
-That is every total, not every file. A star catalogue, `sao`, gives up 36%, and a loud march 40%. Still open from this: loud and noisy music, 3D models written as text (xz is ahead there), and one song where FLAC is ten points ahead.
+That is every total, not every file. A star catalogue, `sao`, gives up 36%, and a loud march 40%. Still open from this: loud and noisy music, and 3D models written as text, where xz is ahead.
 
 ## The road to 100
 

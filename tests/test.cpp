@@ -761,6 +761,21 @@ int main() {
         }
         check(true, name + ": damaged sound blocks do no harm");
     }
+    // A quiet song with a loud moment in the middle: the middle alone would say it is no use as sound.
+    std::vector<uint8_t> hushed = wav(400000, 1);
+    uint32_t bow = 5;
+    int64_t push = 0, string = 0;
+    for (size_t i = 0; i < 400000; i++) {
+        bow = bow * 69069 + 1;
+        push = push * 31 / 32 + (int64_t(bow >> 24) - 128) * (i > 160000 && i < 240000 ? 40 : 1), string = string * 255 / 256 + push;
+        const int32_t x = int32_t(std::max<int64_t>(-32000, std::min<int64_t>(32000, string / 64)));
+        hushed[44 + 2 * i] = uint8_t(x), hushed[45 + 2 * i] = uint8_t(uint32_t(x) >> 8);
+    }
+    pith::Spare quiet_spare(0);
+    const std::vector<pith::sound::Run> hushed_runs = pith::sound::Finder().find(hushed.data(), hushed.size());
+    const size_t as_usual = pith::pack_block(hushed.data(), hushed.size(), quiet_spare).size();
+    const size_t as_sound = pith::pack_sound(hushed.data(), hushed.size(), hushed_runs, quiet_spare, nullptr, as_usual).size();
+    check(as_sound && as_sound < as_usual && round_trip(hushed, pith::kDefaultBlock), "a quiet song with a loud middle is still packed as sound");
     // Headers that lie about what follows them.
     bool honest = true;
     for (int iter = 0; iter < 400; iter++) {
