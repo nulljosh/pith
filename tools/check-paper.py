@@ -65,9 +65,9 @@ def bench(corpus):
         for line in run.stdout:
             print(line, end="", flush=True)
             cells = line.split()
-            if len(cells) == 6 and cells[1].isdigit():
+            if len(cells) == 8 and cells[1].isdigit():    # the file, its size, five other packers, pith
                 row = found.setdefault(cells[0], {})
-                row.update(zip(("bytes",) + OTHERS + (column,), map(int, cells[1:])))
+                row.update(zip(("bytes",) + OTHERS + ("bzip3", "bsc", column), map(int, cells[1:])))
         if run.wait():
             sys.exit("FAIL examples/bench.sh did not finish")
     return found

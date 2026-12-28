@@ -97,7 +97,7 @@ make paper
 
 That one command runs the tests, fetches the three public test sets, packs and unpacks everything, and compares what it gets with the tables on this page. Every Pith size has to match to the byte. The other programs change a little between releases, so theirs may be 1 percent out. It also times Pith and measures its memory on your computer, to read beside section 5. If a program is not installed, it says so and skips it.
 
-Some claims it cannot check yet, because the files behind them are not in the repository: the MP4, MP3 and JPEG rows, and the six programs. It does not repeat the trial of one walk against two in section 2 either.
+Some claims it cannot check yet, because the files behind them are not in the repository: the MP4, MP3 and JPEG rows, the six small programs, and the tables under "On sets other people publish", which `sh examples/sets.sh` makes again. It does not repeat the trial of one walk against two in section 2 either.
 
 ### Text and mixed files
 
@@ -139,7 +139,7 @@ These are the files in the demo on the landing page. "Best of the rest" is the s
 | Four 3D models, STL | 3,465,986 | 431,207 | 88% | xz, 984,304 |
 | A game, WebAssembly | 237,629 | 50,775 | 79% | xz, 55,008 |
 | A book | 152,089 | 40,165 | 74% | Brotli, 46,487 |
-| A film, raw frames | 1,232,357 | 491,966 | 60% | **FFV1, 418,447** |
+| A film, raw frames | 1,232,357 | 370,359 | 70% | FFV1, 418,447 |
 | A picture, BMP | 614,454 | 221,285 | 64% | **JPEG XL, 206,400** |
 | A song, WAV | 529,244 | 320,004 | 40% | FLAC, 331,963 |
 | An MP4 film | 1,711,330 | 1,655,085 | 3.3% | Brotli, 1,683,455 |
@@ -148,7 +148,7 @@ These are the files in the demo on the landing page. "Best of the rest" is the s
 
 Two honest notes.
 
-Pith beats every general compressor on every row, and FLAC on the song. The two in bold are formats built for one job, and they still win on this picture, a hand-coloured engraving, and on the film. On photos Pith comes out a little ahead of JPEG XL, see below. Film is next on the [roadmap](roadmap.md).
+Pith beats every general compressor on every row, FLAC on the song and FFV1 on the film. The one in bold is a format built for one job, and it still wins on this picture, a hand-coloured engraving. On photos Pith comes out a little ahead of JPEG XL, see below.
 
 MP4, MP3 and JPEG files are packed already, and what they threw away to get small is gone. A JPEG still gives up about a fifth, because the code it was written with is wasteful. Nobody has found much in an MP4 or MP3.
 
@@ -193,9 +193,27 @@ The first minute of four public domain recordings as 16-bit WAV: a Bach variatio
 
 FLAC unpacks many times faster than Pith. Pith gives back the file byte for byte, and FLAC gives back the samples. A loud or noisy recording shrinks much less with either: the march in the table above is one.
 
-### Programs
+### On sets other people publish
 
-Six programs from macOS and Linux, 640 KB to 2.3 MB each. Pith comes out 14 to 17 percent smaller than xz, and 9 to 11 percent smaller than xz with its own trick for programs switched on.
+The goal for version 20 was half or better on a public test set for each kind of raw file. Text is the Canterbury table above, and pictures and film have their own tables above. `sh examples/sets.sh` fetches the rest and makes these numbers again.
+
+| Kind | What is in the set | Bytes | pith | Smaller by | Next to it |
+|---|---|---:|---:|---:|---|
+| Programs | `mozilla` and `ooffice` from Silesia, `sum` from Canterbury | 57,410,912 | 14,607,085 | 75% | xz, 72% |
+| Tables | `kennedy.xls` from Canterbury, `nci`, `osdb` and `sao` from Silesia | 51,920,817 | 8,126,168 | 84% | xz, 83% |
+| 3D, printed | The first STL in each of the 95 folders of NASA's 3D print models | 1,013,396,880 | 80,190,349 | 92% | xz, 74% |
+| 3D, scanned | The bunny, armadillo, dragon and happy Buddha from Stanford, PLY | 86,403,260 | 19,083,260 | 78% | xz, 82% |
+| Songs | The first minute of the first movement of each of 37 works in the Musopen collection | 418,753,628 | 127,434,956 | 70% | FLAC, 68% |
+
+Every total is past half, and so is every one of the 95 models and the 37 songs. Not every file is, and Pith does not win everywhere.
+
+- `sao`, a star catalogue of packed numbers, comes out only 36% smaller, and xz does better on it, 39%. xz is also a little ahead on `sum`, 75% to 74%.
+- The mesh model reads binary STL and little-endian PLY, so it reached none of the Stanford scans. Three of them are written as text, and on those xz is ahead. The armadillo is big-endian, and there Pith is ahead with its ordinary coder, 61% to 58%.
+- Of the 95 NASA models xz is ahead on five, by one to four points.
+- FLAC is well ahead on one song of the 37, the opening of Tchaikovsky's Pathétique, 82% to 72%. We do not know why yet.
+- All 37 songs are classical recordings. Loud or noisy music can stay under half, as the march above does.
+
+Six small programs from macOS and Linux, 640 KB to 2.3 MB each, were also tried, and `sets.sh` does not make those figures: Pith comes out 14 to 17 percent smaller than xz, and 9 to 11 percent smaller than xz with its own trick for programs switched on.
 
 ## 5. What it cannot do
 

@@ -26,19 +26,21 @@ Tried in 12.1 and dropped: fetching the model's tables early (no gain) and a sec
 - [x] 17. Files that are packed already: open a PNG, a ZIP or a Word file, pack what is inside, and put the first file back byte for byte. The 24 Kodak photos as PNG come out 34 percent smaller, a Mac screenshot more than half, ZIP and Word files about a quarter `[fable]`
 - [ ] 18. JPEG, MP3 and MP4. They have thrown away what is easy to pack, so half is out of reach. Take what is left. JPEG is done in 18.0: a fifth off, byte for byte. MP3 and MP4 are still to do `[fable]`
 - [ ] 19. A 30 GB scan, packed and unpacked from start to finish, with the time and memory written down `[sonnet]`
-- [ ] 20. Half or better on a public test set for each kind of raw file: 3D, songs, pictures, film, programs, tables and text `[fable]`
+- [x] 20. Half or better on a public test set for each kind of raw file: 3D, songs, pictures, film, programs, tables and text `[fable]`
 
-Where 20 stands, from the results already in [the whitepaper](whitepaper.md). The percent is how much smaller the files got.
+Where 20 stands, from the results in [the whitepaper](whitepaper.md). The percent is how much smaller the whole set got.
 
-| Kind | Measured on | Smaller by | Left to do |
-|---|---|---:|---|
-| Text | The four books and plays in the Canterbury corpus | 73% | Nothing on this set |
-| Pictures | The 24 Kodak photos | 64% | Nothing on this set |
-| Songs | Four public recordings | 75% | A wider set with loud and noisy ones, which can stay under half |
-| 3D | Three NASA models and one of ours | 88% | A public test set |
-| Film | One five second clip | 60% | A public test set |
-| Tables | One spreadsheet, `kennedy.xls` | 98% | A public test set with more than one table |
-| Programs | Six programs from macOS and Linux | Not written down | A public test set |
+| Kind | Measured on | Smaller by |
+|---|---|---:|
+| 3D | The first model in each of the 95 folders of NASA's 3D print models | 92% |
+| Tables | The four in the Canterbury and Silesia corpora | 84% |
+| Programs | The three in the same two | 75% |
+| Film | Four public test clips | 74% |
+| Text | The four books and plays in the Canterbury corpus | 73% |
+| Songs | The first minute of 37 classical works | 70% |
+| Pictures | The 24 Kodak photos | 64% |
+
+That is every total, not every file. A star catalogue, `sao`, gives up 36%, and a loud march 40%. Still open from this: loud and noisy music, 3D models written as text (xz is ahead there), and one song where FLAC is ten points ahead.
 
 ## The road to 100
 
