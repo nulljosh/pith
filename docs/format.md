@@ -1,6 +1,6 @@
 # The Pith File Format
 
-Versions 11 to 13. This is a draft: it describes the container, stored blocks and sorted blocks in full. The other block kinds are listed in section 9 and not yet described. Where this text and `src/` disagree, `src/` and the files in `tests/frozen` are right, and this text has a bug.
+Versions 11 to 13. This is a draft: it describes the container, stored blocks, sorted blocks, and the unsorted blocks used for programs and other binary files. The other block kinds are listed in section 10 and not yet described. Where this text and `src/` disagree, `src/` and the files in `tests/frozen` are right, and this text has a bug.
 
 `tools/unpith.py` is a second reader, in Python, written to this text. It shares no code with `src/`.
 
@@ -38,7 +38,7 @@ A writer stores a block, unpacked, unless the payload is more than 4 bytes short
 
     payload = shape:varint rest
 
-`shape` is `width * 8 + kind`. A sorted block has one of these kinds:
+`shape` is `width * 8 + kind`. An unsorted block is described in section 9. A sorted block has one of these kinds:
 
 | kind | name    | width     | before the sort |
 |------|---------|-----------|-----------------|
@@ -203,13 +203,77 @@ To undo it, put `$` back at row `primary` to get the column `L`. Let `LF(row)` b
 
 **Lines.** The data is a run of entries: a byte `drop`, then the new bytes of a line, up to and including its newline (the last line may have none). A line is the first `len(above) - drop` bytes of the line above, then the new bytes. `len` does not count the newline. A `drop` of 255 shares nothing. The line above the first is empty. A `drop` below 255 that is more than `len(above)` is damage, and so is any result not exactly `raw` bytes long.
 
-## 9. Not yet described
+## 9. Unsorted blocks
+
+| kind | name  | width | before the model |
+|------|-------|-------|------------------|
+| 3    | x86   | 0     | call distances turned into places (9.1) |
+| 4    | ARM   | 0     | the same, for 64-bit ARM (9.1) |
+| 6    | other | 0     | nothing |
+
+There is no sort, so there is no `n` and no `primary`:
+
+    rest = first:varint  walk0[first]  walk1[...]
+
+Decode `raw` bytes from the two walks as in sections 4 and 5, with `n = raw` and the model of 9.2 in place of section 6. The two halves joined in file order are the data. Then, for kinds 3 and 4, undo 9.1.
+
+### 9.1 Calls
+
+**x86.** Set `i = 0`. While `i + 5 <= n`: if byte `i` is not `0xE8` or `0xE9`, add 1 to `i`. Otherwise let `p` be the four bytes after it. If `p[3]` is `0x00` or `0xFF`, let `v = p[0] * 65536 + p[1] * 256 + p[2]`, add `0x1000000` if `p[3]` is `0xFF`, and take away `i + 5`, modulo 2^32. Then `p[0]`, `p[1]`, `p[2]` are the three low bytes of `v`, lowest first, and `p[3]` is `0xFF` if `v & 0x1000000` is not 0, else 0. Either way, add 5 to `i`.
+
+**ARM.** For every `i` that is a multiple of 4 with `i + 4 <= n`, let `v` be the four bytes there, lowest first. If `v >> 26` is `0x25`, replace them with `0x94000000 | ((v - i / 4) & 0x3FFFFFF)`.
+
+### 9.2 The model for unsorted blocks
+
+Each walk has its own, sized by `m` as in section 5. "The bytes before", `last` and `second` are as in section 6, and `past` is the last eight of them as one number, the newest lowest. `at` is the number of bytes already decoded in this walk, and `byte[j]` is the `j`th of them, from 0. All estimates and correctors work as in 6.2 and 6.4.
+
+**The match.** `length` and `match` start at 0. When `length` is not 0, `likely` is `byte[match]`. A table `places` has 2^18 numbers, all 0. After each byte, with `at` now counting it:
+
+1. If `length` is not 0 and `byte[match]` is the new byte, add 1 to both `length` and `match`. Otherwise `length = 0`.
+2. If `at < 5`, stop here.
+3. Let `h = ((past mod 2^32) + ((past >> 32) & 255) * 0x1000193) * 0x9E3779B1 mod 2^32`, and `place = places[h >> 14]`.
+4. If `length` is 0 and `place` is not: `match = place`, then add 1 to `length` while `length < 400`, `length < match` and `byte[match - 1 - length] == byte[at - 1 - length]`.
+5. `places[h >> 14] = at`.
+
+**The six contexts.** Let `c = past mod 2^32` and `r = at mod 4`:
+
+    h[0] = c & 0xFFFF
+    h[1] = c
+    h[2] = (c >> 8) & 0xFFFF
+    h[3] = last + r * 256 + (c >> 24) * 65536
+    h[4] = (c >> 24) + (past >> 56) * 256 + r * 65536
+    h[5] = (c & 0xF0F0F0F0) * 7 + ((past >> 32) & 0xF0)
+
+Then each `h[k]` becomes `(h[k] + k * 0x3C6EF372) * 0x9E3779B1 mod 2^32`.
+
+**Buckets.** Each context has its own table of `2^B` buckets, where `B` is the smallest number from 10 up with `4 * 2^B >= 2m`, at most 17. A bucket is a 16-bit check, at first 0, and estimates numbered 1 to 15. A byte is read top bit first in two halves of four, as in 6.6, with `node` and `leaf` as there. At the start of each half, for each `k`:
+
+    x = (h[k] + j * 0xD6E8FEB9) * 0x85EBCA6B mod 2^32      j is 0 in the first half, node in the second
+    x = x ^ (x >> 15)
+    i = (x * 0x9E3779B1 mod 2^32) >> (32 - B)
+    check = (x | 1) mod 65536
+
+If bucket `i` has this check, use it. Else if bucket `i ^ 1` has it, use that. Else let `a` be bucket `i` and `b` bucket `i ^ 1`. If estimate 1 of `b` has a smaller `seen` than estimate 1 of `a`, take `b`. Otherwise take `a`, and set the `seen` of estimate 1 of `b` to `(seen + 1) >> 1`. Empty the taken bucket (all estimates fresh) and give it the check.
+
+**One bit**, at position `shift` (7 down to 0). The bit is `matching` if there is a `likely` and `(likely + 256) >> (shift + 1) == node`. The eight estimates are:
+
+1. to 6. estimate `leaf` of each context's bucket
+7. of a table at `last * 256 + node`
+8. if `matching`, of a table at `reach * 2 + b`, where `b` is bit `shift` of `likely`. Else a fresh one, thrown away after this bit
+
+`reach` is `length` below 16, `16 + (length - 16) / 4` below 32, `20 + length / 40` below 400, and else 31. `trust` is 0 if not `matching`. Otherwise it is 1 while `length < 8`, 2 while `length < 24`, and then 3.
+
+There are two sets of eight weights: one picked by `node + 256 * trust`, one by `second * 8 + shift`. Every weight starts at 14000. With `x[i] = stretch` of estimate `i`, each set gives `p = squash((sum of (w[i] >> 4) * x[i]) >> 12)`. Call the two answers `p1` and `p2`. Add their stretches, halve that sum rounding toward zero, and squash it. A corrector with 1024 contexts refines the result in context `node + 256 * trust`, and the bit is read.
+
+To learn it, each set, with its own `p` of `p1` or `p2` and `err = bit * 65536 - p`, does `w[i] += (x[i] * err) >> 14` and holds `w[i]` to -1048576..1048576. Then the eight estimates and the corrector learn the bit.
+
+## 10. Not yet described
 
 | what | shape | source |
 |------|-------|--------|
-| x86 and ARM programs | kinds 3 and 4 | `src/calls.hpp`, `src/direct.hpp` |
-| other binary files | kind 6, width 0 | `src/direct.hpp` |
 | meshes (version 13) | kind 6, width 1 (STL) or 2 (PLY) | `src/mesh.hpp` |
 | deep blocks (version 12 and up) | kind 7 | `src/deep.hpp` |
+| sound, pictures, film (versions 14 to 16) | kind 6, widths 3 to 5 | `src/sound.hpp`, `src/picture.hpp`, `src/film.hpp` |
+| files packed already, and JPEG (versions 17 and 18) | kind 6, widths 6 and 7 | `src/packed.hpp`, `src/jpeg.hpp` |
 
 How a writer picks a shape and cuts a file into blocks is its own choice and not part of the format.
