@@ -34,7 +34,7 @@ print(sorted(ds, key=lambda x: ([int(n) for n in x[0].split("iOS-")[1].split("-"
         xcrun simctl ui "$d" appearance "$look"
         xcrun simctl launch "$d" $id "$@"
         sleep "$wait"
-        xcrun simctl io "$d" screenshot "$out/$name/$shot.png"
+        xcrun simctl io "$d" screenshot --type=jpeg "$out/$name/$shot.jpg"   # the store refuses transparency
         xcrun simctl terminate "$d" $id
     }
     picture 1-empty light 8
