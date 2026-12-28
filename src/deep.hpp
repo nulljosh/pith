@@ -171,6 +171,12 @@ struct DeepModel {
             step(w + k, _mm_unpacklo_epi16(low, high));
             step(w + k + 4, _mm_unpackhi_epi16(low, high));
         }
+#elif defined(__ARM_NEON)
+        const int32x4_t most = vdupq_n_s32(kMostWeight), least = vdupq_n_s32(-kMostWeight);
+        for (int k = 0; k < kInputs; k += 4) {
+            const int32x4_t by = vrshrq_n_s32(vmull_n_s16(vld1_s16(x + k), err), 12);  // rounds as the others do
+            vst1q_s32(w + k, vmaxq_s32(least, vminq_s32(most, vaddq_s32(vld1q_s32(w + k), by))));
+        }
 #else
         for (int k = 0; k < kInputs; k++) {
             const int32_t to = w[k] + ((int32_t(x[k]) * err + (1 << 11)) >> 12);

@@ -520,6 +520,26 @@ int main() {
         four_ok = four_ok && std::equal(w, w + inputs, want);
     }
     check(four_ok, "the program model adds up the same four at a time");
+    // The same for the small mode, whose misses are never more than 16384.
+    bool deep_four_ok = true;
+    const int deep_inputs = pith::DeepModel::kInputs, deep_heaviest = pith::DeepModel::kMostWeight;
+    for (int iter = 0; iter < 20000; iter++) {
+        alignas(16) int32_t w[deep_inputs];
+        alignas(16) int16_t x[deep_inputs];
+        int32_t want[deep_inputs];
+        const int err = iter % 5 ? int(dice() % 32769) - 16384 : dice() % 2 ? 16384 : -16384;
+        int64_t sum = 0;
+        for (int k = 0; k < deep_inputs; k++) {
+            w[k] = iter % 4 ? int(dice() % uint32_t(2 * deep_heaviest + 1)) - deep_heaviest : dice() % 2 ? deep_heaviest : -deep_heaviest;
+            x[k] = int16_t(iter % 3 ? int(dice() % 6143) - 3071 : dice() % 2 ? 3071 : -3071);
+            sum += int64_t(w[k] >> 4) * x[k];
+            want[k] = std::max(-deep_heaviest, std::min(deep_heaviest, w[k] + ((x[k] * err + (1 << 11)) >> 12)));
+        }
+        deep_four_ok = deep_four_ok && pith::DeepModel::blend(w, x) == pith::squash(int(sum >> 12));
+        pith::DeepModel::lean(w, x, int16_t(err));
+        deep_four_ok = deep_four_ok && std::equal(w, w + deep_inputs, want);
+    }
+    check(deep_four_ok, "the small mode adds up the same four at a time");
 
     // The small mode. Lines from a made-up log, so words, columns and long
     // repeats all come up, and a word list, since text is what it is for.
