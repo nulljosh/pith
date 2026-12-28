@@ -54,7 +54,7 @@ Run `./pith` on its own, or `./pith tui <folder>`. Move with the arrow keys and 
 pith c <in> <out>            # compress a file or a folder
 pith d <in> <out>            # decompress
 pith r <in> <out>            # save what is whole in a damaged file
-pith ls <in>                 # list a packed folder
+pith ls <in> [folder]        # list a packed folder, or one folder in it
 pith cat <in> <name>         # print one file from a packed folder
 pith bench <files>           # size and speed against gzip -6
 ```
@@ -76,6 +76,7 @@ You can also read a packed folder without unpacking it:
 
 ```sh
 pith ls photos.pith                          # every name in it
+pith ls photos.pith photos/deep              # only what is right inside one folder
 pith cat photos.pith photos/notes.txt        # one file, to stdout
 ```
 

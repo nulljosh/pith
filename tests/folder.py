@@ -128,6 +128,14 @@ def main():
             check(r.returncode == 0 and names == sorted(m.name for m in members), f"ls names everything: {packed}")
             wrong = [n for n, body in files.items() if pith("cat", packed, n).stdout != body]
             check(not wrong, f"cat gives each file: {packed} {wrong}")
+        for folder in "photos", "photos/deep/", "photos/empty":
+            r = pith("ls", "photos.pith", folder)
+            names = sorted(n.rstrip("/") for n in r.stdout.decode().splitlines())
+            check(r.returncode == 0 and names == sorted(m.name for m in members if os.path.dirname(m.name) == folder.rstrip("/")), f"ls lists one folder: {folder}")
+        r = pith("ls", "photos.pith", "photos/not here")
+        check(r.returncode == 1 and not r.stdout and b"is not in there" in r.stderr, "ls says when a folder is not there")
+        r = pith("ls", "photos.pith", "photos/notes.txt")
+        check(r.returncode == 1 and not r.stdout and b"is not a folder" in r.stderr, "ls does not list a file")
         r = pith("cat", "photos.pith", "photos/not here")
         check(r.returncode == 1 and not r.stdout and b"is not in there" in r.stderr, "cat says when a file is not there")
         r = pith("cat", "photos.pith", "photos/deep")

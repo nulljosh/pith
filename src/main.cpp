@@ -65,11 +65,24 @@ static int repair(const std::string& from, const std::string& to, int threads) {
     return got.lost > 0 ? 1 : 0;
 }
 
-// The names in a packed folder.
-static int ls(const char* path, int threads) {
+// The names in a packed folder: all of them, or what is right inside `folder`.
+static int ls(const char* path, const char* folder, int threads) {
+    std::string want = folder ? folder : "";
+    if (!want.empty() && want.back() == '/') want.pop_back();
+    const std::string inside = want + "/";
+    bool found = !folder, file = false;
     std::vector<std::string> names;
-    look(path, threads, [&](const std::string& name, char, uint64_t) { return names.push_back(name), false; },
+    look(path, threads,
+         [&](const std::string& name, char type, uint64_t) {
+             if (!folder) names.push_back(name);
+             else if (name == inside) found = true;
+             else if (name == want) file = type != '5';
+             else if (name.compare(0, inside.size(), inside) == 0 && name.find('/', inside.size()) >= name.size() - 1) names.push_back(name);
+             return false;
+         },
          [](const uint8_t*, size_t) {});
+    if (file) throw std::runtime_error(want + " is not a folder");
+    if (!found) throw std::runtime_error(want + " is not in there");
     std::sort(names.begin(), names.end());
     for (const std::string& name : names) printf("%s\n", printable(name).c_str());
     if (fflush(stdout) != 0) throw std::runtime_error("cannot finish writing -");
@@ -99,7 +112,7 @@ static int usage(FILE* to = stderr) {
             "       pith c [options] <in> <out>   compress a file or a folder\n"
             "       pith d [options] <in> <out>   decompress\n"
             "       pith r [options] <in> <out>   save what is whole in a damaged file\n"
-            "       pith ls [options] <in>        list a packed folder\n"
+            "       pith ls [options] <in> [folder]  list a packed folder, or one folder in it\n"
             "       pith cat [options] <in> <name>  print one file from a packed folder\n"
             "       pith bench [options] <files>  compare against gzip -6\n"
             "options: -b <MiB>  block size, 1 to 64 (default 16)\n"
@@ -144,7 +157,7 @@ int main(int argc, char** argv) {
     }
     try {
         if (cmd == "bench" && a < argc) return bench(argc - a, argv + a, block, threads, small);
-        if (cmd == "ls" && argc - a == 1) return ls(argv[a], threads);
+        if (cmd == "ls" && (argc - a == 1 || argc - a == 2)) return ls(argv[a], argc - a == 2 ? argv[a + 1] : nullptr, threads);
         if (cmd == "cat" && argc - a == 2) return cat(argv[a], argv[a + 1], threads);
         if (argc - a != 2) return usage();
         if (cmd == "r") return repair(argv[a], argv[a + 1], threads);

@@ -17,7 +17,7 @@ pith \- compress files from the middle outward
 .RI [ options ] " in out"
 .br
 .B pith ls
-.RI [ options ] " in"
+.RI [ options ] " in " [ folder ]
 .br
 .B pith cat
 .RI [ options ] " in name"
@@ -71,6 +71,9 @@ The exit status is 1 if anything was lost.
 .TP
 .B ls
 List the names in a packed folder, without unpacking it.
+With
+.IR folder ,
+list only what is right inside that one.
 .TP
 .B cat
 Write one file from a packed folder to standard output.
