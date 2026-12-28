@@ -28,6 +28,18 @@ Tried in 12.1 and dropped: fetching the model's tables early (no gain) and a sec
 - [ ] 19. A 30 GB scan, packed and unpacked from start to finish, with the time and memory written down `[sonnet]`
 - [ ] 20. Half or better on a public test set for each kind of raw file: 3D, songs, pictures, film, programs, tables and text `[fable]`
 
+Where 20 stands, from the results already in [the whitepaper](whitepaper.md). The percent is how much smaller the files got.
+
+| Kind | Measured on | Smaller by | Left to do |
+|---|---|---:|---|
+| Text | The four books and plays in the Canterbury corpus | 73% | Nothing on this set |
+| Pictures | The 24 Kodak photos | 64% | Nothing on this set |
+| Songs | Four public recordings | 75% | A wider set with loud and noisy ones, which can stay under half |
+| 3D | Three NASA models and one of ours | 88% | A public test set |
+| Film | One five second clip | 60% | A public test set |
+| Tables | One spreadsheet, `kennedy.xls` | 98% | A public test set with more than one table |
+| Programs | Six programs from macOS and Linux | Not written down | A public test set |
+
 ## The road to 100
 
 - [ ] 25. Joshua Tree app: pith as a system archiver on the i386 and Pi builds. The Pi packs several files as one; folders inside folders and the i386 build are left `[opus]`
