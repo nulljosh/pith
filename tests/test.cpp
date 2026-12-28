@@ -1222,6 +1222,23 @@ int main() {
     }
     const std::vector<uint8_t> png_packed = pith::compress(png_three.data(), png_three.size()), zip_packed = pith::compress(zip_file.data(), zip_file.size());
 
+    // A binary glTF with that PNG wrapped round it: the picture is opened too.
+    std::string skin = "{\"asset\":{\"version\":\"2.0\"},\"images\":[{\"bufferView\":0,\"mimeType\":\"image/png\"}]}";
+    while (skin.size() % 4) skin += ' ';
+    std::vector<uint8_t> wrapped = {'g', 'l', 'T', 'F', 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'J', 'S', 'O', 'N'};
+    wrapped.insert(wrapped.end(), skin.begin(), skin.end());
+    const size_t png_room = (png_three.size() + 3) / 4 * 4, bin = wrapped.size();
+    wrapped.insert(wrapped.end(), {0, 0, 0, 0, 'B', 'I', 'N', 0});
+    wrapped.insert(wrapped.end(), png_three.begin(), png_three.end());
+    wrapped.resize(bin + 8 + png_room, 0);
+    pith::mesh::set32(wrapped.data() + 8, uint32_t(wrapped.size()));
+    pith::mesh::set32(wrapped.data() + 12, uint32_t(skin.size()));
+    pith::mesh::set32(wrapped.data() + bin, uint32_t(png_room));
+    const std::vector<uint8_t> wrapped_packed = pith::compress(wrapped.data(), wrapped.size());
+    check(wrapped_packed[4] == pith::kJpegVersion && wrapped_packed[18] == pith::kPackedCode && wrapped_packed.size() < wrapped.size() &&
+              pith::decompress(wrapped_packed.data(), wrapped_packed.size()) == wrapped,
+          "the picture in a binary glTF is opened up and goes back byte for byte");
+
     // Every machine must write the same bytes, or a file packed on one would not
     // open on another. These were made on an Intel Mac. They change only when
     // the format does.
