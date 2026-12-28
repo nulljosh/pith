@@ -1,21 +1,23 @@
 # App Review notes: Pith on iPhone and iPad
 
-For the Notes field of App Review Information in App Store Connect. Paste the text below the line, and keep it in step with the app.
+What App Review was sent on 28 December 2026, for version 17.0.0, after it asked for more information (guideline 2.1). The same text is in the Notes field in App Store Connect. Keep it in step with the app.
+
+The recording is made on GitHub by the `walkthrough` workflow (on the branch of that name), in the iOS Simulator. Apple asked for one from a physical device, and the notes say plainly that this one is not. If they ask again, record it on a real iPhone.
+
+After answering, the rejected item has to be marked as resolved before the version can be sent again: `asc review items update --id ITEM_ID --resolved true`, then `asc review submissions-submit`.
 
 ---
 
-**Purpose and audience (item 2).** Pith makes files smaller and gets them back exactly, byte for byte. You choose a file (or a folder) from the Files app, Pith packs it to a `.pith` file, or unpacks a `.pith` file again. It is for anyone who wants to save space on a phone or share files more easily. Results are saved in the Files app, in the Pith folder.
+Screen recording: attached. It was recorded in the iOS Simulator (iPhone 17 Pro, iOS 26.2), not on a physical device. If you need one from a physical device, please tell us and we will make it. It starts at launch and shows the usual flow: choosing a text file and a picture, packing them, sharing a result, unpacking a .pith file back to the original, and clearing the list. There is no account, sign-in, account deletion, user-generated content or paid content, so none of those appear.
 
-**Setup and main features (item 3).** No account, login or sample file is needed. To test: open Pith, tap "Choose Files", pick any file or folder from the Files app, and wait for it to finish. It shows the size ratio and a Share button. To unpack, pick a `.pith` file the same way. The "Smallest" switch packs more slowly for a smaller result.
+Purpose and audience: Pith makes files smaller without losing anything. It is for people who want to store or send text, documents, pictures or uncompressed audio in less space and get exactly the same file back. A packed file unpacks byte for byte.
 
-**External services (item 4).** None. Packing and unpacking run entirely on the device, in the app's own code. The app makes no network requests and uses no analytics, ads or third-party SDKs.
+How to use it: no setup, login or sample files are needed. Open the app, tap Choose Files and pick any file or folder. The result is saved in the Files app under On My iPhone, Pith. Tap the share button to send it. Choose a .pith file the same way to unpack it. Smallest trades speed for a slightly smaller result.
 
-**Regional differences (item 5).** The app works the same in every region. It has no region-specific features or content, and all text is in English.
+External services: none. All work happens on the device. The app makes no network connections and has no analytics, advertising, sign-in, payment, data provider or AI service, and no third-party SDKs.
 
-**Regulated industry or protected material (item 6).** Not applicable. The app is not in a regulated industry and includes no third-party protected material.
+Regional differences: none. The app works the same everywhere.
 
-**In-App Purchase (item 7).** None. The app has no purchases, subscriptions or paid features.
+Regulated industry or protected third-party material: none. The compression code is our own.
 
-**Account features.** None: no account creation, login, or user-generated content.
-
-**Screen recording (item 1).** To be recorded on a physical iPhone or iPad running the latest iOS, starting from launching the app, then choosing a file, packing it, and unpacking the result. Attach it in App Store Connect; it is not part of this file.
+In-App Purchase: none. The app has nothing to buy.
