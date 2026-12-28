@@ -13,6 +13,11 @@
 #include <new>
 #include <stdexcept>
 #include <vector>
+#if defined(__SSE2__)
+#include <emmintrin.h>
+#elif defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
 
 namespace pith {
 
@@ -119,10 +124,23 @@ struct Mixer {
     // Move the weights toward the inputs that were right.
     void learn(int bit) {
         const int err = (bit << 16) - pr;
-        for (int i = 0; i < N; i++) {
-            w[i] += (x[i] * err) >> kRate;
-            src[i]->update(bit);
+        int i = 0;
+#if defined(__SSE2__)
+        // SSE2 only multiplies 16 bits at a time and err has 17, so x * err is
+        // 4x * (err >> 2) + x * (err & 3).
+        const __m128i e = _mm_set1_epi32(((err >> 2) & 0xFFFF) | (err & 3) << 16), low = _mm_set1_epi32(0xFFFF);
+        for (; i + 4 <= N; i += 4) {
+            const __m128i in = _mm_loadu_si128(reinterpret_cast<const __m128i*>(x + i));
+            const __m128i both = _mm_or_si128(_mm_and_si128(_mm_slli_epi32(in, 2), low), _mm_slli_epi32(in, 16));
+            __m128i* v = reinterpret_cast<__m128i*>(w + i);
+            _mm_storeu_si128(v, _mm_add_epi32(_mm_loadu_si128(v), _mm_srai_epi32(_mm_madd_epi16(both, e), kRate)));
         }
+#elif defined(__ARM_NEON)
+        for (; i + 4 <= N; i += 4)
+            vst1q_s32(w + i, vaddq_s32(vld1q_s32(w + i), vshrq_n_s32(vmulq_n_s32(vld1q_s32(x + i), err), kRate)));
+#endif
+        for (; i < N; i++) w[i] += (x[i] * err) >> kRate;
+        for (Prob* p : src) p->update(bit);
     }
 };
 
