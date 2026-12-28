@@ -169,11 +169,15 @@ class FolderInput {
         return !finder.find(b, n).empty() || finder.left > 0;
     }
 
-    // A PNG, ZIP or gzip file, going by how it starts.
+    // A PNG, ZIP or gzip file, or a 3D model with pictures in it, going by how it
+    // starts. A model names its pictures further in than the others need.
     static bool holds_packed(const std::filesystem::path& p) {
-        uint8_t b[4096] = {0};
-        const size_t n = start_of(p, b);
-        return pith::packed::begins(b, n);
+        FILE* in = fopen(p.c_str(), "rb");
+        if (!in) throw std::runtime_error("cannot open " + p.string());
+        std::vector<uint8_t> b(size_t(1) << 20);
+        const size_t n = fread(b.data(), 1, b.size(), in);
+        fclose(in);
+        return pith::packed::begins(b.data(), n);
     }
 
     static bool looks_like_text(const std::filesystem::path& p) {
@@ -214,7 +218,7 @@ class FolderInput {
             if (!sounds && kind == ".wav") sounds = holds_sound(at);
             if (!pictures && (kind == ".bmp" || kind == ".ppm" || kind == ".pgm")) pictures = holds_picture(at);
             if (!films && kind == ".y4m") films = holds_film(at);
-            if (!packs && (kind == ".png" || kind == ".zip" || kind == ".docx" || kind == ".xlsx" || kind == ".pptx" || kind == ".gz" || kind == ".jpg" || kind == ".jpeg")) packs = holds_packed(at);
+            if (!packs && (kind == ".png" || kind == ".zip" || kind == ".docx" || kind == ".xlsx" || kind == ".pptx" || kind == ".gz" || kind == ".jpg" || kind == ".jpeg" || kind == ".glb")) packs = holds_packed(at);
             const std::string sorted = kind + std::string(1, '\0') + at.filename().string() + std::string(1, '\0') + name;
             if (it.size >= kBig) it.group = "3" + name, it.order = "4" + sorted;
             else if (looks_like_text(at)) it.order = "2" + sorted;  // with the links

@@ -54,7 +54,7 @@ That is every total, not every file. A star catalogue, `sao`, gives up 36%, and 
 
 ## The road to 1000
 
-- [ ] 200. The rest of 3D: glTF, OBJ, point clouds and the pictures wrapped round them `[fable]`
+- [ ] 200. The rest of 3D: glTF, OBJ, point clouds and the pictures wrapped round them. PNG and JPEG pictures inside a binary glTF are now opened up, not measured yet. Left: the shapes themselves in glTF, OBJ and point clouds `[fable]`
 - [ ] 300. A proof, machine checked, that unpack(pack(x)) = x for every input. Begun: `make test` checks one step of the arithmetic coder for every chance a model can give, that steps and program calls are undone, and that every number sound and pictures can write is read back. Left: the bytes the coder writes, the models, the sort, columns and sorted lines, the meshes, the rest of sound and pictures and the file around them `[fable]`
 - [ ] 400. SIMD and GPU model, 100 MB a second. The models for programs and for `-s` blend their guesses and learn from the answers four or more at a time, on Intel and ARM, with the same bytes out; the program one, and learning for `-s` on ARM, are not timed yet. Each guess waits for the last answer, so the rest needs a new kind of block, cut into many short walks `[fable]`
 - [ ] 500. Learned contexts: the model picks its own tables per file, and still needs nothing shipped `[fable]`
