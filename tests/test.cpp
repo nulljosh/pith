@@ -196,6 +196,30 @@ int main() {
     }
     check(pair_ok, "steps are undone, for every pair of bytes");
 
+    // Columns only move bytes, and where to depends on the length and the width
+    // alone. So fill a block with the low half of each place, then the high half:
+    // if both come back, every byte went home, whatever the block holds. That is
+    // every width, with up to three whole records and some part records, not yet
+    // every length.
+    bool columns_ok = true;
+    pith::Shape columns;
+    columns.kind = pith::Shape::kColumns;
+    for (size_t w = 1; w <= pith::kMaxWidth; w++) {
+        columns.width = w;
+        for (size_t rows = 0; rows <= 3; rows++) {
+            for (size_t part : {size_t(0), size_t(1), w - 1}) {
+                if (part >= w) continue;
+                const size_t n = rows * w + part;
+                std::vector<uint8_t> in(n);
+                for (int shift : {0, 8}) {
+                    for (size_t i = 0; i < n; i++) in[i] = uint8_t(i >> shift);
+                    columns_ok = columns_ok && pith::restore(pith::arrange(in.data(), n, columns), columns, n) == in;
+                }
+            }
+        }
+    }
+    check(columns_ok, "columns are undone, for every width, up to three records");
+
     // Program calls. A change stays inside its own call and leaves what marks it
     // as one, and calls never overlap, so the way back finds the same ones. That
     // leaves one call, with every distance it can hold. Its place is added going
