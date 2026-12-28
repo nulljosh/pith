@@ -60,7 +60,7 @@
   <div class="rise">
     <div class="half" aria-hidden="true"><img src="toon/orange.webp?v=1" width="1280" height="1280" alt="" fetchpriority="high"></div>
     <div class="demo kinds" id="demo">
-      <div class="bar"><div class="tabs" id="kinds" role="tablist" aria-label="Kinds of file"><button type="button" id="kind-3d" data-id="3d" role="tab" aria-controls="stage" aria-selected="true">3D</button><button type="button" id="kind-song" data-id="song" role="tab" aria-controls="stage" aria-selected="false">Song</button><button type="button" id="kind-picture" data-id="picture" role="tab" aria-controls="stage" aria-selected="false">Picture</button><button type="button" id="kind-game" data-id="game" role="tab" aria-controls="stage" aria-selected="false">Game</button><button type="button" id="kind-film" data-id="film" role="tab" aria-controls="stage" aria-selected="false">Film</button><button type="button" id="kind-sheet" data-id="sheet" role="tab" aria-controls="stage" aria-selected="false">Spreadsheet</button><button type="button" id="kind-text" data-id="text" role="tab" aria-controls="stage" aria-selected="false">Text</button></div><button type="button" class="pause" id="pause">Pause</button></div>
+      <div class="bar"><div class="tabs" id="kinds" role="tablist" aria-label="Kinds of file"><button type="button" id="kind-3d" data-id="3d" role="tab" aria-controls="stage" aria-selected="true">3D</button><button type="button" id="kind-song" data-id="song" role="tab" aria-controls="stage" aria-selected="false">Song</button><button type="button" id="kind-picture" data-id="picture" role="tab" aria-controls="stage" aria-selected="false">Picture</button><button type="button" id="kind-png" data-id="png" role="tab" aria-controls="stage" aria-selected="false">PNG</button><button type="button" id="kind-game" data-id="game" role="tab" aria-controls="stage" aria-selected="false">Game</button><button type="button" id="kind-film" data-id="film" role="tab" aria-controls="stage" aria-selected="false">Film</button><button type="button" id="kind-sheet" data-id="sheet" role="tab" aria-controls="stage" aria-selected="false">Spreadsheet</button><button type="button" id="kind-text" data-id="text" role="tab" aria-controls="stage" aria-selected="false">Text</button></div><button type="button" class="pause" id="pause">Pause</button></div>
       <div class="show"><div class="stage" id="stage" role="tabpanel"></div>
         <p class="caption" id="caption" aria-hidden="true"></p>
         <div class="tally"><p class="was" id="was">1.22 MB</p><p class="pct"><b id="now">119 KB</b><span id="pct">90% smaller</span></p><p class="what" id="what">An orange, cut open. The colours are in the file.</p><div class="bars" id="sizes"><div class="" style="--w:100.0"><b>gzip</b><i></i><span>482 KB</span></div><div class="" style="--w:88.7"><b>zstd</b><i></i><span>428 KB</span></div><div class="" style="--w:77.6"><b>Brotli</b><i></i><span>374 KB</span></div><div class="" style="--w:73.1"><b>xz</b><i></i><span>352 KB</span></div><div class="us" style="--w:24.7"><b>pith</b><i></i><span>119 KB</span></div></div><p class="how" id="how" role="status"></p><a class="btn quiet" id="keep" hidden>Save the original</a></div>
@@ -73,7 +73,7 @@
 
 <section class="sec" id="results">
   <h2>What's left.</h2>
-  <p class="sub">JPEGs, MP3s and MP4s come packed already, so they barely move.</p>
+  <p class="sub">PNGs and Word files come packed already, so Pith opens them first. JPEGs, MP3s and MP4s barely move.</p>
   <div class="bars left" role="group" aria-label="How much of each file is left">
     <!-- kinds -->
       <div tabindex="0" style="--w:1.6" data-tip="1,029,744 bytes, 16,773 with pith, 49,124 with xz"><b>a spreadsheet<small>kennedy.xls</small></b><i></i><span>98% smaller</span></div>
@@ -82,7 +82,9 @@
       <div tabindex="0" style="--w:26.4" data-tip="152,089 bytes, 40,165 with pith, 46,487 with Brotli"><b>a book<small>alice.txt</small></b><i></i><span>74% smaller</span></div>
       <div tabindex="0" style="--w:30.1" data-tip="1,232,357 bytes, 370,359 with pith, 418,447 with FFV1"><b>a cartoon, as frames<small>gertie.y4m</small></b><i></i><span>70% smaller</span></div>
       <div tabindex="0" style="--w:36.0" data-tip="614,454 bytes, 221,285 with pith, 206,400 with JPEG XL"><b>a picture, as BMP<small>orange.bmp</small></b><i></i><span>64% smaller</span></div>
+      <div tabindex="0" style="--w:57.0" data-tip="390,113 bytes, 222,437 with pith, 206,400 with JPEG XL"><b>a PNG<small>orange.png</small></b><i></i><span>43% smaller</span></div>
       <div tabindex="0" style="--w:60.5" data-tip="529,244 bytes, 320,004 with pith, 331,963 with FLAC"><b>a song, as WAV<small>march.wav</small></b><i></i><span>40% smaller</span></div>
+      <div tabindex="0" style="--w:77.9" data-tip="13,724 bytes, 10,688 with pith, 13,152 with Brotli"><b>a Word file<small>paper.docx</small></b><i></i><span>22% smaller</span></div>
       <div tabindex="0" style="--w:96.7" data-tip="1,711,330 bytes, 1,655,085 with pith, 1,683,455 with Brotli"><b>an MP4<small>gertie.mp4</small></b><i></i><span>3.3% smaller</span></div>
       <div tabindex="0" style="--w:98.3" data-tip="3,836,156 bytes, 3,769,068 with pith, 3,787,626 with Brotli"><b>an MP3<small>march.mp3</small></b><i></i><span>1.7% smaller</span></div>
       <div tabindex="0" style="--w:99.5" data-tip="267,081 bytes, 265,768 with pith, 266,784 with gzip"><b>a JPEG photo<small>orange.jpg</small></b><i></i><span>0.5% smaller</span></div>
@@ -156,6 +158,7 @@
   <div class="list">
     <details class="spec"><summary>Results</summary><dl>
       <div><dt>English text</dt><dd>16 to 19 percent smaller than xz, and smaller than bzip2 on every file.</dd></div>
+      <div><dt>PNG, ZIP, Word</dt><dd>Opened, packed and put back byte for byte. The 24 Kodak photos as PNG come out 34 percent smaller.</dd></div>
       <div><dt>Spreadsheet</dt><dd><code>kennedy.xls</code>: 16,773 bytes. bzip2 needs 130,280.</dd></div>
       <div><dt>Speed</dt><dd>Packs 3 to 4 MB a second on one core. Small files use two cores, and files over 16 MiB use four. gzip is far quicker.</dd></div>
       <div><dt>Smallest</dt><dd><code>-s</code> takes about ten times as long. Text comes out 9 percent smaller again, and it beats xz on all 12 files of the Silesia corpus.</dd></div>
@@ -193,13 +196,13 @@
   <p class="fine">Pith 15 &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC &middot; <a href="/privacy">Privacy</a></p>
   <div class="word-band" aria-hidden="true"><canvas class="word-canvas"></canvas></div>
 </footer>
-<script src="demos/list.js?v=11" defer></script>
-<script src="demos.js?v=19" defer></script>
+<script src="demos/list.js?v=12" defer></script>
+<script src="demos.js?v=20" defer></script>
 <script src="motion.js?v=3" defer></script>
 <script src="juice.js?v=6" defer></script>
 <script src="talk.js?v=15" defer></script>
 <script src="footer-band.js?v=2" defer></script>
-<script src="try.js?v=6" defer></script>
+<script src="try.js?v=7" defer></script>
 <script src="page.js?v=9" defer></script>
 </body>
 </html>

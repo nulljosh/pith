@@ -683,6 +683,44 @@ window.PITH_DEMOS = [
   ]
  },
  {
+  "id": "png",
+  "name": "PNG",
+  "file": "orange.png",
+  "show": "picture",
+  "what": "The same orange as a PNG, which is packed already. Pith opens it first.",
+  "alt": "A ridged orange beside the same fruit cut in half",
+  "raw": 390113,
+  "gzip": 390251,
+  "xz": 390200,
+  "pith": 222437,
+  "rivals": [
+   [
+    "gzip",
+    390251
+   ],
+   [
+    "zstd",
+    390135
+   ],
+   [
+    "Brotli",
+    390118
+   ],
+   [
+    "xz",
+    390200
+   ],
+   [
+    "WebP",
+    252316
+   ],
+   [
+    "JPEG XL",
+    206400
+   ]
+  ]
+ },
+ {
   "id": "game",
   "name": "Game",
   "file": "hohohorde.wasm",
