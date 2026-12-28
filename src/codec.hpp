@@ -632,8 +632,8 @@ inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare,
                                        bool meshes, const std::vector<sound::Run>* sounds,
                                        const std::vector<picture::Run>* pictures, const std::vector<film::Run>* films,
                                        bool packs) {
-    // A PNG, ZIP or gzip file is opened up, if that comes out smaller than leaving it alone.
-    if (packs && packed::begins(s, n)) {
+    // PNG, ZIP and gzip files are opened up, if that comes out smaller than leaving them alone.
+    if (packs) {
         Progress work(progress, uint64_t(small ? kSmallWork : 4) * n);
         std::vector<uint8_t> usual = pack_block(s, n, spare, &work, small, meshes, sounds, pictures, films, false);
         std::vector<uint8_t> out = pack_packed(s, n, small);
@@ -995,7 +995,7 @@ inline bool may_hold_meshes(const uint8_t* s, size_t n) {
 template <class Read, class Write>
 void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threads = 0, Progress* progress = nullptr,
                  bool small = false, bool meshes_inside = false, bool sounds_inside = false, bool pictures_inside = false,
-                 bool films_inside = false) {
+                 bool films_inside = false, bool packs_inside = false) {
     if (block == 0 || block > kMaxBlock) throw std::runtime_error("bad block size");
     size_t workers = worker_count(threads, small ? std::max(block, kDeepWeight) : block, size_t(-1));
     // The first block says which version this is, so the head waits for it.
@@ -1057,7 +1057,7 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
             raw.push_back(std::move(b));
         }
         if (raw.empty()) break;
-        if (!begun) packs = packed::begins(raw[0].data(), raw[0].size());
+        if (!begun) packs = packs_inside || packed::begins(raw[0].data(), raw[0].size());
         if (!begun)
             begin(meshes_inside || may_hold_meshes(raw[0].data(), raw[0].size()), sounds_inside || !heard[0].empty(),
                   pictures_inside || !shown[0].empty(), films_inside || !played[0].empty());
@@ -1203,7 +1203,7 @@ inline std::vector<uint8_t> decompress(const uint8_t* p, size_t n, int threads =
 inline std::vector<uint8_t> pack_packed(const uint8_t* s, size_t n, bool small) {
     std::vector<uint8_t> recipe, data, out;
     if (!packed::open_file(s, n, recipe, data) || !packed::whole(s, n, recipe, data)) return out;
-    const std::vector<uint8_t> how = compress(recipe.data(), recipe.size(), kDefaultBlock, 1);
+    const std::vector<uint8_t> how = compress(recipe.data(), recipe.size(), kDefaultBlock, 1, nullptr, small);
     const std::vector<uint8_t> what = compress(data.data(), data.size(), kDefaultBlock, 1, nullptr, small);
     put_varint(out, kPackedCode);
     put_varint(out, uint32_t(how.size()));
@@ -1227,7 +1227,7 @@ inline std::vector<uint8_t> unpack_packed(Cursor& in, size_t n) {
     const size_t first = in.varint();
     if (first > size_t(in.end - in.p)) damaged();
     const std::vector<uint8_t> recipe = unfold(in.p, first);
-    std::vector<uint8_t> out = packed::close_file(recipe.data(), recipe.size(), unfold(in.p + first, size_t(in.end - in.p) - first));
+    std::vector<uint8_t> out = packed::close_file(recipe.data(), recipe.size(), unfold(in.p + first, size_t(in.end - in.p) - first), n);
     if (out.size() != n) damaged();
     return out;
 }

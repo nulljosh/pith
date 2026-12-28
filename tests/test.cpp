@@ -978,19 +978,93 @@ int main() {
           pith::decompress(big_packed.data(), big_packed.size(), 1) == big_film && pith::decompress(big_packed.data(), big_packed.size(), 8) == big_film,
           "a film in two parts is the same on one thread and on many");
 
+    // Files that are packed already. The deflate inside them is written by
+    // Pith's own copy of zlib's choices, so no library has a say.
+    auto deflate_as = [](const std::vector<uint8_t>& plain, int level) {
+        pith::deflate::Stream st;
+        st.plain = plain;
+        st.tokens = pith::deflate::guess(plain.data(), plain.size(), level, false);
+        pith::deflate::Block empty, whole;
+        whole.type = 1, whole.last = 1, whole.tokens = uint32_t(st.tokens.size());
+        st.blocks = {empty, whole};  // an empty stored block, as a flush leaves
+        std::vector<uint8_t> out;
+        pith::deflate::close(st, out);
+        return out;
+    };
+    auto make_png = [&](size_t w, size_t h, size_t channels, uint8_t png_three) {
+        std::vector<uint8_t> raw;
+        for (size_t y = 0; y < h; y++) {
+            raw.push_back(uint8_t(y % 5));
+            for (size_t x = 0; x < w * channels; x++) raw.push_back(uint8_t((x / 7 + y / 3) * 5 + (x % 11 == 0)));
+        }
+        std::vector<uint8_t> z = {0x78, 0x9c}, d = deflate_as(raw, 6);
+        z.insert(z.end(), d.begin(), d.end());
+        pith::packed::put_be32(z, pith::packed::adler(raw));
+        std::vector<uint8_t> f = {137, 80, 78, 71, 13, 10, 26, 10};
+        auto chunk = [&](const char* kind, const uint8_t* p, size_t n) {
+            pith::packed::put_be32(f, uint32_t(n));
+            const size_t from = f.size();
+            f.insert(f.end(), kind, kind + 4);
+            f.insert(f.end(), p, p + n);
+            pith::packed::put_be32(f, pith::packed::crc(&f[from], n + 4));
+        };
+        std::vector<uint8_t> head;
+        pith::packed::put_be32(head, uint32_t(w)), pith::packed::put_be32(head, uint32_t(h));
+        head.insert(head.end(), {8, png_three, 0, 0, 0});
+        chunk("IHDR", head.data(), head.size());
+        chunk("IDAT", z.data(), z.size() / 2);  // the data may be cut anywhere
+        chunk("IDAT", z.data() + z.size() / 2, z.size() - z.size() / 2);
+        chunk("IEND", nullptr, 0);
+        return f;
+    };
+    std::vector<uint8_t> page_text;
+    for (int i = 0; i < 900; i++)
+        for (char ch : std::string("line ") + std::to_string(i * i % 997) + " of a small page\n") page_text.push_back(uint8_t(ch));
+    std::vector<uint8_t> zip_file, gzip_file = {0x1f, 0x8b, 8, 8, 0, 0, 0, 0, 0, 3, 'a', 0};
+    for (int level : {1, 9}) {
+        const std::vector<uint8_t> d = deflate_as(page_text, level);
+        const uint8_t head[30] = {'P', 'K', 3, 4, 20, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0};
+        zip_file.insert(zip_file.end(), head, head + 30);
+        zip_file.push_back('a');
+        zip_file.insert(zip_file.end(), d.begin(), d.end());
+        if (level == 1) gzip_file.insert(gzip_file.end(), d.begin(), d.end());
+    }
+    zip_file.insert(zip_file.end(), 40, uint8_t('z'));
+    gzip_file.insert(gzip_file.end(), 8, uint8_t(1));
+    const std::vector<uint8_t> png_one = make_png(90, 60, 1, 0), png_three = make_png(120, 80, 3, 2), png_four = make_png(64, 48, 4, 6);
+    for (const std::vector<uint8_t>* in : std::initializer_list<const std::vector<uint8_t>*>{&png_one, &png_three, &png_four, &zip_file, &gzip_file}) {
+        const std::string name = in == &png_one ? "a grey PNG" : in == &png_three ? "a colour PNG" : in == &png_four ? "a PNG with alpha" : in == &zip_file ? "a ZIP" : "a gzip file";
+        const std::vector<uint8_t> seen = pith::compress(in->data(), in->size());
+        check(seen[4] == pith::kPackedVersion && seen[18] == pith::kPackedCode && seen.size() < in->size(), name + " is opened up and comes out smaller");
+        check(pith::decompress(seen.data(), seen.size()) == *in && seen == pith::compress(in->data(), in->size(), pith::kDefaultBlock, 8), name + " goes back byte for byte");
+        std::vector<uint8_t> old = seen;
+        old[4] = pith::kFilmVersion;
+        int refused = 0, wrong = 0;
+        try { pith::decompress(old.data(), old.size()); } catch (const std::exception&) { refused++; }
+        check(refused == 1, name + " is refused by a reader of the old version");
+        for (size_t at = 5; at < seen.size(); at += 1 + seen.size() / 150) {
+            std::vector<uint8_t> hurt = seen;
+            hurt[at] ^= 0x10;
+            try { wrong += pith::decompress(hurt.data(), hurt.size()) != *in; } catch (const std::exception&) {}
+        }
+        check(wrong == 0, name + ", damaged, never comes out wrong");
+    }
+    const std::vector<uint8_t> png_packed = pith::compress(png_three.data(), png_three.size()), zip_packed = pith::compress(zip_file.data(), zip_file.size());
+
     // Every machine must write the same bytes, or a file packed on one would not
     // open on another. These were made on an Intel Mac. They change only when
     // the format does.
     std::vector<uint8_t> list_packed = pith::compress(sorted_list.data(), sorted_list.size());
-    const uint32_t made[9] = {pith::crc32(packed.data(), packed.size()), pith::crc32(rows_packed.data(), rows_packed.size()),
+    const uint32_t made[11] = {pith::crc32(packed.data(), packed.size()), pith::crc32(rows_packed.data(), rows_packed.size()),
                               pith::crc32(list_packed.data(), list_packed.size()), pith::crc32(program_packed.data(), program_packed.size()),
                               pith::crc32(prose_small.data(), prose_small.size()), pith::crc32(sound_packed.data(), sound_packed.size()),
                               pith::crc32(picture_packed.data(), picture_packed.size()), pith::crc32(film_packed.data(), film_packed.size()),
-                              pith::crc32(big_packed.data(), big_packed.size())};
-    const uint32_t known[9] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7, 0x15164e0e, 0xb65911a8, 0xd6c86d11, 0xb4b01b2e, 0x0ec2f45b};
-    check(std::equal(made, made + 9, known), "the same bytes as on every other machine");
-    if (!std::equal(made, made + 9, known))
-        printf("made %08x %08x %08x %08x %08x %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3], made[4], made[5], made[6], made[7], made[8]);
+                              pith::crc32(big_packed.data(), big_packed.size()),
+                              pith::crc32(png_packed.data(), png_packed.size()), pith::crc32(zip_packed.data(), zip_packed.size())};
+    const uint32_t known[11] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7, 0x15164e0e, 0xb65911a8, 0xd6c86d11, 0xb4b01b2e, 0x0ec2f45b, 0, 0};
+    check(std::equal(made, made + 11, known), "the same bytes as on every other machine");
+    if (!std::equal(made, made + 11, known))
+        printf("made %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3], made[4], made[5], made[6], made[7], made[8], made[9], made[10]);
 
     // Several files packed as one on Joshua Tree. They have to open as a folder
     // everywhere else, and a folder from elsewhere has to open there.
@@ -1130,6 +1204,46 @@ int main() {
     std::vector<uint8_t> outer = pith::compress(three.data(), three.size());
     outer[5] ^= 0x40;
     check(repair(outer).whole == 0, "repair does not take a file inside for the file itself");
+
+    // Opened files further in, as in a folder, and repair of them.
+    {
+        std::vector<uint8_t> mixed = page_text;
+        for (const std::vector<uint8_t>* part : std::initializer_list<const std::vector<uint8_t>*>{&png_three, &zip_file, &png_four, &page_text})
+            mixed.insert(mixed.end(), part->begin(), part->end());
+        pith::FromMemory in{mixed.data(), mixed.size()};
+        std::vector<uint8_t> seen;
+        pith::pack_stream([&](uint8_t* to, size_t n) { return in(to, n); }, [&](const uint8_t* p, size_t n) { seen.insert(seen.end(), p, p + n); },
+                          pith::kDefaultBlock, 0, nullptr, false, false, false, false, false, true);
+        const std::vector<uint8_t> usual = pith::compress(mixed.data(), mixed.size());
+        check(seen[4] == pith::kPackedVersion && seen[18] == pith::kPackedCode && seen.size() < usual.size(), "files inside a block are found and opened");
+        check(pith::decompress(seen.data(), seen.size()) == mixed, "and put back byte for byte");
+        std::vector<uint8_t> back;
+        const pith::Repaired whole = pith::repair_stream(
+            [&](uint64_t at, uint8_t* to, size_t n) {
+                pith::FromMemory f{seen.data() + std::min<uint64_t>(at, seen.size()), size_t(seen.size() - std::min<uint64_t>(at, seen.size()))};
+                return f(to, n);
+            },
+            seen.size(), [&](const uint8_t* p, size_t n) { back.insert(back.end(), p, p + n); }, 1);
+        check(whole.lost == 0 && back == mixed, "repair opens an opened block too");
+        // A recipe that asks for far more than the block holds is turned down.
+        auto refused = [](const std::vector<uint8_t>& recipe, const std::vector<uint8_t>& data) {
+            try { pith::packed::close_file(recipe.data(), recipe.size(), data, 1000); } catch (const std::exception&) { return true; }
+            return false;
+        };
+        pith::packed::Out many_parts, big_part, many_pieces, inside;
+        many_parts.byte(2), many_parts.num(1 << 20);
+        for (int i = 0; i < 4000; i++) many_parts.byte(0);
+        check(refused(many_parts.b, {}), "a recipe with too many parts is refused");
+        big_part.byte(2), big_part.num(1), big_part.num(100000);
+        big_part.b.resize(big_part.b.size() + 100000, 7);
+        check(refused(big_part.b, {}), "a recipe that would unfold past its block is refused");
+        inside.byte(1), inside.num(0), inside.num(0), inside.num(5000);
+        for (int i = 0; i < 5000; i++) inside.byte(0);
+        inside.byte(0x78), inside.byte(0x9c), inside.byte(0);
+        many_pieces.byte(2), many_pieces.num(1), many_pieces.num(0), many_pieces.byte(1), many_pieces.num(0);
+        many_pieces.bytes(inside.b.data(), inside.b.size()), many_pieces.num(0);
+        check(refused(many_pieces.b, {}), "a PNG cut into too many chunks is refused");
+    }
 
     printf("%s\n", failures ? "FAILED" : "all checks passed");
     return failures ? 1 : 0;

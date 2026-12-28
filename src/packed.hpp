@@ -9,7 +9,8 @@
 namespace pith {
 namespace packed {
 
-const size_t kMostPlain = size_t(64) << 20;  // the most a file may unfold to
+const size_t kMostPlain = size_t(64) << 20;  // the most a block may unfold to
+const size_t kMostParts = size_t(1) << 15;    // opened streams in one block, part of the format
 
 struct Out {
     std::vector<uint8_t> b;
@@ -194,20 +195,32 @@ inline std::vector<size_t> starts(const deflate::Stream& s) {
 }
 
 // The stream's choices as their differences from zlib's at the closest level.
-inline void write_stream(const deflate::Stream& s, Out& o) {
+// False, with nothing written, if it was plainly made some other way: the
+// differences would cost more than opening it saves.
+inline bool write_stream(const deflate::Stream& s, Out& o) {
+    const std::vector<size_t> where = starts(s);
+    // A long stream is first tried on its start, to find the level.
+    const size_t look = s.plain.size() > (size_t(1) << 19) ? size_t(1) << 18 : s.plain.size();
+    size_t seen = 0;
+    while (seen < s.tokens.size() && where[seen] < look) seen++;
+    auto misses_of = [&](const std::vector<deflate::Token>& g, size_t tokens) {
+        Walk at{g};
+        size_t miss = 0;
+        for (size_t i = 0; i < tokens; i++) miss += !same(s.tokens[i], at(where[i]));
+        return miss;
+    };
     size_t best = ~size_t(0);
     int how = 0;
     std::vector<deflate::Token> guessed;
-    const std::vector<size_t> where = starts(s);
     for (int filtered = 0; filtered < 2 && best; filtered++)
-        for (int level : {6, 9, 1, 5, 4, 7, 8, 2, 3}) {
-            auto g = deflate::guess(s.plain.data(), s.plain.size(), level, filtered);
-            Walk at{g};
-            size_t miss = 0;
-            for (size_t i = 0; i < s.tokens.size(); i++) miss += !same(s.tokens[i], at(where[i]));
+        for (int level : {6, 1, 9, 5, 4, 7, 8, 2, 3}) {
+            auto g = deflate::guess(s.plain.data(), look, level, filtered);
+            const size_t miss = misses_of(g, seen);
             if (miss < best) best = miss, how = level + 16 * filtered, guessed = std::move(g);
             if (!best) break;
         }
+    if (best > seen / 3 + 8) return false;
+    if (look < s.plain.size()) guessed = deflate::guess(s.plain.data(), s.plain.size(), how & 15, how >> 4);
     o.byte(uint32_t(how));
     o.num(s.blocks.size());
     for (const auto& b : s.blocks) {
@@ -240,6 +253,7 @@ inline void write_stream(const deflate::Stream& s, Out& o) {
     }
     o.num(count);
     o.b.insert(o.b.end(), misses.b.begin(), misses.b.end());
+    return true;
 }
 
 // Do len bytes at p repeat the ones dist before them?
@@ -359,7 +373,7 @@ inline bool open_png(const uint8_t* file, size_t size, std::vector<uint8_t>& rec
     o.byte(joined[0]), o.byte(joined[1]);
     data = lay(shape, s.plain);
     o.byte(data != s.plain);
-    write_stream(s, o);
+    if (!write_stream(s, o)) return false;
     recipe = std::move(o.b);
     return true;
 }
@@ -367,7 +381,7 @@ inline bool open_png(const uint8_t* file, size_t size, std::vector<uint8_t>& rec
 
 
 // And back. Throws if the recipe and the data do not make a file.
-inline std::vector<uint8_t> close_png(const uint8_t* recipe, size_t size, std::vector<uint8_t> data) {
+inline std::vector<uint8_t> close_png(const uint8_t* recipe, size_t size, std::vector<uint8_t> data, size_t most) {
     In in{recipe, recipe + size};
     if (in.byte() != 1 || data.size() > kMostPlain + (size_t(1) << 25)) deflate::bad();
     size_t before, behind;
@@ -381,6 +395,7 @@ inline std::vector<uint8_t> close_png(const uint8_t* recipe, size_t size, std::v
         total += pieces.back();
         if (total > kMostPlain) deflate::bad();
     }
+    if (before > most || behind > most - before || total > most - before - behind || count > (most - before - behind - total) / 12) deflate::bad();
     const uint8_t z0 = in.byte(), z1 = in.byte();
     const bool laid = in.byte() != 0;
     const Shape shape = shape_of(head, before);
@@ -416,28 +431,59 @@ inline size_t stream_at(const uint8_t* f, size_t size, size_t at) {
         const size_t from = at + 30 + le16(at + 26) + le16(at + 28);
         return from < size ? from : 0;
     }
-    if (at == 0 && size >= 18 && f[0] == 0x1f && f[1] == 0x8b && f[2] == 8 && !(f[3] & 0xe0)) {
-        size_t from = 10;
-        if (f[3] & 4) from += 2 + le16(10);
+    if (size - at >= 18 && f[at] == 0x1f && f[at + 1] == 0x8b && f[at + 2] == 8 && !(f[at + 3] & 0xe0)) {
+        const uint8_t flags = f[at + 3];
+        size_t from = at + 10;
+        if (flags & 4) from += 2 + le16(at + 10);
         for (const int flag : {8, 16})  // a name, then a note, each ending in 0
-            if (f[3] & flag)
+            if (flags & flag)
                 while (from < size && f[from++]) {}
-        if (f[3] & 2) from += 2;
+        if (flags & 2) from += 2;
         return from < size ? from : 0;
     }
     return 0;
 }
 
-inline bool begins(const uint8_t* f, size_t size) { return shape_of(f, size).channels || (size >= 30 && stream_at(f, size, 0)); }
+// Is this the start of something that can be opened?
+inline bool begins(const uint8_t* f, size_t size) {
+    return shape_of(f, size).channels || (size >= 30 && !memcmp(f, "PK\3\4", 4)) || (size >= 18 && stream_at(f, size, 0));
+}
 
-// Take a ZIP or gzip file apart: the bytes around each stream stay as they are.
-inline bool open_streams(const uint8_t* file, size_t size, std::vector<uint8_t>& recipe, std::vector<uint8_t>& data) {
-    Out o, streams;
+// How long the PNG at the start of f is, up to the end of its last chunk. 0 if there is none.
+inline size_t png_length(const uint8_t* f, size_t size) {
+    if (!shape_of(f, size).channels) return 0;
+    for (size_t at = 8; size - at >= 12;) {
+        const size_t len = be32(f + at);
+        if (len > size - at - 12) return 0;
+        const bool last = !memcmp(f + at + 4, "IEND", 4);
+        at += 12 + len;
+        if (last) return at;
+    }
+    return 0;
+}
+
+// Take apart every PNG and every ZIP or gzip stream in a block. The bytes
+// around them stay as they are. False if nothing opened.
+inline bool open_file(const uint8_t* file, size_t size, std::vector<uint8_t>& recipe, std::vector<uint8_t>& data) {
+    Out o, parts;
     size_t kept = 0, count = 0;  // file bytes accounted for
     data.clear();
-    for (size_t at = 0; at < size;) {
+    for (size_t at = 0; at < size && count < kMostParts;) {
+        if (const size_t len = file[at] == 137 ? png_length(file + at, size - at) : 0) {
+            std::vector<uint8_t> how, plain;
+            if (open_png(file + at, len, how, plain) && plain.size() <= kMostPlain - data.size()) {
+                parts.bytes(file + kept, at - kept);
+                parts.byte(1);
+                parts.num(plain.size());
+                parts.bytes(how.data(), how.size());
+                data.insert(data.end(), plain.begin(), plain.end());
+                kept = at += len;
+                count++;
+                continue;
+            }
+        }
         const size_t from = stream_at(file, size, at);
-        if (!from || from < kept) {
+        if (!from) {
             at++;
             continue;
         }
@@ -448,59 +494,71 @@ inline bool open_streams(const uint8_t* file, size_t size, std::vector<uint8_t>&
             at++;
             continue;
         }
-        streams.bytes(file + kept, from - kept);
-        streams.num(s.plain.size());
-        write_stream(s, streams);
+        Out how;
+        if (!write_stream(s, how)) {
+            at = from + s.used;
+            continue;
+        }
+        parts.bytes(file + kept, from - kept);
+        parts.byte(0);
+        parts.num(s.plain.size());
+        parts.b.insert(parts.b.end(), how.b.begin(), how.b.end());
         data.insert(data.end(), s.plain.begin(), s.plain.end());
-        kept = from + s.used;
-        at = kept;
+        kept = at = from + s.used;
         count++;
     }
     if (!count) return false;
-    o.byte(2);  // streams with other bytes around them
+    o.byte(2);
     o.num(count);
-    o.b.insert(o.b.end(), streams.b.begin(), streams.b.end());
+    o.b.insert(o.b.end(), parts.b.begin(), parts.b.end());
     o.bytes(file + kept, size - kept);
     recipe = std::move(o.b);
     return true;
 }
 
-inline std::vector<uint8_t> close_streams(const uint8_t* recipe, size_t size, const std::vector<uint8_t>& data) {
+// And back: at most `most` bytes, or it throws.
+inline std::vector<uint8_t> close_file(const uint8_t* recipe, size_t size, const std::vector<uint8_t>& data, size_t most) {
     In in{recipe, recipe + size};
     if (in.byte() != 2) deflate::bad();
-    const size_t count = in.num(size);
+    const size_t count = in.num(kMostParts);
     std::vector<uint8_t> out;
     size_t at = 0;
+    auto room = [&](size_t n) {
+        if (n > most - out.size()) deflate::bad();
+    };
     for (size_t i = 0; i < count; i++) {
         size_t before;
-        const uint8_t* kept = in.bytes(before, kMostPlain);
-        const size_t len = in.num(data.size() - at);
-        const deflate::Stream s = read_stream(in, std::vector<uint8_t>(data.begin() + ptrdiff_t(at), data.begin() + ptrdiff_t(at + len)));
-        at += len;
+        const uint8_t* kept = in.bytes(before, most);
+        room(before);
         out.insert(out.end(), kept, kept + before);
-        deflate::close(s, out);
-        if (out.size() > kMostPlain) deflate::bad();
+        const uint8_t kind = in.byte();
+        const size_t len = in.num(data.size() - at);
+        std::vector<uint8_t> plain(data.begin() + ptrdiff_t(at), data.begin() + ptrdiff_t(at + len));
+        at += len;
+        if (kind == 1) {
+            size_t n;
+            const uint8_t* how = in.bytes(n, size);
+            const std::vector<uint8_t> png = close_png(how, n, std::move(plain), most - out.size());
+            out.insert(out.end(), png.begin(), png.end());
+        } else if (kind == 0) {
+            deflate::close(read_stream(in, std::move(plain)), out);
+            if (out.size() > most) deflate::bad();
+        } else {
+            deflate::bad();
+        }
     }
     size_t behind;
-    const uint8_t* rest = in.bytes(behind, kMostPlain);
+    const uint8_t* rest = in.bytes(behind, most);
+    room(behind);
     out.insert(out.end(), rest, rest + behind);
     if (in.at != in.end || at != data.size()) deflate::bad();
     return out;
 }
 
-inline bool open_file(const uint8_t* f, size_t size, std::vector<uint8_t>& recipe, std::vector<uint8_t>& data) {
-    return shape_of(f, size).channels ? open_png(f, size, recipe, data) : open_streams(f, size, recipe, data);
-}
-
-inline std::vector<uint8_t> close_file(const uint8_t* recipe, size_t size, std::vector<uint8_t> data) {
-    if (size && recipe[0] == 2) return close_streams(recipe, size, data);
-    return close_png(recipe, size, std::move(data));
-}
-
 // Only a file that comes back exactly is ever packed this way.
 inline bool whole(const uint8_t* file, size_t size, const std::vector<uint8_t>& recipe, const std::vector<uint8_t>& data) {
     try {
-        const auto back = close_file(recipe.data(), recipe.size(), data);
+        const auto back = close_file(recipe.data(), recipe.size(), data, size);
         return back.size() == size && !memcmp(back.data(), file, size);
     } catch (const std::exception&) { return false; }
 }

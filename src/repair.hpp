@@ -69,7 +69,7 @@ Repaired repair_stream(ReadAt read_at, uint64_t size, Write write, int threads =
         std::vector<uint8_t> in(h.len);
         if (read_at(body, in.data(), in.size()) != in.size()) return false;
         try {
-            if (h.type == 1) out = unpack_block(in.data(), in.size(), h.raw, spare);
+            if (h.type == 1) out = unpack_block(in.data(), in.size(), h.raw, spare, nullptr, true, true, true, true, true, true);
             else out.swap(in);
         } catch (const std::exception&) {
             return false;
