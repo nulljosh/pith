@@ -223,6 +223,43 @@ int main() {
     }
     check(arm_ok, "an ARM call is undone, for every distance");
 
+    // Sound and pictures write each miss as a few yes or no answers. Which
+    // answers depends on the number alone, and the model only picks the chance
+    // of each. So a tape in place of the coder, and every number that can be
+    // asked for, stand for every file. The reader has to ask with the same
+    // chances too, which keeps its model the same as the writer's.
+    struct Tape {
+        std::vector<std::pair<int, uint32_t>> said;
+        size_t at = 0;
+        bool writing = true, same = true;
+        int code(int b, uint32_t p) {
+            same = same && p >= 32 && p <= 65503;
+            if (writing) {
+                said.push_back({b, p});
+                return b;
+            }
+            if (at >= said.size() || said[at].second != p) return same = false, 0;
+            return said[at++].first;
+        }
+    };
+    auto read_back = [](auto& writer, auto& reader, int32_t most) {
+        Tape tape;
+        for (int32_t v = -most; v <= most; v++) {
+            tape.said.clear();
+            tape.at = 0, tape.writing = true;
+            writer.code(tape, v);
+            tape.writing = false;
+            if (reader.code(tape, 0) != v || !tape.same || tape.at != tape.said.size()) return false;
+        }
+        return true;
+    };
+    // A sound miss is within 65535, and the change in a weight within twice the heaviest.
+    pith::sound::Number sound_out, sound_in;
+    check(read_back(sound_out, sound_in, 2 * pith::sound::kHeaviest), "every number sound can write is read back");
+    // A picture value and its guess are both within 255 of nothing.
+    pith::picture::Number picture_out, picture_in;
+    check(read_back(picture_out, picture_in, 510), "every number a picture can write is read back");
+
     std::vector<std::pair<std::string, std::vector<uint8_t>>> cases;
     cases.push_back({"empty", {}});
     cases.push_back({"one byte", {42}});
