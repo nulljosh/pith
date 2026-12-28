@@ -1214,6 +1214,26 @@ int main() {
     outer[5] ^= 0x40;
     check(repair(outer).whole == 0, "repair does not take a file inside for the file itself");
 
+    // A packed file inside a packed file: only the outer one is opened.
+    {
+        auto gzip_of = [&](const std::vector<uint8_t>& plain) {
+            std::vector<uint8_t> f = {0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3}, d = deflate_as(plain, 9);
+            f.insert(f.end(), d.begin(), d.end());
+            f.insert(f.end(), 8, uint8_t(1));
+            return f;
+        };
+        for (const std::vector<uint8_t>& in : {gzip_of(gzip_file), gzip_of(zip_file), gzip_of(png_one)}) {
+            const std::vector<uint8_t> seen = pith::compress(in.data(), in.size());
+            check(pith::decompress(seen.data(), seen.size()) == in, "a packed file inside a packed file comes back");
+        }
+        pith::packed::Out blocks;
+        blocks.byte(2), blocks.num(1), blocks.num(0), blocks.byte(0), blocks.num(0), blocks.byte(6), blocks.num(1000);
+        blocks.b.resize(blocks.b.size() + 4000, 1);
+        bool turned = false;
+        try { pith::packed::close_file(blocks.b.data(), blocks.b.size(), std::vector<uint8_t>(), 1000); } catch (const std::exception&) { turned = true; }
+        check(turned && pith::packed::kMostBlocks < (size_t(1) << 20), "a recipe's deflate blocks are counted");
+    }
+
     // Opened files further in, as in a folder, and repair of them.
     {
         std::vector<uint8_t> mixed = page_text;

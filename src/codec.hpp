@@ -995,7 +995,7 @@ inline bool may_hold_meshes(const uint8_t* s, size_t n) {
 template <class Read, class Write>
 void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threads = 0, Progress* progress = nullptr,
                  bool small = false, bool meshes_inside = false, bool sounds_inside = false, bool pictures_inside = false,
-                 bool films_inside = false, bool packs_inside = false) {
+                 bool films_inside = false, bool packs_inside = false, bool opens = true) {
     if (block == 0 || block > kMaxBlock) throw std::runtime_error("bad block size");
     size_t workers = worker_count(threads, small ? std::max(block, kDeepWeight) : block, size_t(-1));
     // The first block says which version this is, so the head waits for it.
@@ -1057,7 +1057,7 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
             raw.push_back(std::move(b));
         }
         if (raw.empty()) break;
-        if (!begun) packs = packs_inside || packed::begins(raw[0].data(), raw[0].size());
+        if (!begun) packs = opens && (packs_inside || packed::begins(raw[0].data(), raw[0].size()));
         if (!begun)
             begin(meshes_inside || may_hold_meshes(raw[0].data(), raw[0].size()), sounds_inside || !heard[0].empty(),
                   pictures_inside || !shown[0].empty(), films_inside || !played[0].empty());
@@ -1180,12 +1180,13 @@ struct FromMemory {
 };
 
 inline std::vector<uint8_t> compress(const uint8_t* s, size_t n, size_t block = kDefaultBlock,
-                                     int threads = 0, Progress* progress = nullptr, bool small = false) {
+                                     int threads = 0, Progress* progress = nullptr, bool small = false, bool opens = true) {
     if (block > n) block = std::max<size_t>(1, std::min(n, kMaxBlock));  // no need for more
     std::vector<uint8_t> out;
     FromMemory in{s, n};
     pack_stream([&](uint8_t* to, size_t k) { return in(to, k); },
-                [&](const uint8_t* p, size_t k) { out.insert(out.end(), p, p + k); }, block, threads, progress, small);
+                [&](const uint8_t* p, size_t k) { out.insert(out.end(), p, p + k); }, block, threads, progress, small,
+                false, false, false, false, false, opens);
     return out;
 }
 
@@ -1203,8 +1204,10 @@ inline std::vector<uint8_t> decompress(const uint8_t* p, size_t n, int threads =
 inline std::vector<uint8_t> pack_packed(const uint8_t* s, size_t n, bool small) {
     std::vector<uint8_t> recipe, data, out;
     if (!packed::open_file(s, n, recipe, data) || !packed::whole(s, n, recipe, data)) return out;
-    const std::vector<uint8_t> how = compress(recipe.data(), recipe.size(), kDefaultBlock, 1, nullptr, small);
-    const std::vector<uint8_t> what = compress(data.data(), data.size(), kDefaultBlock, 1, nullptr, small);
+    if (recipe.size() > packed::recipe_most(n) || data.size() > packed::kMostData) return out;
+    // Nothing is opened inside what was opened: a reader would refuse it.
+    const std::vector<uint8_t> how = compress(recipe.data(), recipe.size(), kDefaultBlock, 1, nullptr, small, false);
+    const std::vector<uint8_t> what = compress(data.data(), data.size(), kDefaultBlock, 1, nullptr, small, false);
     put_varint(out, kPackedCode);
     put_varint(out, uint32_t(how.size()));
     out.insert(out.end(), how.begin(), how.end());
@@ -1214,20 +1217,20 @@ inline std::vector<uint8_t> pack_packed(const uint8_t* s, size_t n, bool small) 
 
 inline std::vector<uint8_t> unpack_packed(Cursor& in, size_t n) {
     auto damaged = [] { throw std::runtime_error("corrupt block"); };
-    auto unfold = [&](const uint8_t* p, size_t len) {
+    auto unfold = [&](const uint8_t* p, size_t len, size_t most) {
         std::vector<uint8_t> out;
         FromMemory from{p, len};
         unpack_stream([&](uint8_t* to, size_t k) { return from(to, k); },
                       [&](const uint8_t* b, size_t k) {
-                          if (k > packed::kMostPlain + (size_t(1) << 25) - out.size()) damaged();
+                          if (k > most - out.size()) damaged();
                           out.insert(out.end(), b, b + k);
                       }, 1, nullptr, true);
         return out;
     };
     const size_t first = in.varint();
     if (first > size_t(in.end - in.p)) damaged();
-    const std::vector<uint8_t> recipe = unfold(in.p, first);
-    std::vector<uint8_t> out = packed::close_file(recipe.data(), recipe.size(), unfold(in.p + first, size_t(in.end - in.p) - first), n);
+    const std::vector<uint8_t> recipe = unfold(in.p, first, packed::recipe_most(n));
+    std::vector<uint8_t> out = packed::close_file(recipe.data(), recipe.size(), unfold(in.p + first, size_t(in.end - in.p) - first, packed::kMostData), n);
     if (out.size() != n) damaged();
     return out;
 }

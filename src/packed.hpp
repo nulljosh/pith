@@ -11,6 +11,9 @@ namespace packed {
 
 const size_t kMostPlain = size_t(64) << 20;  // the most a block may unfold to
 const size_t kMostParts = size_t(1) << 15;    // opened streams in one block, part of the format
+const size_t kMostBlocks = size_t(1) << 18;   // deflate blocks in all of them, the same
+const size_t kMostData = kMostPlain + (size_t(1) << 22);  // the plain data, with the pictures' headers
+inline size_t recipe_most(size_t n) { return 2 * n + 65536; }  // for a block of n bytes
 
 struct Out {
     std::vector<uint8_t> b;
@@ -265,7 +268,7 @@ inline bool repeats(const std::vector<uint8_t>& d, size_t p, size_t dist, size_t
 }
 
 // Read a recipe's stream back. plain is what the stream holds.
-inline deflate::Stream read_stream(In& in, std::vector<uint8_t> plain) {
+inline deflate::Stream read_stream(In& in, std::vector<uint8_t> plain, size_t& used) {
     deflate::Stream s;
     s.plain = std::move(plain);
     const size_t n = s.plain.size();
@@ -274,6 +277,8 @@ inline deflate::Stream read_stream(In& in, std::vector<uint8_t> plain) {
     const auto guessed = deflate::guess(s.plain.data(), n, how & 15, how >> 4 & 1, how >> 5 & 1);
     Walk at{guessed};
     const size_t blocks = in.num(n + 1024);
+    if (blocks > kMostBlocks - used) deflate::bad();
+    used += blocks;
     size_t total = 0;
     for (size_t i = 0; i < blocks; i++) {
         deflate::Block b;
@@ -341,7 +346,7 @@ inline deflate::Stream read_stream(In& in, std::vector<uint8_t> plain) {
 }
 
 // Take a PNG apart. False if it is not one Pith can put back exactly.
-inline bool open_png(const uint8_t* file, size_t size, std::vector<uint8_t>& recipe, std::vector<uint8_t>& data) {
+inline bool open_png(const uint8_t* file, size_t size, std::vector<uint8_t>& recipe, std::vector<uint8_t>& data, size_t& used) {
     const Shape shape = shape_of(file, size);
     if (!shape.channels) return false;
     size_t at = 8, first = 0, after = 0;
@@ -366,6 +371,8 @@ inline bool open_png(const uint8_t* file, size_t size, std::vector<uint8_t>& rec
         s = deflate::open(joined.data() + 2, joined.size() - 6, kMostPlain);
     } catch (const std::exception&) { return false; }
     if (s.used != joined.size() - 6 || adler(s.plain) != be32(&joined[joined.size() - 4])) return false;
+    if (s.blocks.size() > kMostBlocks - used) return false;
+    used += s.blocks.size();
     Out o;
     o.byte(1);  // a PNG
     o.bytes(file, first);
@@ -383,7 +390,7 @@ inline bool open_png(const uint8_t* file, size_t size, std::vector<uint8_t>& rec
 
 
 // And back. Throws if the recipe and the data do not make a file.
-inline std::vector<uint8_t> close_png(const uint8_t* recipe, size_t size, std::vector<uint8_t> data, size_t most) {
+inline std::vector<uint8_t> close_png(const uint8_t* recipe, size_t size, std::vector<uint8_t> data, size_t most, size_t& used) {
     In in{recipe, recipe + size};
     if (in.byte() != 1 || data.size() > kMostPlain + (size_t(1) << 25)) deflate::bad();
     size_t before, behind;
@@ -405,7 +412,7 @@ inline std::vector<uint8_t> close_png(const uint8_t* recipe, size_t size, std::v
         if (!shape.rows) deflate::bad();
         data = unlay(shape, data);
     }
-    const deflate::Stream s = read_stream(in, std::move(data));
+    const deflate::Stream s = read_stream(in, std::move(data), used);
     if (in.at != in.end) deflate::bad();
     std::vector<uint8_t> joined = {z0, z1};
     deflate::close(s, joined);
@@ -468,12 +475,12 @@ inline size_t png_length(const uint8_t* f, size_t size) {
 // around them stay as they are. False if nothing opened.
 inline bool open_file(const uint8_t* file, size_t size, std::vector<uint8_t>& recipe, std::vector<uint8_t>& data) {
     Out o, parts;
-    size_t kept = 0, count = 0;  // file bytes accounted for
+    size_t kept = 0, count = 0, used = 0;  // file bytes accounted for, and deflate blocks
     data.clear();
     for (size_t at = 0; at < size && count < kMostParts;) {
         if (const size_t len = file[at] == 137 ? png_length(file + at, size - at) : 0) {
             std::vector<uint8_t> how, plain;
-            if (open_png(file + at, len, how, plain) && plain.size() <= kMostPlain - data.size()) {
+            if (open_png(file + at, len, how, plain, used) && plain.size() <= kMostPlain - data.size()) {
                 parts.bytes(file + kept, at - kept);
                 parts.byte(1);
                 parts.num(plain.size());
@@ -497,7 +504,7 @@ inline bool open_file(const uint8_t* file, size_t size, std::vector<uint8_t>& re
             continue;
         }
         // Deflate gained nothing here (a JPEG, say), so there is nothing to gain.
-        if (s.used * 100 >= s.plain.size() * 97) {
+        if (s.used * 100 >= s.plain.size() * 97 || s.blocks.size() > kMostBlocks - used) {
             at = from + s.used;
             continue;
         }
@@ -512,6 +519,7 @@ inline bool open_file(const uint8_t* file, size_t size, std::vector<uint8_t>& re
         parts.b.insert(parts.b.end(), how.b.begin(), how.b.end());
         data.insert(data.end(), s.plain.begin(), s.plain.end());
         kept = at = from + s.used;
+        used += s.blocks.size();
         count++;
     }
     if (!count) return false;
@@ -529,7 +537,7 @@ inline std::vector<uint8_t> close_file(const uint8_t* recipe, size_t size, const
     if (in.byte() != 2) deflate::bad();
     const size_t count = in.num(kMostParts);
     std::vector<uint8_t> out;
-    size_t at = 0;
+    size_t at = 0, used = 0;
     auto room = [&](size_t n) {
         if (n > most - out.size()) deflate::bad();
     };
@@ -545,10 +553,10 @@ inline std::vector<uint8_t> close_file(const uint8_t* recipe, size_t size, const
         if (kind == 1) {
             size_t n;
             const uint8_t* how = in.bytes(n, size);
-            const std::vector<uint8_t> png = close_png(how, n, std::move(plain), most - out.size());
+            const std::vector<uint8_t> png = close_png(how, n, std::move(plain), most - out.size(), used);
             out.insert(out.end(), png.begin(), png.end());
         } else if (kind == 0) {
-            deflate::close(read_stream(in, std::move(plain)), out);
+            deflate::close(read_stream(in, std::move(plain), used), out);
             if (out.size() > most) deflate::bad();
         } else {
             deflate::bad();
