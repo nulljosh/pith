@@ -99,7 +99,8 @@ func check(_ ok: Bool, _ what: String) {
         _ = spin(20, until: idle)
         let listing = try! FileManager.default.contentsOfDirectory(atPath: work.path).sorted()
         q.add([file("photos.bin")])
-        check(spin(20) { (q.running?.part ?? 0) > 0.45 }, "progress moves")
+        // 40 MB of noise is slow to pack, and a busy Intel runner can need more than 20 seconds to get this far.
+        check(spin(60) { (q.running?.part ?? 0) > 0.45 }, "progress moves")
         picture("running")
         q.add([file("alice29.txt")])
         check(q.items.contains { $0.state == .waiting }, "the next file waits its turn")
