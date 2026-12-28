@@ -1,8 +1,10 @@
 // Files that are packed already. A PNG, ZIP (so Word too) or gzip file is taken apart into a short recipe (how
 // it was written) and the plain data inside, which Pith's own coders pack far
-// smaller. Recipe and data give the same file back, byte for byte.
+// smaller. A JPEG is coded anew by jpeg.hpp, and its code is kept as it is
+// beside the recipe. Either way the same file comes back, byte for byte.
 #pragma once
 #include "deflate.hpp"
+#include "jpeg.hpp"
 #include <cstring>
 #include <string>
 
@@ -453,9 +455,11 @@ inline size_t stream_at(const uint8_t* f, size_t size, size_t at) {
     return 0;
 }
 
+inline bool jpeg_starts(const uint8_t* f, size_t size) { return size > 3 && f[0] == 0xFF && f[1] == 0xD8 && f[2] == 0xFF; }
+
 // Is this the start of something that can be opened?
 inline bool begins(const uint8_t* f, size_t size) {
-    return shape_of(f, size).channels || (size >= 30 && !memcmp(f, "PK\3\4", 4)) || (size >= 18 && stream_at(f, size, 0));
+    return jpeg_starts(f, size) || shape_of(f, size).channels || (size >= 30 && !memcmp(f, "PK\3\4", 4)) || (size >= 18 && stream_at(f, size, 0));
 }
 
 // How long the PNG at the start of f is, up to the end of its last chunk. 0 if there is none.
@@ -471,12 +475,41 @@ inline size_t png_length(const uint8_t* f, size_t size) {
     return 0;
 }
 
-// Take apart every PNG and every ZIP or gzip stream in a block. The bytes
-// around them stay as they are. False if nothing opened.
-inline bool open_file(const uint8_t* file, size_t size, std::vector<uint8_t>& recipe, std::vector<uint8_t>& data) {
+// Where to end a full block so that no JPEG is cut in two: the start of the
+// one that runs past the end. 0 to leave the block as it is.
+inline size_t cut_before_jpeg(const uint8_t* f, size_t n) {
+    for (size_t at = 0; at + 3 < n;) {
+        const uint8_t* next = static_cast<const uint8_t*>(memchr(f + at, 0xFF, n - 3 - at));
+        if (!next) break;
+        at = size_t(next - f);
+        if (!jpeg_starts(f + at, n - at)) {
+            at++;
+            continue;
+        }
+        size_t reach = 0;
+        const size_t len = jpeg::extent(f + at, n - at, reach);
+        if (len > n - at) return at >= n / 4 ? at : 0;
+        at += std::max<size_t>(1, len ? len : reach);
+    }
+    return 0;
+}
+
+// The most JPEG squares a block of n bytes may hold, so that the work it asks
+// for goes by its size: part of the format. A photo has a square for each ten
+// bytes or so, and a very poor one for each byte.
+inline size_t squares_most(size_t n) { return n + 4096; }
+
+// Take apart every PNG, JPEG and ZIP or gzip stream in a block. The bytes
+// around them stay as they are. False if nothing opened. The JPEGs' codes go
+// to `photos`, and `pictured` counts the bytes of the block they stood for.
+inline bool open_file(const uint8_t* file, size_t size, std::vector<uint8_t>& recipe, std::vector<uint8_t>& data,
+                      std::vector<uint8_t>& photos, size_t* pictured = nullptr, const jpeg::Run& run = jpeg::in_turn,
+                      Progress* progress = nullptr) {
     Out o, parts;
     size_t kept = 0, count = 0, used = 0;  // file bytes accounted for, and deflate blocks
     data.clear();
+    photos.clear();
+    size_t squares = squares_most(size);  // of JPEG, still to spare
     for (size_t at = 0; at < size && count < kMostParts;) {
         if (const size_t len = file[at] == 137 ? png_length(file + at, size - at) : 0) {
             std::vector<uint8_t> how, plain;
@@ -490,6 +523,28 @@ inline bool open_file(const uint8_t* file, size_t size, std::vector<uint8_t>& re
                 count++;
                 continue;
             }
+        }
+        if (jpeg_starts(file + at, size - at)) {
+            std::vector<uint8_t> frame, coded;
+            int pad = 1;
+            size_t len = 0, reach = 0;
+            const size_t whole = jpeg::extent(file + at, size - at, reach);
+            if (whole && whole <= size - at && jpeg::take(file + at, whole, frame, coded, pad, len, squares, run, progress)) {
+                parts.bytes(file + kept, at - kept);
+                parts.byte(2);
+                parts.num(0);
+                parts.byte(uint32_t(pad));
+                parts.bytes(frame.data(), frame.size());
+                parts.num(coded.size());
+                photos.insert(photos.end(), coded.begin(), coded.end());
+                if (pictured) *pictured += len;
+                kept = at += len;
+                count++;
+                continue;
+            }
+            // Not one that can be opened: on to where reading it gave up.
+            at += std::max<size_t>(1, reach);
+            continue;
         }
         const size_t from = stream_at(file, size, at);
         if (!from) {
@@ -532,12 +587,14 @@ inline bool open_file(const uint8_t* file, size_t size, std::vector<uint8_t>& re
 }
 
 // And back: at most `most` bytes, or it throws.
-inline std::vector<uint8_t> close_file(const uint8_t* recipe, size_t size, const std::vector<uint8_t>& data, size_t most) {
+inline std::vector<uint8_t> close_file(const uint8_t* recipe, size_t size, const std::vector<uint8_t>& data, size_t most,
+                                       const uint8_t* photos = nullptr, size_t photo_bytes = 0,
+                                       const jpeg::Run& run = jpeg::in_turn, Progress* progress = nullptr) {
     In in{recipe, recipe + size};
     if (in.byte() != 2) deflate::bad();
     const size_t count = in.num(kMostParts);
     std::vector<uint8_t> out;
-    size_t at = 0, used = 0;
+    size_t at = 0, used = 0, taken = 0, squares = squares_most(most);
     auto room = [&](size_t n) {
         if (n > most - out.size()) deflate::bad();
     };
@@ -558,6 +615,14 @@ inline std::vector<uint8_t> close_file(const uint8_t* recipe, size_t size, const
         } else if (kind == 0) {
             deflate::close(read_stream(in, std::move(plain), used), out);
             if (out.size() > most) deflate::bad();
+        } else if (kind == 2 && !len) {
+            const int pad = in.byte();
+            size_t n;
+            const uint8_t* frame = in.bytes(n, most);
+            const size_t m = in.num(photo_bytes - taken);
+            if (pad > 1) deflate::bad();
+            jpeg::give(frame, n, photos + taken, m, pad, out, most - out.size(), squares, run, progress);
+            taken += m;
         } else {
             deflate::bad();
         }
@@ -566,14 +631,15 @@ inline std::vector<uint8_t> close_file(const uint8_t* recipe, size_t size, const
     const uint8_t* rest = in.bytes(behind, most);
     room(behind);
     out.insert(out.end(), rest, rest + behind);
-    if (in.at != in.end || at != data.size()) deflate::bad();
+    if (in.at != in.end || at != data.size() || taken != photo_bytes) deflate::bad();
     return out;
 }
 
 // Only a file that comes back exactly is ever packed this way.
-inline bool whole(const uint8_t* file, size_t size, const std::vector<uint8_t>& recipe, const std::vector<uint8_t>& data) {
+inline bool whole(const uint8_t* file, size_t size, const std::vector<uint8_t>& recipe, const std::vector<uint8_t>& data,
+                  const std::vector<uint8_t>& photos, const jpeg::Run& run = jpeg::in_turn, Progress* progress = nullptr) {
     try {
-        const auto back = close_file(recipe.data(), recipe.size(), data, size);
+        const auto back = close_file(recipe.data(), recipe.size(), data, size, photos.data(), photos.size(), run, progress);
         return back.size() == size && !memcmp(back.data(), file, size);
     } catch (const std::exception&) { return false; }
 }

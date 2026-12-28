@@ -33,6 +33,7 @@
     },
     song: function (d) { return ['A march, from the US Marine Band.', 'Press play. I will not sing.', less(d) + ' smaller, and every note comes back.']; },
     picture: function (d) { return ['On the left, my cousin.', 'On the right, also my cousin.', kb(d.raw) + ' of family photo, down to ' + kb(d.pith) + '.']; },
+    jpg: function (d) { return ['My cousin once more, as a JPEG.', 'Packed already. I did not take that as an answer.', less(d) + ' smaller, and the very same file.']; },
     png: function (d) { return ['My cousin again, as a PNG.', 'Already packed, so I opened it.', less(d) + ' smaller, and the same file comes back.']; },
     game: function (d) { return ['A whole game. ' + kb(d.raw) + '.', 'Now ' + kb(d.pith) + ', and it still plays. Press it.', 'I can wait. I have no meetings.']; },
     film: function (d) { return ['Gertie the Dinosaur, 1914. No sound. No plot.', less(d) + ' smaller. Same number of dinosaurs.']; },
@@ -49,7 +50,7 @@
     prove: ['Save the original and compare. I will wait.', 'Every byte. There is a checksum and everything.']
   };
   var POKE = ['Hey. I am working.', 'That tickles.', 'You will get juice on the slides.'];
-  var ONLY = { song: 'It only does songs.', picture: 'It only does pictures.', png: 'It keeps the pixels. I keep the file.', film: 'It only does film.' };
+  var ONLY = { song: 'It only does songs.', picture: 'It only does pictures.', png: 'It keeps the pixels. I keep the file.', jpg: 'It only does JPEGs.', film: 'It only does film.' };
   function rival(d, kind) {
     var r = (d.rivals || [['gzip', d.gzip]]).slice().sort(function (a, b) { return a[1] - b[1]; })[0];
     if (r[1] < d.pith) return r[0] + ' gets this to ' + kb(r[1]) + '. I get ' + kb(d.pith) + '. ' + (ONLY[kind] || 'Fine. I am working on it.');

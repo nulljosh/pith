@@ -63,7 +63,9 @@ One long walk from the front is smaller than two walks from the middle, but only
 
 ## 3. Different files, different tricks
 
-**Files packed already.** A PNG, a ZIP, a Word file or a gzip file has been through deflate, and there is little left to find in it as it stands. So Pith takes the deflate apart, packs the plain data with its own coders (a PNG's picture goes to the picture coder), and keeps a short note of how it was written. Pith carries its own copy of the choices zlib makes, so for most files the note only says where one differs. Unpacking writes the first file again, byte for byte. Pith only packs a file this way if it has already rebuilt it once and found it the same, and only if that comes out smaller. Five PNGs from the landing page go from 374,360 bytes to 150,941, and the 24 Kodak photos as PNG from 15,394,305 to 10,110,330. A zip of our source code goes from 101,187 to 75,905, about what the source packs to on its own. A screenshot from a Mac went from 1,709,627 to 753,765, and a Word file from 13,093 to 10,252.
+**Files packed already.** A JPEG keeps its picture as whole numbers, how much of each wave is in every 8 by 8 square, written with a code made to be quick. Pith reads the numbers back, predicts each from the squares around it and the edges they share, codes them far tighter, and writes the JPEG again as it was. Baseline and progressive both work. A big photo is cut into bands that are coded side by side. The 24 Kodak photos as JPEG go from 2,190,039 bytes to 1,740,415, a fifth off, where JPEG XL repacking the same files gets 1,874,675.
+
+A PNG, a ZIP, a Word file or a gzip file has been through deflate, and there is little left to find in it as it stands. So Pith takes the deflate apart, packs the plain data with its own coders (a PNG's picture goes to the picture coder), and keeps a short note of how it was written. Pith carries its own copy of the choices zlib makes, so for most files the note only says where one differs. Unpacking writes the first file again, byte for byte. Pith only packs a file this way if it has already rebuilt it once and found it the same, and only if that comes out smaller. Five PNGs from the landing page go from 374,360 bytes to 150,941, and the 24 Kodak photos as PNG from 15,394,305 to 10,110,330. A zip of our source code goes from 101,187 to 75,905, about what the source packs to on its own. A screenshot from a Mac went from 1,709,627 to 753,765, and a Word file from 13,093 to 10,252.
 
 **Tables and rows.** If a file is rows of the same length, Pith either reads it column by column or writes each byte as the change from the row above. A spreadsheet in the test set went from 49 KB to 17 KB this way.
 
@@ -142,13 +144,13 @@ These are the files in the demo on the landing page. "Best of the rest" is the s
 | A song, WAV | 529,244 | 320,004 | 40% | FLAC, 331,963 |
 | An MP4 film | 1,711,330 | 1,655,085 | 3.3% | Brotli, 1,683,455 |
 | An MP3 song | 3,836,156 | 3,769,068 | 1.7% | Brotli, 3,787,626 |
-| A JPEG photo | 267,081 | 265,768 | 0.5% | gzip, 266,784 |
+| A JPEG photo | 267,081 | 226,555 | 15% | JPEG XL, 234,072 |
 
 Two honest notes.
 
 Pith beats every general compressor on every row, and FLAC on the song. The two in bold are formats built for one job, and they still win on this picture, a hand-coloured engraving, and on the film. On photos Pith comes out a little ahead of JPEG XL, see below. Film is next on the [roadmap](roadmap.md).
 
-MP4, MP3 and JPEG files are packed already, and what they threw away to get small is gone. Nobody gets much more out of them.
+MP4, MP3 and JPEG files are packed already, and what they threw away to get small is gone. A JPEG still gives up about a fifth, because the code it was written with is wasteful. Nobody has found much in an MP4 or MP3.
 
 ### Pictures
 
@@ -203,7 +205,7 @@ Six programs from macOS and Linux, 640 KB to 2.3 MB each. Pith comes out 14 to 1
 
 **It is not the smallest there is.** Programs like PAQ and cmix use hundreds of guessers and make text a good deal smaller. They are also hundreds of times slower.
 
-**It can do very little for what is already packed,** such as JPEG, MP3 and MP4. Film here means raw frames, not the video a phone records. See the table above.
+**It can do very little for what is already packed,** such as MP3 and MP4, and only about a fifth for a JPEG. Film here means raw frames, not the video a phone records. See the table above.
 
 ## 6. For programmers: the file format
 
@@ -276,9 +278,11 @@ for each run, one coded part, or two (light, then colour) if it is in colour and
   length (varint), then arithmetic coded, frame by frame and plane by plane: where each
   square came from, then each byte as how far it was from the guess
 
-or, in version 17:
-54 for files that were packed already (varint)
-length of the recipe (varint), the recipe as a pith file, then the plain data as a pith file
+or, from version 17:
+54 for files that were packed already (varint), 62 if JPEGs are among them
+length of the recipe (varint), the recipe as a pith file,
+  for 62 the length of the next (varint), then the plain data as a pith file,
+  for 62 then the JPEGs' codes, one after another, as they are
   neither may hold another block like this one
 the recipe: 2, number of parts (varint, at most 32768), then for each part:
   the bytes before it, kind (0 a deflate stream, 1 a PNG), length of its plain data
@@ -286,8 +290,14 @@ the recipe: 2, number of parts (varint, at most 32768), then for each part:
     then each place where its matches differ from zlib's
   a PNG: its other chunks, the sizes of its data chunks, whether the row filters
     were undone, and its stream as above
+  kind 2, a JPEG (no plain data): the bit its bytes are padded with, the file without
+    its coded data, and how long its code is. The code is 1 to 8 bands, by the size of
+    the picture, each a length (varint) and arithmetic coded. A band's tables hold 32 to 64
+    entries for each of its squares, from 1,024 up to 262,144
 then the bytes after the last part
 ```
+
+So that a few crafted bytes cannot ask for hours of work, the squares of a block's JPEGs, plus 1,024 for each JPEG, may come to no more than its bytes plus 4,096, and one JPEG may hold no more than 16 squares for each byte of the block still to be written, plus 64. A reader refuses anything over. The writer leaves such a JPEG as it is.
 
 The seven streams of an STL block are the bytes that are not triangles, one code for each corner (new, one of the likely corners, or far back), how far back, the places of new corners as the difference from the guess, which arrow was guessed, the arrows as the difference from the guess, and the two spare bytes of each triangle. A PLY block has the first three and the numbers of new corners.
 

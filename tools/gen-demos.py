@@ -16,6 +16,7 @@ SHOWN = [
     ("3d", "3D", "", "model", "", "", "3D models"),
     ("song", "Song", "march.wav", "song", "Sousa's Jack Tar, US Marine Band, as WAV. FLAC keeps every sample too.", "", "a song, as WAV"),
     ("picture", "Picture", "orange.bmp", "picture", "An orange cut in half, as BMP. WebP and JPEG XL keep every pixel here.", "A ridged orange beside the same fruit cut in half", "a picture, as BMP"),
+    ("jpg", "JPEG", "orange.jpg", "picture", "The same orange as a JPEG, the way a camera saves a photo. Pith writes its numbers again, tighter.", "A ridged orange beside the same fruit cut in half", "a JPEG photo"),
     ("png", "PNG", "orange.png", "picture", "The same orange as a PNG, which is packed already. Pith opens it first.", "A ridged orange beside the same fruit cut in half", "a PNG"),
     ("game", "Game", "hohohorde.wasm", "game", "Ho Ho Horde, our Christmas game, with our other games inside.", "Ho Ho Horde, the game. Arrow keys to move, Enter to choose.", "a game"),
     ("film", "Film", "gertie.y4m", "film", "Gertie the Dinosaur, 1914. FFV1 and H.265 keep every pixel here.", "Gertie, a dinosaur drawn in ink, moving", "a cartoon, as frames"),
@@ -41,7 +42,7 @@ MODELS = [
     dict(name="Teeth", file="teeth.stl", what="False teeth. Nobody has asked for them.", alt="A set of false teeth, pink gums and white teeth, a little open.", look=[.35, .2], stuff="drop", gloss=.8, gag=True, drawer=True),
     dict(name="Roll", file="roll.stl", what="Toilet paper, one sheet loose. Over, not under.", alt="A roll of toilet paper with a loose sheet hanging off the front.", look=[.7, .3], stuff="scrap", gloss=.08, gag=True, drawer=True),
 ]
-PACKED = [("paper.docx", "a Word file"), ("orange.jpg", "a JPEG photo"), ("march.mp3", "an MP3"), ("gertie.mp4", "an MP4")]     # chart only: packed before Pith sees them
+PACKED = [("paper.docx", "a Word file"), ("march.mp3", "an MP3"), ("gertie.mp4", "an MP4")]     # chart only: packed before Pith sees them
 
 
 def out(*cmd):
@@ -58,6 +59,8 @@ def own(path, show, tmp):
     t = lambda name: os.path.join(tmp, name)
     if show == "song":
         return [["FLAC", made(t("a.flac"), "flac", "-8", "-e", "-p", "-s", "-f", "-o", t("a.flac"), path)]]
+    if path.endswith(".jpg"):   # JPEG XL can repack a JPEG and give the same file back
+        return [["JPEG XL", made(t("p.jxl"), "cjxl", path, t("p.jxl"), "--lossless_jpeg=1", "-e", "9", "--quiet")]]
     if show == "picture":
         made(t("p.png"), "ffmpeg", "-v", "error", "-y", "-i", path, t("p.png"))
         return [["WebP", made(t("p.webp"), "cwebp", "-quiet", "-lossless", "-z", "9", t("p.png"), "-o", t("p.webp"))],

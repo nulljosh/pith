@@ -1,5 +1,7 @@
 // Self-checks: suffix array against brute force, round trips, damaged input.
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 #include <cstdlib>
 #include <numeric>
 #include <random>
@@ -1144,7 +1146,7 @@ int main() {
     for (const std::vector<uint8_t>* in : std::initializer_list<const std::vector<uint8_t>*>{&png_one, &png_three, &png_four, &zip_file, &gzip_file}) {
         const std::string name = in == &png_one ? "a grey PNG" : in == &png_three ? "a colour PNG" : in == &png_four ? "a PNG with alpha" : in == &zip_file ? "a ZIP" : "a gzip file";
         const std::vector<uint8_t> seen = pith::compress(in->data(), in->size());
-        check(seen[4] == pith::kPackedVersion && seen[18] == pith::kPackedCode && seen.size() < in->size(), name + " is opened up and comes out smaller");
+        check(seen[4] == pith::kJpegVersion && seen[18] == pith::kPackedCode && seen.size() < in->size(), name + " is opened up and comes out smaller");
         check(pith::decompress(seen.data(), seen.size()) == *in && seen == pith::compress(in->data(), in->size(), pith::kDefaultBlock, 8), name + " goes back byte for byte");
         std::vector<uint8_t> old = seen;
         old[4] = pith::kFilmVersion;
@@ -1164,17 +1166,24 @@ int main() {
     // open on another. These were made on an Intel Mac. They change only when
     // the format does.
     std::vector<uint8_t> list_packed = pith::compress(sorted_list.data(), sorted_list.size());
-    const uint32_t made[11] = {pith::crc32(packed.data(), packed.size()), pith::crc32(rows_packed.data(), rows_packed.size()),
+    std::vector<uint8_t> photos;
+    for (const char* name : {"plain.jpg", "progressive.jpg", "grey.jpg"}) {
+        std::ifstream f(std::string("tests/jpeg/") + name, std::ios::binary);
+        photos.insert(photos.end(), std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    }
+    const std::vector<uint8_t> photos_packed = pith::compress(photos.data(), photos.size());
+    const uint32_t made[12] = {pith::crc32(packed.data(), packed.size()), pith::crc32(rows_packed.data(), rows_packed.size()),
                               pith::crc32(list_packed.data(), list_packed.size()), pith::crc32(program_packed.data(), program_packed.size()),
                               pith::crc32(prose_small.data(), prose_small.size()), pith::crc32(sound_packed.data(), sound_packed.size()),
                               pith::crc32(picture_packed.data(), picture_packed.size()), pith::crc32(film_packed.data(), film_packed.size()),
                               pith::crc32(big_packed.data(), big_packed.size()),
-                              pith::crc32(png_packed.data(), png_packed.size()), pith::crc32(zip_packed.data(), zip_packed.size())};
-    const uint32_t known[11] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7, 0x15164e0e, 0xb65911a8, 0xd6c86d11, 0xb4b01b2e, 0x0ec2f45b,
-                               0xc248f581, 0xc987c23c};
-    check(std::equal(made, made + 11, known), "the same bytes as on every other machine");
-    if (!std::equal(made, made + 11, known))
-        printf("made %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3], made[4], made[5], made[6], made[7], made[8], made[9], made[10]);
+                              pith::crc32(png_packed.data(), png_packed.size()), pith::crc32(zip_packed.data(), zip_packed.size()),
+                              pith::crc32(photos_packed.data(), photos_packed.size())};
+    const uint32_t known[12] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7, 0x15164e0e, 0xb65911a8, 0xd6c86d11, 0xb4b01b2e, 0x0ec2f45b,
+                               0x1d0f7484, 0x422fa877, 0x58a8773b};
+    check(std::equal(made, made + 12, known), "the same bytes as on every other machine");
+    if (!std::equal(made, made + 12, known))
+        printf("made %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3], made[4], made[5], made[6], made[7], made[8], made[9], made[10], made[11]);
 
     // Several files packed as one on Joshua Tree. They have to open as a folder
     // everywhere else, and a folder from elsewhere has to open there.
@@ -1387,7 +1396,7 @@ int main() {
         pith::pack_stream([&](uint8_t* to, size_t n) { return in(to, n); }, [&](const uint8_t* p, size_t n) { seen.insert(seen.end(), p, p + n); },
                           pith::kDefaultBlock, 0, nullptr, false, false, false, false, false, true);
         const std::vector<uint8_t> usual = pith::compress(mixed.data(), mixed.size());
-        check(seen[4] == pith::kPackedVersion && seen[18] == pith::kPackedCode && seen.size() < usual.size(), "files inside a block are found and opened");
+        check(seen[4] == pith::kJpegVersion && seen[18] == pith::kPackedCode && seen.size() < usual.size(), "files inside a block are found and opened");
         check(pith::decompress(seen.data(), seen.size()) == mixed, "and put back byte for byte");
         std::vector<uint8_t> back;
         const pith::Repaired whole = pith::repair_stream(
@@ -1415,6 +1424,93 @@ int main() {
         many_pieces.byte(2), many_pieces.num(1), many_pieces.num(0), many_pieces.byte(1), many_pieces.num(0);
         many_pieces.bytes(inside.b.data(), inside.b.size()), many_pieces.num(0);
         check(refused(many_pieces.b, {}), "a PNG cut into too many chunks is refused");
+    }
+
+    // JPEG: coded anew, and the very same file comes back.
+    {
+        auto file_of = [](const char* name) {
+            std::ifstream f(std::string("tests/jpeg/") + name, std::ios::binary);
+            return std::vector<uint8_t>(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+        };
+        const std::vector<uint8_t> plain = file_of("plain.jpg"), progressive = file_of("progressive.jpg"), grey = file_of("grey.jpg");
+        std::vector<uint8_t> album = page_text;
+        for (const std::vector<uint8_t>* part : std::initializer_list<const std::vector<uint8_t>*>{&plain, &page_text, &progressive, &grey, &plain})
+            album.insert(album.end(), part->begin(), part->end());
+        for (const std::vector<uint8_t>* in : std::initializer_list<const std::vector<uint8_t>*>{&plain, &progressive, &grey}) {
+            const std::string name = in == &plain ? "a JPEG" : in == &progressive ? "a progressive JPEG" : "a grey JPEG";
+            const std::vector<uint8_t> seen = pith::compress(in->data(), in->size());
+            check(in->size() > 1000 && seen[4] == pith::kJpegVersion && seen[18] == pith::kPhotoCode && seen.size() * 100 < in->size() * 90,
+                  name + " comes out at least a tenth smaller");
+            check(pith::decompress(seen.data(), seen.size()) == *in && seen == pith::compress(in->data(), in->size(), pith::kDefaultBlock, 8), name + " goes back byte for byte");
+            // A damaged picture is still a file, and comes back as it was.
+            bool back = true;
+            for (size_t at = 2; at < in->size(); at += 1 + in->size() / 40) {
+                std::vector<uint8_t> hurt = *in;
+                hurt[at] ^= uint8_t(1 << (at % 8));
+                if (at % 3 == 0) hurt.resize(at);
+                const std::vector<uint8_t> kept = pith::compress(hurt.data(), hurt.size());
+                back = back && pith::decompress(kept.data(), kept.size()) == hurt;
+            }
+            check(back, name + ", damaged before packing, comes back as it was");
+            // A damaged recipe is refused, or gives no more than the block holds.
+            std::vector<uint8_t> recipe, data, photo;
+            const bool opened = pith::packed::open_file(in->data(), in->size(), recipe, data, photo);
+            bool held = opened && data.empty() && !photo.empty();
+            for (size_t at = 1; held && at < recipe.size(); at += 1 + recipe.size() / 300) {
+                std::vector<uint8_t> hurt = recipe;
+                hurt[at] ^= uint8_t(1 << (at % 8));
+                try {
+                    held = pith::packed::close_file(hurt.data(), hurt.size(), data, in->size(), photo.data(), photo.size()).size() <= in->size();
+                } catch (const std::exception&) {}
+            }
+            check(held, name + ", with a damaged recipe, is turned down safely");
+            for (size_t at = 0; held && at < photo.size(); at += 1 + photo.size() / 60) {
+                std::vector<uint8_t> hurt = photo;
+                hurt[at] ^= uint8_t(1 << (at % 8));
+                try {
+                    held = pith::packed::close_file(recipe.data(), recipe.size(), data, in->size(), hurt.data(), hurt.size()).size() <= in->size();
+                } catch (const std::exception&) {}
+            }
+            check(held, name + ", with a damaged code, is turned down safely");
+        }
+        const std::vector<uint8_t> seen = pith::compress(album.data(), album.size());
+        check(seen.size() < album.size() && pith::decompress(seen.data(), seen.size()) == album, "JPEGs among other bytes are found and put back");
+        // A block never cuts a JPEG in two: it ends before it instead.
+        {
+            auto in_blocks = [&](int threads) {
+                pith::FromMemory in{album.data(), album.size()};
+                std::vector<uint8_t> out;
+                pith::pack_stream([&](uint8_t* to, size_t n) { return in(to, n); }, [&](const uint8_t* p, size_t n) { out.insert(out.end(), p, p + n); },
+                                  12000, threads, nullptr, false, false, false, false, false, true);
+                return out;
+            };
+            const std::vector<uint8_t> cut = in_blocks(1);
+            std::vector<std::pair<size_t, size_t>> where;  // of each JPEG in the album
+            size_t from = page_text.size();
+            for (const std::vector<uint8_t>* part : std::initializer_list<const std::vector<uint8_t>*>{&plain, &page_text, &progressive, &grey, &plain}) {
+                if (part != &page_text) where.push_back({from, from + part->size()});
+                from += part->size();
+            }
+            size_t done = 0, split = 0, photo_blocks = 0;
+            auto number = [&](size_t at) { return size_t(cut[at]) | size_t(cut[at + 1]) << 8 | size_t(cut[at + 2]) << 16 | size_t(cut[at + 3]) << 24; };
+            for (size_t at = 5; at + 9 <= cut.size() && cut[at];) {
+                done += number(at + 1);
+                for (const auto& jpg : where) split += done > jpg.first && done < jpg.second;
+                if (cut[at] == 1) photo_blocks += cut[at + 13] == pith::kPhotoCode, at += 13 + number(at + 5);
+                else at += 9 + number(at + 1);
+            }
+            check(cut == in_blocks(8) && pith::decompress(cut.data(), cut.size()) == album, "blocks that end before a JPEG come back");
+            check(done == album.size() && split == 0 && photo_blocks >= 2, "no JPEG is cut in two by a block");
+        }
+        // A header that claims a huge picture is not believed.
+        std::vector<uint8_t> huge = plain;
+        for (size_t at = 2; at + 9 < huge.size(); at++)
+            if (huge[at] == 0xFF && huge[at + 1] == 0xC0) {
+                huge[at + 5] = huge[at + 6] = huge[at + 7] = huge[at + 8] = 0xFF;
+                break;
+            }
+        pith::jpeg::Picture pic;
+        check(huge != plain && !pith::jpeg::read_headers(huge.data(), huge.size(), pic, pith::jpeg::kMostBlocks), "a JPEG claiming to be enormous is left alone");
     }
 
     printf("%s\n", failures ? "FAILED" : "all checks passed");

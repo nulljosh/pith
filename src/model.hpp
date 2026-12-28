@@ -8,6 +8,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <algorithm>
+#include <cstring>
 #include <new>
 #include <stdexcept>
 #include <vector>
@@ -130,7 +132,10 @@ struct Corrector {
     std::vector<uint16_t> t;
     size_t at = 0;
     explicit Corrector(size_t contexts) : t(contexts * 33) {
-        for (size_t i = 0; i < t.size(); i++) t[i] = uint16_t(squash((int(i % 33) - 16) * 192));
+        for (size_t i = 0; i < 33; i++) t[i] = uint16_t(squash((int(i) - 16) * 192));
+        // Every row starts the same, and copying is much the quicker way.
+        for (size_t have = 33; have < t.size(); have *= 2)
+            memcpy(&t[have], t.data(), std::min(have, t.size() - have) * sizeof t[0]);
     }
     int refine(int p, size_t context) {
         int s = stretch(p) + 3072, i = s / 192, w = s % 192;

@@ -10,6 +10,7 @@
 | `battery.stl`, `duck.stl`, `cap.stl`, `bulb.stl`, `pin.stl`, `die.stl`, `plunger.stl`, `key.stl`, `teeth.stl`, `roll.stl` | The junk drawer, left out of the chart | [tools/gen-junk.py](../../tools/gen-junk.py) | Ours, CC0 |
 | `march.wav` | "Jack Tar", John Philip Sousa, 1903. Seconds 4 to 16, one channel, 22,050 samples a second | [The US Marine Band, 2011](https://archive.org/details/JackTar) | Public domain mark |
 | `orange.bmp` | A picture from the book, 640 by 320, three bytes a dot | [The book's plates](../../book/plates.json) | CC0 from the museum |
+| `orange.jpg` | The same picture as a progressive JPEG | made from `orange.bmp` | As its source |
 | `orange.png`, `paper.docx` | The same picture as PNG, and our whitepaper as a Word file | made from `orange.bmp` with sips and from `docs/whitepaper.md` with textutil | As their sources |
 | `hohohorde.wasm` | Ho Ho Horde 0.1.0 | [nulljosh/hohohorde](https://github.com/nulljosh/hohohorde) | Apache 2.0 |
 | `gertie.y4m` | "Gertie the Dinosaur", Winsor McCay, 1914. Five seconds, 176 by 140, ten frames a second, grey | [Internet Archive](https://archive.org/details/gertiethe-dinosaur-512kb) | Public domain mark |

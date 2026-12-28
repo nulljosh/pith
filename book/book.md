@@ -74,9 +74,9 @@ A 3D orange of 1.22 MB comes out at 119 KB.
 ## What will not shrink.
 art: 10
 
-JPEG photos, MP3 songs and MP4 films are packed already. Somebody has squeezed the juice out.
+MP3 songs and MP4 films are packed already. Somebody has squeezed the juice out.
 
-Pith takes a little more, a few parts in a hundred at most. No compressor does much better.
+A JPEG photo still gives up a fifth, and comes back the very same file.
 
 Half the size is for raw files: the ones nobody has squeezed yet.
 
@@ -135,14 +135,14 @@ Pack a whole folder:
 
 `pith c photos photos.pith`
 
-Pack a JPEG and see how little it moves.
+Pack your photos and count what you get back.
 
 ## What's next.
 art: 12
 
 An app for iPhone and iPad.
 
-JPEG photos, MP3 songs and MP4 films: take what little is left.
+MP3 songs and MP4 films: take what little is left.
 
 Faster packing, so you wait less.
 

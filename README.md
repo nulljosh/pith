@@ -39,7 +39,7 @@ The 24 photos of the Kodak test set, 28,312,848 bytes. `examples/pictures.sh` ma
 | xz | 31,014,412 | 31% |
 | gzip | 37,444,794 | 17% |
 
-That is the first minute of four public domain recordings, 45,144,176 bytes: Bach, Haydn, Grieg and Brahms. `examples/songs.sh` makes the table again. A loud or noisy recording shrinks much less, sometimes only by a third. JPEG, MP3 and MP4 files are packed already and barely shrink.
+That is the first minute of four public domain recordings, 45,144,176 bytes: Bach, Haydn, Grieg and Brahms. `examples/songs.sh` makes the table again. A loud or noisy recording shrinks much less, sometimes only by a third. MP3 and MP4 files are packed already and barely shrink. A JPEG loses about a fifth, below.
 
 | Raw film | Bytes | Smaller by |
 |---|---:|---:|
@@ -53,13 +53,14 @@ Four standard test clips, 48,744,380 bytes of frames, against video coders set t
 
 | Packed already | Bytes | With pith |
 |---|---:|---:|
+| 24 photos of the Kodak set, JPEG | 2,190,039 | 1,740,415 |
 | 24 photos of the Kodak set, PNG | 15,394,305 | 10,110,330 |
 | a screenshot from a Mac, PNG | 1,709,627 | 753,765 |
 | five PNGs from our own page | 374,360 | 150,941 |
 | a Word file | 13,093 | 10,252 |
 | source code, zipped with `zip -9` | 101,187 | 75,905 |
 
-PNG, ZIP, Word and gzip files are opened up, the plain data packed, and the first file written again byte for byte. Folders of them work the same way. How much comes off depends on the file: pictures a third to a half, text in a ZIP about a quarter.
+JPEG, PNG, ZIP, Word and gzip files are opened up, what is inside packed again, and the first file written back byte for byte. Folders of them work the same way. How much comes off depends on the file: PNGs a third to a half, text in a ZIP about a quarter, a JPEG about a fifth. JPEG XL can repack a JPEG exactly too, and got 1,874,675 for the same 24 files; `examples/jpegs.sh` runs both.
 
 It packs 3 to 4 MB a second on one core, 0.8 for programs, about 10 for songs, 3 for pictures (which unpack at 8) and about 1 for film. `-s` makes the smallest file and takes about ten times as long. gzip is still far quicker. A big file takes about 280 MB of memory to pack and 240 MB to unpack.
 

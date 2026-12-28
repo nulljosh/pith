@@ -47,7 +47,8 @@ const uint8_t kSoundVersion = 14;  // the same, and blocks may be sound: release
 const uint8_t kPictureVersion = 15;  // the same, and blocks may be pictures: release 14
 const uint8_t kFilmVersion = 16;     // the same, and blocks may be film: release 15
 const uint8_t kPackedVersion = 17;   // the same, and a block may be a file packed already: release 17
-inline bool known_version(uint8_t v) { return v >= kVersion && v <= kPackedVersion; }
+const uint8_t kJpegVersion = 18;     // the same, and a JPEG may be one of them: release 18
+inline bool known_version(uint8_t v) { return v >= kVersion && v <= kJpegVersion; }
 const size_t kMaxBlock = size_t(64) << 20;
 const size_t kDefaultBlock = size_t(16) << 20;
 const size_t kInHand = size_t(32) << 20;  // input being worked on at once, unless one block is bigger
@@ -625,21 +626,37 @@ inline std::vector<uint8_t> pack_film(const uint8_t* s, size_t n, const std::vec
 }
 
 const uint32_t kPackedCode = uint32_t(8 * kPacked + Shape::kDirect);
-inline std::vector<uint8_t> pack_packed(const uint8_t* s, size_t n, bool small);
-inline std::vector<uint8_t> unpack_packed(Cursor& in, size_t n);
+const uint32_t kPhotoCode = uint32_t(8 * kPhoto + Shape::kDirect);
+inline std::vector<uint8_t> pack_packed(const uint8_t* s, size_t n, bool small, Spare& spare, Progress* progress,
+                                        size_t& pictured);
+inline std::vector<uint8_t> unpack_packed(Cursor& in, size_t n, bool photo, Spare& spare, Progress* progress);
+
+// The bands of a big JPEG, side by side on whatever threads are spare.
+inline jpeg::Run beside(Spare& spare) {
+    return [&spare](size_t n, const std::function<void(size_t)>& job) {
+        Loan loan(spare, n - 1);
+        Spare after(0);
+        run_jobs(n, 1 + loan.count, after, job);
+    };
+}
 
 inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare, Progress* progress, bool small,
                                        bool meshes, const std::vector<sound::Run>* sounds,
                                        const std::vector<picture::Run>* pictures, const std::vector<film::Run>* films,
                                        bool packs) {
-    // PNG, ZIP and gzip files are opened up, if that comes out smaller than leaving them alone.
+    // PNG, JPEG, ZIP and gzip files are opened up, if that comes out smaller than leaving them alone.
     if (packs) {
         Progress work(progress, uint64_t(small ? kSmallWork : 4) * n);
-        std::vector<uint8_t> usual = pack_block(s, n, spare, &work, small, meshes, sounds, pictures, films, false);
-        std::vector<uint8_t> out = pack_packed(s, n, small);
-        if (!out.empty() && out.size() < usual.size() && n / kMostBytes <= out.size()) usual = std::move(out);
+        size_t pictured = 0;
+        std::vector<uint8_t> out = pack_packed(s, n, small, spare, &work, pictured);
+        const bool fits = !out.empty() && n / kMostBytes <= out.size();
+        // Nothing else comes near for a block that is nearly all photos, so it is not tried.
+        if (!(fits && pictured >= n - n / 16 && out.size() < n - n / 10)) {
+            std::vector<uint8_t> usual = pack_block(s, n, spare, &work, small, meshes, sounds, pictures, films, false);
+            if (!fits || usual.size() <= out.size()) out = std::move(usual);
+        }
         work.finish();
-        return usual;
+        return out;
     }
     // A block is coded as film, sound or pictures, whichever there is more of.
     size_t heard = 0, shown = 0, played = 0;
@@ -902,10 +919,11 @@ inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n,
     if (!Shape::parse(in.varint(), shape)) throw std::runtime_error("corrupt block");
     if (shape.kind == Shape::kDeep && !deep) throw std::runtime_error("corrupt block");
     const size_t raw = n;
-    if (shape.kind == Shape::kDirect && shape.width == kPacked) {
+    if (shape.kind == Shape::kDirect && (shape.width == kPacked || shape.width == kPhoto)) {
         if (!packs) throw std::runtime_error("corrupt block");
-        std::vector<uint8_t> out = unpack_packed(in, n);
-        if (progress) progress->add(4 * uint64_t(raw));
+        Progress work(progress, 4 * uint64_t(raw));
+        std::vector<uint8_t> out = unpack_packed(in, n, shape.width == kPhoto, spare, &work);
+        work.finish();
         return out;
     }
     if (shape.kind == Shape::kDirect && shape.width == kSound) {
@@ -1003,7 +1021,7 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
     auto begin = [&](bool mesh, bool sound, bool picture, bool film) {
         picture = picture || film;
         meshes = mesh, sounds = sound || picture, pictures = picture, films = film, begun = true;
-        const uint8_t head[5] = {'P', 'I', 'T', 'H', packs ? kPackedVersion : film ? kFilmVersion : picture ? kPictureVersion : sound ? kSoundVersion : mesh ? kMeshVersion : small ? kSmallVersion : kVersion};
+        const uint8_t head[5] = {'P', 'I', 'T', 'H', packs ? kJpegVersion : film ? kFilmVersion : picture ? kPictureVersion : sound ? kSoundVersion : mesh ? kMeshVersion : small ? kSmallVersion : kVersion};
         write(head, sizeof head);
     };
     uint32_t crc = 0;
@@ -1041,6 +1059,15 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
                     b.resize(got);
                 }
             }
+            if (!begun && raw.empty()) packs = opens && (packs_inside || packed::begins(b.data(), b.size()));
+            // A photo the end of the block would cut in two starts the next one.
+            if (packs && got == block && !probe.size) {
+                const size_t cut = packed::cut_before_jpeg(b.data(), got);
+                if (cut) {
+                    carry.assign(b.begin() + ptrdiff_t(cut), b.end());
+                    b.resize(cut), got = cut;
+                }
+            }
             std::vector<film::Run> found = player.find(b.data(), b.size());
             // End the block with a whole frame.
             if (got == block && !found.empty() && player.size && player.phase && player.phase < got) {
@@ -1057,7 +1084,6 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
             raw.push_back(std::move(b));
         }
         if (raw.empty()) break;
-        if (!begun) packs = opens && (packs_inside || packed::begins(raw[0].data(), raw[0].size()));
         if (!begun)
             begin(meshes_inside || may_hold_meshes(raw[0].data(), raw[0].size()), sounds_inside || !heard[0].empty(),
                   pictures_inside || !shown[0].empty(), films_inside || !played[0].empty());
@@ -1205,22 +1231,28 @@ inline std::vector<uint8_t> decompress(const uint8_t* p, size_t n, int threads =
 }
 
 // A file packed already: how it was written, then what it holds, each a pith
-// file of its own.
-inline std::vector<uint8_t> pack_packed(const uint8_t* s, size_t n, bool small) {
-    std::vector<uint8_t> recipe, data, out;
-    if (!packed::open_file(s, n, recipe, data) || !packed::whole(s, n, recipe, data)) return out;
+// file of its own. With JPEGs in it, their codes come last, as they are.
+inline std::vector<uint8_t> pack_packed(const uint8_t* s, size_t n, bool small, Spare& spare, Progress* progress,
+                                        size_t& pictured) {
+    std::vector<uint8_t> recipe, data, photos, out;
+    const jpeg::Run run = beside(spare);
+    if (!packed::open_file(s, n, recipe, data, photos, &pictured, run, progress) ||
+        !packed::whole(s, n, recipe, data, photos, run, progress))
+        return out;
     if (recipe.size() > packed::recipe_most(n) || data.size() > packed::kMostData) return out;
     // Nothing is opened inside what was opened: a reader would refuse it.
     const std::vector<uint8_t> how = compress(recipe.data(), recipe.size(), kDefaultBlock, 1, nullptr, small, false);
     const std::vector<uint8_t> what = compress(data.data(), data.size(), kDefaultBlock, 1, nullptr, small, false);
-    put_varint(out, kPackedCode);
+    put_varint(out, photos.empty() ? kPackedCode : kPhotoCode);
     put_varint(out, uint32_t(how.size()));
     out.insert(out.end(), how.begin(), how.end());
+    if (!photos.empty()) put_varint(out, uint32_t(what.size()));
     out.insert(out.end(), what.begin(), what.end());
+    out.insert(out.end(), photos.begin(), photos.end());
     return out;
 }
 
-inline std::vector<uint8_t> unpack_packed(Cursor& in, size_t n) {
+inline std::vector<uint8_t> unpack_packed(Cursor& in, size_t n, bool photo, Spare& spare, Progress* progress) {
     auto damaged = [] { throw std::runtime_error("corrupt block"); };
     auto unfold = [&](const uint8_t* p, size_t len, size_t most) {
         std::vector<uint8_t> out;
@@ -1235,7 +1267,13 @@ inline std::vector<uint8_t> unpack_packed(Cursor& in, size_t n) {
     const size_t first = in.varint();
     if (first > size_t(in.end - in.p)) damaged();
     const std::vector<uint8_t> recipe = unfold(in.p, first, packed::recipe_most(n));
-    std::vector<uint8_t> out = packed::close_file(recipe.data(), recipe.size(), unfold(in.p + first, size_t(in.end - in.p) - first, packed::kMostData), n);
+    in.p += first;
+    const size_t second = photo ? in.varint() : size_t(in.end - in.p);
+    if (second > size_t(in.end - in.p)) damaged();
+    const std::vector<uint8_t> data = unfold(in.p, second, packed::kMostData);
+    in.p += second;
+    std::vector<uint8_t> out = packed::close_file(recipe.data(), recipe.size(), data, n, in.p, size_t(in.end - in.p),
+                                                  beside(spare), progress);
     if (out.size() != n) damaged();
     return out;
 }

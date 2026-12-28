@@ -23,6 +23,7 @@ const size_t kSound = 3;           // and of one that is sound: see sound.hpp
 const size_t kPicture = 4;         // or pictures: see picture.hpp
 const size_t kFilm = 5;            // or film: see film.hpp
 const size_t kPacked = 6;          // or a file packed already, opened up: see packed.hpp
+const size_t kPhoto = 7;           // the same, with JPEGs in it: see jpeg.hpp
 
 struct Shape {
     enum Kind { kPlain, kColumns, kSteps, kX86, kArm, kLines, kDirect, kDeep };
@@ -37,7 +38,7 @@ struct Shape {
         s.width = code >> 3;
         if (kind == kColumns || kind == kSteps) return s.width > 0 && s.width <= kMaxWidth;
         if (kind == kDeep) return s.width == kPlain || s.width == kX86 || s.width == kArm || s.width == kDirect;
-        if (kind == kDirect) return s.width <= kPacked;
+        if (kind == kDirect) return s.width <= kPhoto;
         return s.width == 0;
     }
     // Sorted before it is modelled? Programs and the like are not.

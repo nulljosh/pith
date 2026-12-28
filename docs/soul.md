@@ -24,7 +24,7 @@ White, black and cool greys, and one orange that it owns. The cartoons are drawn
 - Anyone who likes a tool that tells the truth and has a sense of humour about it.
 
 ## What it would never do
-Lose a byte. Write over your file. Say a JPEG shrank. Hide a number that went the wrong way. Take itself too seriously.
+Lose a byte. Write over your file. Say a file shrank when it did not. Hide a number that went the wrong way. Take itself too seriously.
 
 ## When in doubt
 Do the careful thing, say the plain thing, and let the orange have the last word.

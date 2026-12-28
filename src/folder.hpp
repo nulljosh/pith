@@ -214,7 +214,7 @@ class FolderInput {
             if (!sounds && kind == ".wav") sounds = holds_sound(at);
             if (!pictures && (kind == ".bmp" || kind == ".ppm" || kind == ".pgm")) pictures = holds_picture(at);
             if (!films && kind == ".y4m") films = holds_film(at);
-            if (!packs && (kind == ".png" || kind == ".zip" || kind == ".docx" || kind == ".xlsx" || kind == ".pptx" || kind == ".gz")) packs = holds_packed(at);
+            if (!packs && (kind == ".png" || kind == ".zip" || kind == ".docx" || kind == ".xlsx" || kind == ".pptx" || kind == ".gz" || kind == ".jpg" || kind == ".jpeg")) packs = holds_packed(at);
             const std::string sorted = kind + std::string(1, '\0') + at.filename().string() + std::string(1, '\0') + name;
             if (it.size >= kBig) it.group = "3" + name, it.order = "4" + sorted;
             else if (looks_like_text(at)) it.order = "2" + sorted;  // with the links
