@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Draws the icon: the slice from the landing page, inked and painted with the same kit (toon.py), on the black tile.
+"""Draws the icon: a slice of orange, inked and painted with toon.py, on the black tile.
 
     python3 tools/gen-icon.py [sheet]
 
 Makes brand/icon.svg and its copy site/icon.svg, site/icon-180.png for a phone's home screen, site/icon-64.png for the
 browser tab, and mac/Pith.icns. Small sizes are drawn again with fewer, thicker lines, not shrunk. "sheet" only makes
 build/icon/sheet.svg, every size side by side, to look at; "ios" makes only the iPhone app's icon. Needs swiftc, and iconutil on a Mac."""
-import importlib.util
 import math
 import os
 import shutil
@@ -14,15 +13,16 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location('gen_toon', os.path.join(HERE, 'gen-toon.py'))
-toon = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(toon)
-ROOT, OUT = toon.ROOT, toon.ROOT + '/build/icon'
+sys.path.insert(0, HERE)
+import toon  # noqa: E402
+
+ROOT = os.path.dirname(HERE)
+OUT = ROOT + '/build/icon'
 SEGMENTS = 8
 
 
 def slice_(c, x, y, R, level, tiny=False):
-    """The landing page's slice, with eight segments. level 0 is everything, 1 is for 64 px, 2 for 32 and under."""
+    """A slice with eight segments. level 0 is everything, 1 is for 64 px, 2 for 32 and under."""
     k, n = R / 300, SEGMENTS
     ring = lambda r, m=36: [(x + r * math.cos(i * 2 * math.pi / m), y + r * math.sin(i * 2 * math.pi / m)) for i in range(m)]
     at = lambda a, r: (x + math.cos(a) * r, y + math.sin(a) * r)

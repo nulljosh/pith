@@ -14,6 +14,7 @@ window.PITH_DEMOS = [
      0.5,
      0.42
     ],
+    "stuff": "juice",
     "gloss": 0.22,
     "raw": 1224084,
     "gzip": 481892,

@@ -25,7 +25,7 @@ SHOWN = [
 ]
 # the 3D tab has a few: name, file, line, words for a screen reader, a colour if the file has none, and where to look from
 MODELS = [
-    dict(name="Orange", file="orange.stl", what="An orange, cut open. The colours are in the file.", alt="An orange cut in half, one half tipped open like a lid.", look=[.5, .42], gloss=.22),
+    dict(name="Orange", file="orange.stl", what="An orange, cut open. The colours are in the file.", alt="An orange cut in half, one half tipped open like a lid.", look=[.5, .42], stuff="juice", gloss=.22),
     dict(name="Asteroid", file="toutatis.stl", what="The asteroid Toutatis, a 3D print file from NASA.", alt="The asteroid Toutatis, a lumpy rock, tumbling slowly.", ink=[.56, .53, .5], rock=True, zoom=.98, stuff="rock", spin=[.35, 1.3, .6]),
     dict(name="Wrench", file="wrench.stl", what="A wrench NASA emailed to the space station in 2014, to print there.", alt="A ratchet wrench.", ink=[.72, .74, .78], look=[.4, 1.0], spin=[1, 0, .7], zoom=.98, stuff="spark", gloss=.5),
     dict(name="Galileo", file="galileo.stl", what="Galileo, the spacecraft that orbited Jupiter.", alt="The Galileo spacecraft, with its dish and booms.", ink=[.86, .87, .9], spin=[0, 0, 1.6], mid=[0, 0, .34], stuff="star", gloss=.35),
@@ -99,8 +99,7 @@ def card(page, demos):
     tabs = "".join(f'<button type="button" id="kind-{t["id"]}" data-id="{t["id"]}" role="tab" aria-controls="stage" aria-selected="{"true" if i == 0 else "false"}">{t["name"]}</button>' for i, t in enumerate(demos))
     field = sorted(d["rivals"] + [["pith", d["pith"], "us"]], key=lambda r: -r[1])
     bars = "".join(f'<div class="{r[2] if len(r) > 2 else ""}" style="--w:{max(.5, 100 * r[1] / field[0][1]):.1f}"><b>{r[0]}</b><i></i><span>{size(r[1])}</span></div>' for r in field)
-    for pattern, inside in [(r'(<span id="big">)[^<]*(</span>)', size(d["raw"])), (r'(<span id="small">)[^<]*(</span>)', size(d["pith"])),
-                            (r'(<div class="tabs" id="kinds"[^>]*>).*?(</div>)', tabs), (r'(<p class="was" id="was">).*?(</p>)', size(d["raw"])),
+    for pattern, inside in [(r'(<div class="tabs" id="kinds"[^>]*>).*?(</div>)', tabs), (r'(<p class="was" id="was">).*?(</p>)', size(d["raw"])),
                             (r'(<b id="now">).*?(</b>)', size(d["pith"])), (r'(<span id="pct">).*?(</span>)', said + "% smaller"),
                             (r'(<p class="what" id="what">).*?(</p>)', html.escape(d["what"])), (r'(<div class="bars" id="sizes">).*?(</div>)(?=<p class="how")', None)]:
         if inside is None:

@@ -1,5 +1,5 @@
 """The drawing kit for Pith's cartoon: ink lines that swell and thin like a brush, and paint that is
-airbrushed on and has the grain of paper. gen-toon.py draws with it. Everything here is our own.
+airbrushed on and has the grain of paper. gen-icon.py draws with it. Everything here is our own.
 
 A shape is a list of points; the kit runs a smooth line through them. Light comes from the top left,
 so ink is heavier at the bottom right. Give a frame its own seed and the line wobbles from frame to
@@ -9,6 +9,7 @@ import random
 
 
 BLURS = (1, 2, 3, 5, 8, 12, 18, 30)
+BROWN, PEEL, DEEP = '#4a1703', '#ff8412', '#d94a00'   # ink takes its colour from what it goes round
 
 
 def blur(b):

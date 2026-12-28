@@ -7,10 +7,10 @@
   var stage = document.getElementById('stage'), tabs = document.getElementById('kinds'), bars = document.getElementById('sizes');
   var pct = document.getElementById('pct'), was = document.getElementById('was'), after_ = document.getElementById('now'), what = document.getElementById('what'), how = document.getElementById('how'), save = document.getElementById('keep');
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches, INK = '#ff7a00';
-  var worker, waiting = {}, turn = 0, now = 0, stop = null, seen = true, link = '', kept = {}, shownP = '';
-  // nowJ: which of a set is on. frozen: the talk is paused, so nothing moves by itself. onhold and sound: what the thing
-  // on stage wants told when that changes, or when the card is hidden or back. wait: a file is still on its way.
-  var nowJ = 0, frozen = false, onhold = null, sound = null, parked = [], woke = 0, wait = false, pick = null, lost = 0, solid = {}, heard = document.getElementById('heard');
+  var worker, waiting = {}, turn = 0, now = 0, stop = null, seen = true, link = '', kept = {};
+  // nowJ: which of a set is on. frozen: the card is paused, so nothing moves by itself. onhold and sound: what the thing
+  // on stage wants told when that changes, or when the card is hidden or back.
+  var nowJ = 0, frozen = false, onhold = null, sound = null, parked = [], woke = 0, pick = null, lost = 0, solid = {}, heard = document.getElementById('heard');
   var SORRY = 'That one did not load here. The sizes beside it are real.';
 
   function size(n) { return n < 999500 ? Math.round(n / 1e3) + ' KB' : (n / 1e6).toFixed(2) + ' MB'; }   // never "1000 KB"
@@ -184,7 +184,7 @@
         var to = held ? [(held.x - held.x0) / held.b.width * .5, (held.y0 - held.y) / held.b.height * .5] : [0, 0];
         for (i = 0; i < 2; i++) { if (still) { at[i] = v[i] = 0; continue; } v[i] += ((to[i] - at[i]) * 1.3e-4 - v[i] * .0055) * dt; at[i] += v[i] * dt; }
         if (held || still) continue;
-        // While the talk is paused it has no spin of its own to go back to: a throw still coasts, then it stops where it is.
+        // While the card is paused it has no spin of its own to go back to: a throw still coasts, then it stops where it is.
         var x = m[6], y = m[7], z = m[8], calm = own || frozen ? 0 : 6e-6 * Math.max(0, 1 - speed() / .006), slow = 1 - Math.exp(-dt * (frozen && speed() < .0025 ? .006 : .00065)), T = [y * up[2] - z * up[1], z * up[0] - x * up[2], x * up[1] - y * up[0]];
         for (i = 0; i < 3; i++) w[i] += T[i] * calm * dt + ((own ? m[i] * own[0] + m[3 + i] * own[1] + m[6 + i] * own[2] : up[i]) * idle() - w[i]) * slow;
         if (frozen && speed() < 2e-5) w[0] = w[1] = w[2] = 0;
@@ -194,7 +194,7 @@
     };
     return me;
   }
-  // What comes off a model when it is squeezed or thrown: sauce, chips of rock, sparks, glints of light, soap bubbles,
+  // What comes off a model when it is squeezed or thrown: juice, sauce, chips of rock, sparks, glints of light, soap bubbles,
   // water or scraps of paper. The pale ones have a second set of inks for a light page, where they would not show.
   var STUFF = {
     sauce: { inks: ['#f97c0c', '#ef6a06', '#ff9518'], fall: 900, drag: .2, life: 9, fast: 300, big: 5.5, shed: 9000 },
@@ -203,6 +203,7 @@
     star: { inks: ['#ffc75a', '#9fa8ba', '#ffb347'], day: ['#f0a020', '#7d869b', '#ff8a1f'], fall: 0, drag: 2.4, life: 1.5, fast: 330, big: 6, shed: 2600 },
     bubble: { inks: ['#8fd3ff', '#b9e6ff', '#ffd1a1'], day: ['#3f9fe0', '#6cb8ec', '#ef9a4e'], fall: -170, drag: 2.6, life: 2.4, fast: 420, big: 11, shed: 2600 },
     drop: { inks: ['#3d9df2', '#6bb8ff', '#2b7fd0'], fall: 900, drag: .2, life: 9, fast: 320, big: 4, shed: 5000 },
+    juice: { inks: ['#ff9a1f', '#ffb347', '#ff7a00'], day: ['#ff8a1f', '#ffa62b', '#ff7a00'], fall: 900, drag: .2, life: 9, fast: 320, big: 4, shed: 5000 },
     scrap: { inks: ['#f6f7fa', '#dfe3ea', '#ff9a3d', '#cfd5df'], day: ['#ffffff', '#e4e8ef', '#ff8a1f', '#c9d0dc'], fall: 260, drag: 1.9, life: 4, fast: 520, big: 5, shed: 3000 }
   };
   function shedder(name, model) {
@@ -269,7 +270,7 @@
         if (day) { x.strokeStyle = 'rgba(40,50,70,.35)'; x.lineWidth = .75; x.strokeRect(-p.r, -p.r * .7, p.r * 2, p.r * 1.4); }   // white paper on a white page needs an edge
         x.restore();
       }
-    }[name];
+    }[name === 'juice' ? 'drop' : name];
     return {
       look: look,
       throw: function () { hot = true; aim(); for (var i = 0; i < 46; i++) add(R() * 6.3, 1, .8); },
@@ -320,10 +321,10 @@
     g.uniform3f(g.getUniformLocation(prog, 'mid'), mid[0], mid[1], mid[2]);
     var R = g.getUniformLocation(prog, 'r'), S = g.getUniformLocation(prog, 's'), O = g.getUniformLocation(prog, 'o'), last = 0, body = spinner(c, d.look || [.6, .35], d.spin), stuff = d.stuff && !still ? shedder(d.stuff, c) : null;
     body.grab = function () { if (still) return; var s = clock % 8200; if (s > 2900 && s < 6600) clock += 6600 - s; else if (s <= 2900) clock -= s; };   // a hand on it lets it spring back to full size
-    body.fling = function (x, y) { if (stuff) stuff.throw(); else if (window.pithSplash) window.pithSplash(x, y, 36); };
+    body.fling = function () { if (stuff) stuff.throw(); };
     // Full size, then as small as the packed file, drawn to scale by area, then back.
     var Z = g.getUniformLocation(prog, 'z'), G = g.getUniformLocation(prog, 'ghost'), small = Math.sqrt(d.pith / d.raw), tag = el('p', 'size'), under = [], grey = [];
-    // With nothing to move it (reduced motion, or the talk paused) it is shown already squeezed: the small model inside
+    // With nothing to move it (reduced motion, or the card paused) it is shown already squeezed: the small model inside
     // its old outline, and the packed size.
     var clock = still || frozen ? 4000 : 0, before = clock / 1000, dark = matchMedia('(prefers-color-scheme: dark)'), shades = 0, drawn = { m: new Float32Array(9) };
     g.uniform1f(g.getUniformLocation(prog, 'gloss'), d.gloss || 0);
@@ -332,10 +333,7 @@
     dark.addEventListener('change', relook);
     function shade() { var css = getComputedStyle(stage), rgb = function (name) { var h = css.getPropertyValue(name).trim(); return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16) / 255; }); }; under = rgb('--card'); grey = rgb('--border'); }
     shade();
-    function splash(n, k) {
-      if (stuff) return stuff.burst(n, k); if (!window.pithSplash) return;
-      var r = c.getBoundingClientRect(); for (var i = 0; i < n; i += 3) window.pithSplash(r.left + r.width / 2 + (Math.random() - .5) * r.height * .9, r.top + r.height / 2 + (Math.random() - .5) * r.height * .3, 3);
-    }
+    function splash(n, k) { if (stuff) stuff.burst(n, k); }
     function ease(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
     function squeeze() {
       var s = clock % 8200 / 1000, down = Math.max(0, Math.min(1, held(s - .06))), said = ease(GIVE, 3.2, s) * (1 - ease(BACK, 6.85, s));
@@ -368,7 +366,7 @@
     return function () { gone = true; end(); dark.removeEventListener('change', relook); var x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); };
   };
   // Ho Ho Horde, our own Christmas game, as one WebAssembly file. It plays itself until someone presses.
-  // Under reduced motion, or while the talk is paused, it does not: one frame is drawn and it waits to be pressed.
+  // Under reduced motion, or while the card is paused, it does not: one frame is drawn and it waits to be pressed.
   show.game = function (b, d) {
     var c = canvas('game', d.alt), x = c.getContext('2d', { alpha: false }), g, w, h, image, last = 0, owed = 0, mine = false, held = 0, tapped = 0, over = false, audio, node, shown = false, tap = null;
     c.tabIndex = 0; c.setAttribute('role', 'application'); c.style.touchAction = 'pan-y';   // a finger on it scrolls the page, until it has tapped
@@ -436,7 +434,7 @@
     var row = el('div', 'set'), tray = el('div', 'tray'), pull = el('button', 'pull'), on = null, all = [];
     set.forEach(function (one, n) {
       var b = el('button', '', one.name); b.type = 'button';
-      b.onclick = function () { open(k, n, true); if (api.onpick) api.onpick(k, n); };
+      b.onclick = function () { open(k, n, true); };
       (one.drawer ? tray : row).append(b); all.push(b);
     });
     function slide(to) {
@@ -469,7 +467,7 @@
   // person: someone chose this themselves, so a screen reader is told what it is and what it came to.
   function open(k, j, person) {
     var tab = list[k], set = tab.set, d = set ? set[j || 0] : tab, mine = ++turn; now = k; nowJ = j || 0;
-    if (stop) stop(); stop = onhold = sound = null; shownP = '';
+    if (stop) stop(); stop = onhold = sound = null;
     if (sizes) Array.prototype.forEach.call(stage.querySelectorAll('canvas'), function (c) { sizes.unobserve(c); });
     Array.prototype.forEach.call(tabs.children, function (t) { var on = t.dataset.id === tab.id; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on) tabs.scrollTo({ left: t.offsetLeft - tabs.clientWidth / 2 + t.offsetWidth / 2, behavior: still ? 'auto' : 'smooth' }); });
     stage.setAttribute('aria-labelledby', 'kind-' + tab.id);
@@ -486,12 +484,11 @@
     if (set && !pick) pick = picker(set, k);
     var chip = set ? pick.mark(d) : tabs.children[k];
     if (retry && chip) chip.focus({ preventScroll: true });   // the button that was pressed has just gone
-    put(el('p', 'sorry', 'Unpacking.')); room(); how.textContent = 'Unpacking ' + size(d.pith) + '.'; save.hidden = true; wait = true;
+    put(el('p', 'sorry', 'Unpacking.')); room(); how.textContent = 'Unpacking ' + size(d.pith) + '.'; save.hidden = true;
     unpack(d).then(function (r) {
       if (mine !== turn) return;
-      wipe(); stop = show[tab.show](r.bytes, d, r.mesh) || null; wait = false;
-      // Fetch ahead what comes next. The talk shows one thing from the junk drawer and then the next tab, so from
-      // the drawer that tab is warmed as well.
+      wipe(); stop = show[tab.show](r.bytes, d, r.mesh) || null;
+      // Fetch ahead what is likely next: the one beside it, and from the junk drawer the next tab as well.
       var next = (list[(k + 1) % list.length].set || [list[(k + 1) % list.length]])[0], after = set && set[(j || 0) + 1] || next;
       if (!still) { unpack(after).catch(function () {}); if (d.drawer) unpack(next).catch(function () {}); }
       how.textContent = 'Unpacked here in ' + (r.seconds < .1 ? 'under 0.1' : r.seconds.toFixed(1)) + ' seconds.';
@@ -503,11 +500,11 @@
       var p = el('p', 'sorry', SORRY), b = el('button', 'again', 'Try again'); b.type = 'button'; b.onclick = function () { open(k, j, true); };
       p.style.cssText = 'align-content:center;gap:12px;text-align:center';
       b.style.cssText = 'height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--solid);color:var(--on-solid);font:600 15px/20px var(--font);cursor:pointer';
-      p.append(b); wipe(); put(p); room(); how.textContent = ''; wait = false; if (heard) heard.textContent = SORRY;
+      p.append(b); wipe(); put(p); room(); how.textContent = ''; if (heard) heard.textContent = SORRY;
     });
   }
   list.forEach(function (d, k) {
-    var b = document.getElementById('kind-' + d.id) || el('button', '', d.name); b.type = 'button'; b.id = 'kind-' + d.id; b.dataset.id = d.id; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'stage'); b.onclick = function () { open(k, 0, true); if (api.onpick) api.onpick(k); };
+    var b = document.getElementById('kind-' + d.id) || el('button', '', d.name); b.type = 'button'; b.id = 'kind-' + d.id; b.dataset.id = d.id; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'stage'); b.onclick = function () { open(k, 0, true); };
     tabs.append(b);
   });
   tabs.addEventListener('keydown', function (e) {
@@ -520,14 +517,12 @@
   if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { seen = es[0].isIntersecting; wake(); }).observe(box);
   document.addEventListener('visibilitychange', wake);
   how.removeAttribute('role');   // it only says how long the unpacking took; what a person picks is said in #heard
-  // For a script that drives the card (mac/gif.sh and the like): open one, know what is on, and be told when a person picks for themselves.
-  // hold(true) while the talk is paused: nothing on the stage moves by itself, but it still answers a drag, a key or
-  // its own play button. loading() is true from open() until that file is on the stage, or has failed.
-  var api = window.PITH_STAGE = {
-    list: list, open: open, onpick: null, kind: function () { return list[now].show; },
-    hold: function (on) { frozen = !!on; if (onhold) onhold(); }, loading: function () { return wait; },
-    busy: function () { return list[now].show === 'song' && !!stage.querySelector('.play[aria-pressed="true"]'); },
-    progress: function (p) { var w = Math.round(200 * p) / 2 + '%'; if (w !== shownP && tabs.children[now]) { shownP = w; tabs.children[now].style.setProperty('--p', w); } }
-  };
-  open(0);
+  // Pause stops everything that moves by itself. What is on the stage still answers a drag, a key or its own play button.
+  // With reduced motion nothing does, so there is no button; someone saving data starts paused.
+  var pause = document.getElementById('pause');
+  function hold(on) { frozen = on; pause.setAttribute('aria-pressed', String(on)); if (onhold) onhold(); }
+  pause.hidden = still; pause.onclick = function () { hold(!frozen); };
+  if (navigator.connection && navigator.connection.saveData) hold(true);
+  // A link may name a kind: /#film opens on the film.
+  open(Math.max(0, list.findIndex(function (d) { return '#' + d.id === location.hash; })));
 })();
