@@ -317,7 +317,7 @@ inline std::vector<uint8_t> pack_small(const uint8_t* s, size_t n, const std::ve
     if (!looks_binary(s, n)) return pack_deep(s, n, Shape::kPlain, 0, progress, &spare);
     const size_t look = std::min<size_t>(n, 131072);
     const uint8_t* at = s + (n - look) / 2;
-    auto sample = [&](Shape::Kind kind, size_t w) { return pack_deep(at, look, kind, w, nullptr).size(); };
+    auto sample = [&](Shape::Kind kind, size_t w) { return pack_deep(at, look, kind, w, nullptr, &spare).size(); };
     const Widths found = find_widths(s, n);
     size_t width = found.best < kLeastDeepWidth ? 0 : found.best;
     size_t least = sample(Shape::kDirect, width);
@@ -328,7 +328,7 @@ inline std::vector<uint8_t> pack_small(const uint8_t* s, size_t n, const std::ve
         if (size < least) least = size, width = w;
     }
     const bool text = sample(Shape::kPlain, 0) < least;
-    return text ? pack_deep(s, n, Shape::kPlain, 0, progress) : pack_deep(s, n, Shape::kDirect, width, progress, &spare);
+    return text ? pack_deep(s, n, Shape::kPlain, 0, progress, &spare) : pack_deep(s, n, Shape::kDirect, width, progress, &spare);
 }
 
 const uint32_t kStlCode = uint32_t(8 * kStl + Shape::kDirect);
