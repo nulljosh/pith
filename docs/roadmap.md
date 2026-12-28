@@ -24,7 +24,7 @@ Tried in 12.1 and dropped: fetching the model's tables early (no gain) and a sec
 
 - [x] 13. Songs: each sample guessed from the ones before it. On four public recordings pith takes 75 percent off and FLAC 73. A loud, noisy one can stay under half, so 20 is still open for songs `[fable]`
 - [x] 14. Pictures: each pixel guessed from its neighbours. On the 24 Kodak photos pith takes 64.4 percent off and JPEG XL 63.9. The BMP on the landing page, a drawing, is at 64 and JPEG XL gets 66, so that one is still open `[fable]`
-- [ ] 15. Film: each frame guessed from the one before. The raw film there is at 60, and FFV1 gets 66 `[fable]`
+- [x] 15. Film: each frame guessed from the two before, moved to line up. On four standard test clips pith makes a smaller file than FFV1, H.264 or H.265 set to lose nothing. The film on the landing page went from 60 percent off to 70 `[fable]`
 - [ ] 16. An iPhone and iPad app, and the Mac app in the App Store `[opus]`
 - [ ] 17. Files that are packed already: open a PNG, a ZIP or a Word file, pack what is inside, and put the first file back byte for byte `[fable]`
 - [ ] 18. JPEG, MP3 and MP4. They have thrown away what is easy to pack, so half is out of reach. Take what is left `[fable]`

@@ -26,6 +26,7 @@
 #include "deep.hpp"
 #include "direct.hpp"
 #include "mesh.hpp"
+#include "film.hpp"
 #include "picture.hpp"
 #include "sound.hpp"
 #include "model.hpp"
@@ -43,7 +44,8 @@ const uint8_t kSmallVersion = 12;  // the same, and blocks may be deep: release 
 const uint8_t kMeshVersion = 13;   // the same, and blocks may be meshes: release 12
 const uint8_t kSoundVersion = 14;  // the same, and blocks may be sound: release 13
 const uint8_t kPictureVersion = 15;  // the same, and blocks may be pictures: release 14
-inline bool known_version(uint8_t v) { return v >= kVersion && v <= kPictureVersion; }
+const uint8_t kFilmVersion = 16;     // the same, and blocks may be film: release 15
+inline bool known_version(uint8_t v) { return v >= kVersion && v <= kFilmVersion; }
 const size_t kMaxBlock = size_t(64) << 20;
 const size_t kDefaultBlock = size_t(16) << 20;
 const size_t kInHand = size_t(32) << 20;  // input being worked on at once, unless one block is bigger
@@ -338,7 +340,8 @@ const size_t kLeastTris = 256;
 inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare, Progress* progress = nullptr,
                                        bool small = false, bool meshes = false,
                                        const std::vector<sound::Run>* sounds = nullptr,
-                                       const std::vector<picture::Run>* pictures = nullptr);
+                                       const std::vector<picture::Run>* pictures = nullptr,
+                                       const std::vector<film::Run>* films = nullptr);
 
 const uint32_t kSoundCode = uint32_t(8 * kSound + Shape::kDirect);
 const size_t kTwoHalves = size_t(1) << 17;  // frames: longer sound is coded as two halves, side by side
@@ -566,15 +569,79 @@ inline std::vector<uint8_t> pack_picture(const uint8_t* s, size_t n, const std::
     return out;
 }
 
+const uint32_t kFilmCode = uint32_t(8 * kFilm + Shape::kDirect);
+const size_t kFramesInBlock = 24;  // what a block of film holds, if a block can be that big
+const size_t kTwoParts = size_t(1) << 21;  // bytes of film: colour this long is two parts. The file does not say, so part of the format
+
+// Code or decode a stretch of film with job(part, first plane, last plane). A
+// long stretch in colour is two parts, side by side: the light and the colour.
+inline size_t film_parts(const film::Run& r) {
+    return film::planes(r) == 3 && r.frames * film::frame_size(r) >= kTwoParts ? 2 : 1;
+}
+template <class Job>
+void each_part(const film::Run& r, Spare& spare, Job job) {
+    if (film_parts(r) == 1) job(0, 0, film::planes(r));
+    else run_pair(spare, [&](size_t i) { job(i, i ? 1 : 0, i ? 3 : 1); });
+}
+
+// The film in a block coded frame by frame, the rest packed as a block of its
+// own, the lines between frames with it.
+inline std::vector<uint8_t> pack_film(const uint8_t* s, size_t n, const std::vector<film::Run>& runs, Spare& spare,
+                                      Progress* progress) {
+    std::vector<uint8_t> out, rest;
+    put_varint(out, kFilmCode);
+    put_varint(out, uint32_t(runs.size()));
+    size_t from = 0;
+    for (const film::Run& r : runs) {
+        for (size_t v : {r.gap, r.width, r.height, r.chroma, r.frames, r.between}) put_varint(out, uint32_t(v));
+        rest.insert(rest.end(), s + from, s + from + r.gap);
+        from += r.gap;
+        const size_t size = film::frame_size(r);
+        for (size_t t = 0; t + 1 < r.frames; t++)
+            rest.insert(rest.end(), s + from + t * (size + r.between) + size, s + from + (t + 1) * (size + r.between));
+        from += r.frames * size + (r.frames - 1) * r.between;
+    }
+    rest.insert(rest.end(), s + from, s + n);
+    put_stream(out, rest, spare, progress);
+    from = 0;
+    for (const film::Run& r : runs) {
+        from += r.gap;
+        std::vector<uint8_t> coded[2];
+        each_part(r, spare, [&](size_t i, size_t first, size_t last) {
+            Encoder enc(coded[i]);
+            film::walk_run(enc, s + from, nullptr, r, first, last,
+                           [&](size_t done) { if (progress) progress->add(4 * uint64_t(done)); });
+            enc.finish();
+        });
+        for (size_t i = 0; i < film_parts(r); i++) {
+            put_varint(out, uint32_t(coded[i].size()));
+            out.insert(out.end(), coded[i].begin(), coded[i].end());
+        }
+        from += r.frames * film::frame_size(r) + (r.frames - 1) * r.between;
+    }
+    return out;
+}
+
 inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare, Progress* progress, bool small,
                                        bool meshes, const std::vector<sound::Run>* sounds,
-                                       const std::vector<picture::Run>* pictures) {
-    // A block is coded as sound or as pictures, whichever there is more of.
-    size_t heard = 0, shown = 0;
+                                       const std::vector<picture::Run>* pictures, const std::vector<film::Run>* films) {
+    // A block is coded as film, sound or pictures, whichever there is more of.
+    size_t heard = 0, shown = 0, played = 0;
     if (sounds)
         for (const sound::Run& r : *sounds) heard += r.frames * 2 * r.channels;
     if (pictures)
         for (const picture::Run& r : *pictures) shown += r.rows * r.stride;
+    if (films)
+        for (const film::Run& r : *films) played += r.frames * film::frame_size(r);
+    // Film is coded frame by frame and tried as usual too, which is far quicker.
+    if (played > n / 4 && played >= heard && played >= shown) {
+        Progress work(progress, uint64_t(small ? kSmallWork : 4) * n);
+        std::vector<uint8_t> usual = pack_block(s, n, spare, &work, small, meshes);
+        std::vector<uint8_t> out = pack_film(s, n, *films, spare, &work);
+        if (usual.size() < out.size()) out = std::move(usual);
+        work.finish();
+        return out;
+    }
     if (heard || shown) {
         Progress work(progress, uint64_t(small ? kSmallWork : 4) * n);
         std::vector<uint8_t> usual;
@@ -618,7 +685,7 @@ inline std::vector<uint8_t> pack_block(const uint8_t* s, size_t n, Spare& spare,
 
 inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n, Spare& spare,
                                          Progress* progress = nullptr, bool deep = true, bool meshes = true,
-                                         bool sounds = true, bool pictures = true);
+                                         bool sounds = true, bool pictures = true, bool films = true);
 
 // What pack_sound wrote, after its code.
 inline std::vector<uint8_t> unpack_sound(Cursor& in, size_t n, Spare& spare, Progress* progress) {
@@ -640,7 +707,7 @@ inline std::vector<uint8_t> unpack_sound(Cursor& in, size_t n, Spare& spare, Pro
     if (raw != n - all || len > raw || raw / kMostBytes > len || len > size_t(in.end - in.p)) damaged();
     std::vector<uint8_t> rest;
     if (len == raw) rest.assign(in.p, in.p + len);
-    else rest = unpack_block(in.p, len, raw, spare, progress, false, false, false, false);
+    else rest = unpack_block(in.p, len, raw, spare, progress, false, false, false, false, false);
     in.p += len;
     std::vector<uint8_t> out(n);
     size_t to = 0, from = 0;
@@ -690,7 +757,7 @@ inline std::vector<uint8_t> unpack_picture(Cursor& in, size_t n, Spare& spare, P
     if (raw != n - all || len > raw || raw / kMostBytes > len || len > size_t(in.end - in.p)) damaged();
     std::vector<uint8_t> rest;
     if (len == raw) rest.assign(in.p, in.p + len);
-    else rest = unpack_block(in.p, len, raw, spare, progress, false, false, false, false);
+    else rest = unpack_block(in.p, len, raw, spare, progress, false, false, false, false, false);
     in.p += len;
     std::vector<uint8_t> out(n);
     size_t to = 0, from = 0;
@@ -722,6 +789,66 @@ inline std::vector<uint8_t> unpack_picture(Cursor& in, size_t n, Spare& spare, P
     return out;
 }
 
+// What pack_film wrote, after its code.
+inline std::vector<uint8_t> unpack_film(Cursor& in, size_t n, Spare& spare, Progress* progress) {
+    auto damaged = [] { throw std::runtime_error("corrupt block"); };
+    const size_t count = in.varint();
+    if (count == 0 || count > n / film::kLeast) damaged();
+    std::vector<film::Run> runs;
+    size_t used = 0, all = 0;
+    for (size_t i = 0; i < count; i++) {
+        film::Run r;
+        r.gap = in.varint(), r.width = in.varint(), r.height = in.varint();
+        r.chroma = in.varint(), r.frames = in.varint(), r.between = in.varint();
+        if (!r.width || !r.height || r.width > film::kWidest || r.height > film::kWidest || r.chroma > film::kColour444)
+            damaged();
+        if (uint64_t(r.width) * r.height > n || r.gap > n - used || r.between > 256) damaged();
+        used += r.gap;
+        const size_t size = film::frame_size(r);
+        if (size > n - used || !r.frames || r.frames - 1 > (n - used - size) / (size + r.between)) damaged();
+        if (r.frames * size < film::kLeast) damaged();
+        used += r.frames * size + (r.frames - 1) * r.between, all += r.frames * size;
+        runs.push_back(r);
+    }
+    // The stream of everything else holds the lines between frames too.
+    const size_t raw = in.varint(), len = in.varint();
+    if (raw != n - all || len > raw || raw / kMostBytes > len || len > size_t(in.end - in.p)) damaged();
+    std::vector<uint8_t> rest;
+    if (len == raw) rest.assign(in.p, in.p + len);
+    else rest = unpack_block(in.p, len, raw, spare, progress, false, false, false, false, false);
+    in.p += len;
+
+    std::vector<uint8_t> out(n);
+    size_t to = 0, from = 0;
+    auto copy = [&](size_t many) {
+        if (many > rest.size() - from) damaged();
+        std::copy(rest.begin() + ptrdiff_t(from), rest.begin() + ptrdiff_t(from + many), out.begin() + ptrdiff_t(to));
+        from += many, to += many;
+    };
+    for (const film::Run& r : runs) {
+        copy(r.gap);
+        const size_t start = to, size = film::frame_size(r);
+        for (size_t t = 0; t + 1 < r.frames; t++) to += size, copy(r.between);
+        to += size;
+        const uint8_t* part[2];
+        size_t length[2];
+        for (size_t i = 0; i < film_parts(r); i++) {
+            length[i] = in.varint();
+            if (length[i] > size_t(in.end - in.p)) damaged();
+            part[i] = in.p, in.p += length[i];
+        }
+        each_part(r, spare, [&](size_t i, size_t first, size_t last) {
+            Decoder dec(part[i], part[i] + length[i]);
+            film::walk_run(dec, nullptr, out.data() + start, r, first, last,
+                           [&](size_t done) { if (progress) progress->add(4 * uint64_t(done)); });
+            if (!dec.done()) throw std::runtime_error("corrupt block");
+        });
+    }
+    copy(rest.size() - from);
+    if (in.p != in.end) damaged();
+    return out;
+}
+
 // What pack_mesh wrote, after its code. A stream cannot be a mesh or deep.
 inline std::vector<uint8_t> unpack_mesh(Cursor& in, size_t n, size_t kind, Spare& spare, Progress* progress) {
     auto damaged = [] { throw std::runtime_error("corrupt block"); };
@@ -741,7 +868,7 @@ inline std::vector<uint8_t> unpack_mesh(Cursor& in, size_t n, size_t kind, Spare
         const size_t raw = in.varint(), len = in.varint();
         if (raw > (kind == kPly ? mesh::most_faces(i, n, tris) : mesh::most(i, n, tris)) || len > raw || raw / kMostBytes > len || len > size_t(in.end - in.p)) damaged();
         if (len == raw) streams[i].assign(in.p, in.p + len);
-        else streams[i] = unpack_block(in.p, len, raw, spare, progress, false, false, false, false);
+        else streams[i] = unpack_block(in.p, len, raw, spare, progress, false, false, false, false, false);
         in.p += len;
     }
     if (in.p != in.end) damaged();
@@ -753,7 +880,7 @@ inline std::vector<uint8_t> unpack_mesh(Cursor& in, size_t n, size_t kind, Spare
 // Deep blocks belong in version 12 and up, where the reader has counted their
 // memory, and meshes in version 13.
 inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n, Spare& spare, Progress* progress,
-                                         bool deep, bool meshes, bool sounds, bool pictures) {
+                                         bool deep, bool meshes, bool sounds, bool pictures, bool films) {
     Cursor in{p, p + len};
     Shape shape;
     if (!Shape::parse(in.varint(), shape)) throw std::runtime_error("corrupt block");
@@ -763,6 +890,13 @@ inline std::vector<uint8_t> unpack_block(const uint8_t* p, size_t len, size_t n,
         if (!sounds) throw std::runtime_error("corrupt block");
         Progress work(progress, 4 * uint64_t(raw));
         std::vector<uint8_t> out = unpack_sound(in, n, spare, &work);
+        work.finish();
+        return out;
+    }
+    if (shape.kind == Shape::kDirect && shape.width == kFilm) {
+        if (!films) throw std::runtime_error("corrupt block");
+        Progress work(progress, 4 * uint64_t(raw));
+        std::vector<uint8_t> out = unpack_film(in, n, spare, &work);
         work.finish();
         return out;
     }
@@ -838,46 +972,78 @@ inline bool may_hold_meshes(const uint8_t* s, size_t n) {
 // for WAV files.
 template <class Read, class Write>
 void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threads = 0, Progress* progress = nullptr,
-                 bool small = false, bool meshes_inside = false, bool sounds_inside = false, bool pictures_inside = false) {
+                 bool small = false, bool meshes_inside = false, bool sounds_inside = false, bool pictures_inside = false,
+                 bool films_inside = false) {
     if (block == 0 || block > kMaxBlock) throw std::runtime_error("bad block size");
-    const size_t workers = worker_count(threads, small ? std::max(block, kDeepWeight) : block, size_t(-1));
+    size_t workers = worker_count(threads, small ? std::max(block, kDeepWeight) : block, size_t(-1));
     // The first block says which version this is, so the head waits for it.
-    bool meshes = true, sounds = false, pictures = false, begun = false;
-    auto begin = [&](bool mesh, bool sound, bool picture) {
-        meshes = mesh, sounds = sound || picture, pictures = picture, begun = true;
-        const uint8_t head[5] = {'P', 'I', 'T', 'H', picture ? kPictureVersion : sound ? kSoundVersion : mesh ? kMeshVersion : small ? kSmallVersion : kVersion};
+    bool meshes = true, sounds = false, pictures = false, films = false, begun = false;
+    auto begin = [&](bool mesh, bool sound, bool picture, bool film) {
+        picture = picture || film;
+        meshes = mesh, sounds = sound || picture, pictures = picture, films = film, begun = true;
+        const uint8_t head[5] = {'P', 'I', 'T', 'H', film ? kFilmVersion : picture ? kPictureVersion : sound ? kSoundVersion : mesh ? kMeshVersion : small ? kSmallVersion : kVersion};
         write(head, sizeof head);
     };
     uint32_t crc = 0;
     sound::Finder finder;  // fed in order, so the threads have no say in what it finds
     picture::Finder viewer;
+    film::Finder player;
+    std::vector<uint8_t> carry;  // the start of a frame, left for the next block
     for (bool more = true; more;) {
         std::vector<std::vector<uint8_t>> raw, packed;
         std::vector<std::vector<sound::Run>> heard;
         std::vector<std::vector<picture::Run>> shown;
+        std::vector<std::vector<film::Run>> played;
         std::vector<uint32_t> check;
         while (more && raw.size() < workers) {
-            std::vector<uint8_t> b(block);
-            const size_t got = read(b.data(), block);
+            std::vector<uint8_t> b(std::max(block, carry.size()));
+            std::copy(carry.begin(), carry.end(), b.begin());
+            size_t got = carry.size();
+            if (b.size() > got) got += read(b.data() + got, b.size() - got);
+            carry.clear();
             more = got > 0;
             if (!more) break;
             b.resize(got);
+            // A block that starts anew after every few frames loses what was
+            // learnt, so film with big frames is given bigger blocks.
+            const bool full = got == block;
+            film::Finder probe = player;
+            probe.find(b.data(), b.size());
+            const size_t wanted = std::min<uint64_t>(kMaxBlock, uint64_t(probe.size + film::kBetween) * kFramesInBlock);
+            if (probe.size && wanted > block && block >= kDefaultBlock) {
+                block = wanted;
+                workers = std::min(workers, worker_count(threads, small ? std::max(block, kDeepWeight) : block, size_t(-1)));
+                if (full) {
+                    b.resize(block);
+                    got += read(b.data() + got, block - got);
+                    b.resize(got);
+                }
+            }
+            std::vector<film::Run> found = player.find(b.data(), b.size());
+            // End the block with a whole frame.
+            if (got == block && !found.empty() && player.size && player.phase && player.phase < got) {
+                const size_t cut = got - player.phase;
+                carry.assign(b.begin() + ptrdiff_t(cut), b.end());
+                b.resize(cut), got = cut;
+                player.phase = 0;
+            }
             crc = crc32(b.data(), got, crc);
             check.push_back(crc);
             heard.push_back(finder.find(b.data(), b.size()));
             shown.push_back(viewer.find(b.data(), b.size()));
+            played.push_back(std::move(found));
             raw.push_back(std::move(b));
         }
         if (raw.empty()) break;
         if (!begun)
             begin(meshes_inside || may_hold_meshes(raw[0].data(), raw[0].size()), sounds_inside || !heard[0].empty(),
-                  pictures_inside || !shown[0].empty());
+                  pictures_inside || !shown[0].empty(), films_inside || !played[0].empty());
         packed.resize(raw.size());
         Spare spare(thread_count(threads) - raw.size());
         run_jobs(raw.size(), workers, spare,
                  [&](size_t i) {
                      packed[i] = pack_block(raw[i].data(), raw[i].size(), spare, progress, small, meshes, sounds ? &heard[i] : nullptr,
-                                            pictures ? &shown[i] : nullptr);
+                                            pictures ? &shown[i] : nullptr, films ? &played[i] : nullptr);
                  });
         for (size_t i = 0; i < raw.size(); i++) {
             const bool shrank = packed[i].size() + 4 < raw[i].size();
@@ -890,7 +1056,7 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
             write(body.data(), body.size());
         }
     }
-    if (!begun) begin(false, false, false);
+    if (!begun) begin(false, false, false, false);
     std::vector<uint8_t> tail = {0};
     put_u32(tail, crc);
     write(tail.data(), tail.size());
@@ -943,7 +1109,7 @@ void unpack_stream(Read read, Write write, int threads = 0, Progress* progress =
         std::vector<BlockHead> heads;
         std::vector<std::vector<uint8_t>> body, out;
         const bool small = head[4] >= kSmallVersion, meshes = head[4] >= kMeshVersion, sounds = head[4] >= kSoundVersion;
-        const bool pictures = head[4] >= kPictureVersion;
+        const bool pictures = head[4] >= kPictureVersion, films = head[4] >= kFilmVersion;
         const size_t least = small ? kDeepWeight : 0;
         size_t held = 0;
         // At least one block, and no more than 32 MiB of output at a time.
@@ -959,7 +1125,7 @@ void unpack_stream(Read read, Write write, int threads = 0, Progress* progress =
         Spare spare(thread_count(threads) - heads.size());
         run_jobs(heads.size(), heads.size(), spare, [&](size_t i) {
             if (heads[i].type == 1) {
-                out[i] = unpack_block(body[i].data(), body[i].size(), heads[i].raw, spare, progress, small, meshes, sounds, pictures);
+                out[i] = unpack_block(body[i].data(), body[i].size(), heads[i].raw, spare, progress, small, meshes, sounds, pictures, films);
             } else {
                 out[i].swap(body[i]);
                 if (progress) progress->add(4 * heads[i].raw);

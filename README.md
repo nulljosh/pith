@@ -41,7 +41,17 @@ The 24 photos of the Kodak test set, 28,312,848 bytes. `examples/pictures.sh` ma
 
 That is the first minute of four public domain recordings, 45,144,176 bytes: Bach, Haydn, Grieg and Brahms. `examples/songs.sh` makes the table again. A loud or noisy recording shrinks much less, sometimes only by a third. JPEG, MP3 and MP4 files are packed already and barely shrink.
 
-It packs 3 to 4 MB a second on one core, 0.8 for programs, about 10 for songs and 3 for pictures, which unpack at 8. `-s` makes the smallest file and takes about ten times as long. gzip is still far quicker. A big file takes about 280 MB of memory to pack and 240 MB to unpack.
+| Raw film | Bytes | Smaller by |
+|---|---:|---:|
+| **pith** | 12,564,425 | 74% |
+| H.265, lossless | 13,664,472 | 72% |
+| H.264, lossless | 13,769,206 | 72% |
+| FFV1 | 19,119,000 | 61% |
+| gzip | 33,504,138 | 31% |
+
+Four standard test clips, 48,744,380 bytes of frames, against video coders set to lose nothing. `examples/film.sh` makes the table again. This is raw film, not the video a phone records, and the video coders unpack many times faster.
+
+It packs 3 to 4 MB a second on one core, 0.8 for programs, about 10 for songs, 3 for pictures (which unpack at 8) and about 1 for film. `-s` makes the smallest file and takes about ten times as long. gzip is still far quicker. A big file takes about 280 MB of memory to pack and 240 MB to unpack.
 
 Run `brew install nulljosh/tap/pith`, or make it yourself:
 

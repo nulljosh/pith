@@ -1,7 +1,7 @@
 # Maintainer: nulljosh <154791387+nulljosh@users.noreply.github.com>
 # The Arch Linux package. In a folder with only this file, `makepkg -si` builds the tagged release and installs it.
 pkgname=pith
-pkgver=14.0.0
+pkgver=15.0.0
 pkgrel=1
 pkgdesc='Lossless compressor that works from the middle outward'
 arch=(x86_64 aarch64)

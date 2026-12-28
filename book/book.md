@@ -65,7 +65,7 @@ So a thousand easy answers fit in the room of one hard one.
 ## Every kind of file.
 art: 09
 
-A spreadsheet is rows. A song is a wave. A photo is a grid of dots. A 3D model is triangles that share their corners.
+A spreadsheet is rows. A song is a wave. A photo is a grid of dots. A film is nearly the same photo, again and again. A 3D model is triangles that share their corners.
 
 Pith looks at what a file is made of first, and lines it up so the guessing is easy.
 
@@ -137,8 +137,6 @@ Pack a JPEG and see how little it moves.
 
 ## What's next.
 art: 12
-
-Films at half the size or better.
 
 An app for iPhone and iPad.
 

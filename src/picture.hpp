@@ -431,13 +431,13 @@ struct Finder {
                 skip -= n;
                 return runs;
             }
-            p = take(runs, end, skip, n);
+            p = take(runs, end, s, skip, n);
         }
         while (!left && p + 16 < n) {
             size_t start = 0;
             if (s[p] == 'B' && s[p + 1] == 'M') start = bmp(s + p, n - p);
             else if (s[p] == 'P' && (s[p + 1] == '5' || s[p + 1] == '6')) start = pnm(s + p, n - p);
-            if (start) p = take(runs, end, p + start, n);
+            if (start) p = take(runs, end, s, p + start, n);
             else p++;
         }
         return runs;
@@ -445,8 +445,14 @@ struct Finder {
 
    private:
     // The rows from `from` on that fit in this block. Returns where they end.
-    size_t take(std::vector<Run>& runs, size_t& end, size_t from, size_t n) {
-        const size_t rows = std::min(left, (n - from) / stride);
+    size_t take(std::vector<Run>& runs, size_t& end, const uint8_t* s, size_t from, size_t n) {
+        size_t rows = std::min(left, (n - from) / stride);
+        // A picture cut short would take what follows it for its own rows, so one
+        // that runs past the block ends where another begins.
+        if (rows < left) {
+            const size_t other = next_header(s, from, n);
+            if (other < n) rows = left = std::min(rows, (other - from) / stride);
+        }
         if (rows * width * channels >= kLeast) {
             runs.push_back({from - end, width, rows, channels, stride});
             end = from + rows * stride;
@@ -457,6 +463,18 @@ struct Finder {
         if (!left) return at;
         if (at < n) left--, skip = stride - (n - at);
         return n;
+    }
+
+    // Where the next picture that can be read starts, or n.
+    size_t next_header(const uint8_t* s, size_t from, size_t n) {
+        const Finder now = *this;  // reading a header changes these
+        size_t p = from;
+        for (; p + 16 < n; p++)
+            if ((s[p] == 'B' && s[p + 1] == 'M' && bmp(s + p, n - p)) ||
+                (s[p] == 'P' && (s[p + 1] == '5' || s[p + 1] == '6') && pnm(s + p, n - p)))
+                break;
+        *this = now;
+        return p + 16 < n ? p : n;
     }
 
     // Where the pixels start in a BMP that starts here, or 0 if it is not one

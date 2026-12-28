@@ -830,23 +830,167 @@ int main() {
         try { pith::unpack_block(small_run.data(), small_run.size(), patch.size(), none_spare); } catch (const std::runtime_error&) { turned = true; }
         check(turned, "a picture too small to be real is refused");
     }
+    {
+        // A picture cut short must not take the next one for its rows.
+        const std::string claim = "P6\n2000 60000\n255\n";
+        std::vector<uint8_t> cut(claim.begin(), claim.end());
+        cut.insert(cut.end(), 100, 7);
+        const std::vector<uint8_t> whole = pnm(400, 300, 3);
+        cut.insert(cut.end(), whole.begin(), whole.end());
+        pith::picture::Finder finder;
+        const std::vector<pith::picture::Run> runs = finder.find(cut.data(), cut.size());
+        check(runs.size() == 1 && runs[0].width == 400 && runs[0].rows == 300 && round_trip(cut, pith::kDefaultBlock),
+              "a picture cut short leaves the next one be");
+    }
     // Headers over and over with no picture in them: this has to finish.
     std::vector<uint8_t> empty_frames;
     for (int i = 0; i < 20000; i++)
         for (char ch : std::string("P6\n1 1\n255\nabcBM")) empty_frames.push_back(uint8_t(ch));
     check(round_trip(empty_frames, pith::kDefaultBlock), "a pile of tiny picture headers goes back as it was");
 
+    // Film: the same slope, moving, in each way of holding colour. `across` and
+    // `down` are the size of a colour plane, or 0 when there is none.
+    auto y4m = [&](size_t width, size_t height, const std::string& tag, size_t across, size_t down, size_t frames) {
+        const std::string head = "YUV4MPEG2 W" + std::to_string(width) + " H" + std::to_string(height) + " F30:1 Ip" + tag + "\n";
+        std::vector<uint8_t> f(head.begin(), head.end());
+        uint32_t seed = 11;
+        for (size_t t = 0; t < frames; t++) {
+            for (char ch : std::string("FRAME\n")) f.push_back(uint8_t(ch));
+            for (size_t p = 0; p < (across ? 3u : 1u); p++)
+                for (size_t y = 0; y < (p ? down : height); y++)
+                    for (size_t x = 0; x < (p ? across : width); x++) seed = seed * 69069 + 1, f.push_back(shade(x + 2 * t, y + t, p, seed >> 24));
+        }
+        return f;
+    };
+    const std::vector<uint8_t> reel = y4m(160, 120, " C420jpeg", 80, 60, 7), silver = y4m(200, 100, " Cmono", 0, 0, 6);
+    const std::vector<uint8_t> broadcast = y4m(151, 77, " C422", 76, 77, 5), full = y4m(90, 70, " C444", 90, 70, 5);
+    std::vector<uint8_t> shelf = {9, 8, 7};
+    shelf.insert(shelf.end(), reel.begin(), reel.end());
+    shelf.insert(shelf.end(), sorted_list.begin(), sorted_list.end());
+    shelf.insert(shelf.end(), silver.begin(), silver.end());
+    shelf.insert(shelf.end(), full.begin(), full.begin() + 50001);  // cut off
+    const std::vector<uint8_t>& reels = shelf;
+    for (const std::vector<uint8_t>* in : {&reel, &silver, &broadcast, &full, &reels}) {
+        const std::string name = in == &reel ? "a film" : in == &silver ? "a film with no colour" : in == &broadcast ? "a 4:2:2 film of odd size" : in == &full ? "a 4:4:4 film" : "films among other things";
+        const std::vector<uint8_t> seen = pith::compress(in->data(), in->size());
+        check(seen[4] == pith::kFilmVersion && seen[18] == pith::kFilmCode && seen.size() < in->size() / 2, name + " is packed as film");
+        bool same = pith::decompress(seen.data(), seen.size()) == *in;
+        // Blocks end on whole frames where they can; the smallest cut through them.
+        for (size_t blocks : {size_t(4097), size_t(70001)}) same = same && round_trip(*in, blocks);
+        same = same && pith::compress(in->data(), in->size(), 70001, 1) == pith::compress(in->data(), in->size(), 70001, 8);
+        check(same, name + " goes back as it was");
+        pith::Progress in_all, out_all;
+        pith::compress(in->data(), in->size(), pith::kDefaultBlock, 1, &in_all);
+        pith::decompress(seen.data(), seen.size(), 1, &out_all);
+        check(in_all.done == 4 * in->size() && out_all.done == 4 * in->size(), name + ": progress ends at the end");
+    }
+    const std::vector<uint8_t> short_film = y4m(160, 120, "", 80, 60, 3);
+    const std::vector<uint8_t> tiny_film = pith::compress(short_film.data(), short_film.size(), pith::kDefaultBlock, 0, nullptr, true);
+    check(pith::decompress(tiny_film.data(), tiny_film.size()) == short_film, "a film goes back from the small way");
+    {
+        // Straight at the block, past the checksum: refused or wrong, never a crash.
+        pith::Spare spare(0);
+        pith::film::Finder finder;
+        const std::vector<pith::film::Run> runs = finder.find(short_film.data(), short_film.size());
+        const std::vector<uint8_t> block =
+            pith::pack_block(short_film.data(), short_film.size(), spare, nullptr, false, false, nullptr, nullptr, &runs);
+        check(runs.size() == 1 && block[0] == pith::kFilmCode && block.size() < short_film.size() / 2, "the block holds a film");
+        for (int iter = 0; iter < 200; iter++) {
+            std::vector<uint8_t> bad = block;
+            if (iter % 5 == 0) bad.resize(1 + rng() % bad.size());
+            for (int k = 0; k <= iter % 3; k++) {
+                const size_t where = iter % 2 ? rng() % bad.size() : rng() % std::min<size_t>(bad.size(), 40);
+                bad[where] ^= uint8_t(1 + rng() % 255);
+            }
+            try {
+                pith::unpack_block(bad.data(), bad.size(), short_film.size(), spare);
+            } catch (const std::exception&) {
+            }
+        }
+        check(true, "damaged film blocks do no harm");
+    }
+    bool sincere = true;
+    for (int iter = 0; iter < 100; iter++) {
+        std::vector<uint8_t> odd = y4m(150, 116, iter % 2 ? " Cmono" : "", iter % 2 ? 0 : 75, iter % 2 ? 0 : 58, 2);
+        for (int k = 0; k <= iter % 4; k++) odd[rng() % 48] = uint8_t(rng());
+        if (iter % 7 == 0) std::copy_n("999999999", 9, odd.begin() + 11);  // far wider and taller than the file
+        if (iter % 3 == 0) odd.resize(60 + rng() % (odd.size() - 60));
+        sincere = sincere && round_trip(odd, iter % 2 ? 20000 : pith::kDefaultBlock);
+    }
+    check(sincere, "a film with a damaged header still goes back as it was");
+    std::vector<uint8_t> film_packed = pith::compress(reel.data(), reel.size());
+    std::vector<uint8_t> old_film = film_packed;
+    old_film[4] = pith::kPictureVersion;
+    turned = false;
+    try { pith::decompress(old_film.data(), old_film.size()); } catch (const std::runtime_error&) { turned = true; }
+    check(turned, "a film block in a version 15 file is refused");
+    {
+        // Less film than the packer ever codes.
+        const std::vector<uint8_t> patch(400, 0);
+        std::vector<uint8_t> small_run, dots;
+        pith::Encoder hushed(dots);
+        pith::film::walk_run(hushed, patch.data(), nullptr, {0, 20, 20, pith::film::kMono, 1, 6}, 0, 1, [](size_t) {});
+        hushed.finish();
+        for (uint32_t v : {pith::kFilmCode, 1u, 0u, 20u, 20u, 0u, 1u, 6u, 0u, 0u, uint32_t(dots.size())}) pith::put_varint(small_run, v);
+        small_run.insert(small_run.end(), dots.begin(), dots.end());
+        turned = false;
+        pith::Spare none_spare(0);
+        try { pith::unpack_block(small_run.data(), small_run.size(), patch.size(), none_spare); } catch (const std::runtime_error&) { turned = true; }
+        check(turned, "a film too small to be real is refused");
+    }
+    {
+        // A file may hold longer moves than this packer looks for.
+        pith::film::Moves far;
+        far.wide = 9, far.high = 7;
+        for (size_t i = 0; i < 63; i++)
+            for (std::vector<int>* v : {&far.x, &far.y})
+                v->push_back(i < 2 ? (i ? -pith::film::kFarthest : pith::film::kFarthest) : int(rng() % (i % 3 ? 41 : 2047)) - (i % 3 ? 20 : 1023));
+        pith::film::Moves sent = far, got = far;
+        std::fill(got.x.begin(), got.x.end(), 0), std::fill(got.y.begin(), got.y.end(), 0);
+        std::vector<uint8_t> coded;
+        pith::Encoder enc(coded);
+        pith::film::MoveCoder to, back;
+        to.code(enc, sent);
+        enc.finish();
+        pith::Decoder dec(coded.data(), coded.data() + coded.size());
+        back.code(dec, got);
+        check(got.x == far.x && got.y == far.y && dec.done(), "long moves are read back");
+    }
+    std::vector<uint8_t> empty_reels;
+    for (int i = 0; i < 5000; i++)
+        for (char ch : std::string("YUV4MPEG2 W2 H2\nFRAME\nabcdefYUV4MPEG2 \n")) empty_reels.push_back(uint8_t(ch));
+    check(round_trip(empty_reels, pith::kDefaultBlock), "a pile of tiny film headers goes back as it was");
+    {
+        // A blank film shrinks as far as anything can, and must still be read.
+        const std::string head = "YUV4MPEG2 W640 H480 Cmono\n";
+        std::vector<uint8_t> dark(head.begin(), head.end());
+        for (int t = 0; t < 4; t++) {
+            for (char ch : std::string("FRAME\n")) dark.push_back(uint8_t(ch));
+            dark.insert(dark.end(), 640 * 480, 0);
+        }
+        check(round_trip(dark, pith::kDefaultBlock), "a blank film goes back as it was");
+    }
+
+    // A long film in colour is two parts side by side, the light and the colour.
+    const std::vector<uint8_t> big_film = y4m(640, 480, " C420jpeg", 320, 240, 5);
+    const std::vector<uint8_t> big_packed = pith::compress(big_film.data(), big_film.size(), pith::kDefaultBlock, 1);
+    check(big_packed[18] == pith::kFilmCode && big_packed == pith::compress(big_film.data(), big_film.size(), pith::kDefaultBlock, 8) &&
+          pith::decompress(big_packed.data(), big_packed.size(), 1) == big_film && pith::decompress(big_packed.data(), big_packed.size(), 8) == big_film,
+          "a film in two parts is the same on one thread and on many");
+
     // Every machine must write the same bytes, or a file packed on one would not
     // open on another. These were made on an Intel Mac. They change only when
     // the format does.
     std::vector<uint8_t> list_packed = pith::compress(sorted_list.data(), sorted_list.size());
-    const uint32_t made[7] = {pith::crc32(packed.data(), packed.size()), pith::crc32(rows_packed.data(), rows_packed.size()),
+    const uint32_t made[9] = {pith::crc32(packed.data(), packed.size()), pith::crc32(rows_packed.data(), rows_packed.size()),
                               pith::crc32(list_packed.data(), list_packed.size()), pith::crc32(program_packed.data(), program_packed.size()),
                               pith::crc32(prose_small.data(), prose_small.size()), pith::crc32(sound_packed.data(), sound_packed.size()),
-                              pith::crc32(picture_packed.data(), picture_packed.size())};
-    const uint32_t known[7] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7, 0x15164e0e, 0xb65911a8, 0xd6c86d11};
-    check(std::equal(made, made + 7, known), "the same bytes as on every other machine");
-    if (!std::equal(made, made + 7, known)) printf("made %08x %08x %08x %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3], made[4], made[5], made[6]);
+                              pith::crc32(picture_packed.data(), picture_packed.size()), pith::crc32(film_packed.data(), film_packed.size()),
+                              pith::crc32(big_packed.data(), big_packed.size())};
+    const uint32_t known[9] = {0xb911724f, 0xb88c52ca, 0x92f00382, 0x2c50a7f7, 0x15164e0e, 0xb65911a8, 0xd6c86d11, 0xb4b01b2e, 0x0ec2f45b};
+    check(std::equal(made, made + 9, known), "the same bytes as on every other machine");
+    if (!std::equal(made, made + 9, known))
+        printf("made %08x %08x %08x %08x %08x %08x %08x %08x %08x\n", made[0], made[1], made[2], made[3], made[4], made[5], made[6], made[7], made[8]);
 
     // Several files packed as one on Joshua Tree. They have to open as a folder
     // everywhere else, and a folder from elsewhere has to open there.
