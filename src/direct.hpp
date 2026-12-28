@@ -11,6 +11,11 @@
 #include <cstdint>
 #include <cstring>
 #include <vector>
+#if defined(__SSE2__)
+#include <emmintrin.h>
+#elif defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
 
 #include "model.hpp"
 
@@ -43,18 +48,60 @@ struct DirectModel {
         after_match.resize(64);
     }
 
-    static int blend(const int32_t* w, const int* x) {
+#if defined(__SSE2__)
+    // Four inputs times four numbers n, exactly. SSE2 only multiplies 16 bits at
+    // a time and n has up to 18, so this is 4x * (n >> 2) + x * (n & 3).
+    static __m128i times(const int16_t* x, __m128i n) {
+        const __m128i in = _mm_loadl_epi64(reinterpret_cast<const __m128i*>(x));
+        const __m128i high = _mm_and_si128(_mm_srai_epi32(n, 2), _mm_set1_epi32(0xFFFF));
+        const __m128i low = _mm_slli_epi32(_mm_and_si128(n, _mm_set1_epi32(3)), 16);
+        return _mm_madd_epi16(_mm_unpacklo_epi16(_mm_slli_epi16(in, 2), in), _mm_or_si128(high, low));
+    }
+#endif
+    static int blend(const int32_t* w, const int16_t* x) {
+#if defined(__SSE2__)
+        __m128i sum = _mm_setzero_si128();
+        for (int k = 0; k < kInputs; k += 4)
+            sum = _mm_add_epi32(sum, times(x + k, _mm_srai_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(w + k)), 4)));
+        sum = _mm_add_epi32(sum, _mm_shuffle_epi32(sum, 0x4E));
+        sum = _mm_add_epi32(sum, _mm_shuffle_epi32(sum, 0xB1));
+        return squash(_mm_cvtsi128_si32(sum) >> 12);
+#elif defined(__ARM_NEON)
+        int32x4_t sum = vdupq_n_s32(0);
+        for (int k = 0; k < kInputs; k += 4) sum = vmlaq_s32(sum, vshrq_n_s32(vld1q_s32(w + k), 4), vmovl_s16(vld1_s16(x + k)));
+        const int32x2_t two = vadd_s32(vget_low_s32(sum), vget_high_s32(sum));
+        return squash(vget_lane_s32(vpadd_s32(two, two), 0) >> 12);
+#else
         int32_t sum = 0;
         for (int k = 0; k < kInputs; k++) sum += (w[k] >> 4) * x[k];
         return squash(sum >> 12);
+#endif
     }
     // Move the weights toward the inputs that were right. They stay under 16
     // so that blend fits in 32 bits.
-    static void lean(int32_t* w, const int* x, int err) {
+    static void lean(int32_t* w, const int16_t* x, int err) {
+#if defined(__SSE2__)
+        const __m128i e = _mm_set1_epi32(err), most = _mm_set1_epi32(kMostWeight), least = _mm_set1_epi32(-kMostWeight);
+        for (int k = 0; k < kInputs; k += 4) {
+            __m128i* v = reinterpret_cast<__m128i*>(w + k);
+            __m128i to = _mm_add_epi32(_mm_loadu_si128(v), _mm_srai_epi32(times(x + k, e), 14));
+            const __m128i over = _mm_cmpgt_epi32(to, most), under = _mm_cmpgt_epi32(least, to);
+            to = _mm_or_si128(_mm_andnot_si128(over, to), _mm_and_si128(over, most));
+            to = _mm_or_si128(_mm_andnot_si128(under, to), _mm_and_si128(under, least));
+            _mm_storeu_si128(v, to);
+        }
+#elif defined(__ARM_NEON)
+        const int32x4_t most = vdupq_n_s32(kMostWeight), least = vdupq_n_s32(-kMostWeight);
+        for (int k = 0; k < kInputs; k += 4) {
+            const int32x4_t by = vshrq_n_s32(vmulq_n_s32(vmovl_s16(vld1_s16(x + k)), err), 14);
+            vst1q_s32(w + k, vmaxq_s32(least, vminq_s32(most, vaddq_s32(vld1q_s32(w + k), by))));
+        }
+#else
         for (int k = 0; k < kInputs; k++) {
             const int32_t to = w[k] + ((x[k] * err) >> 14);
             w[k] = to < -kMostWeight ? -kMostWeight : to > kMostWeight ? kMostWeight : to;
         }
+#endif
     }
 
     // The 15 estimates for a context. A bucket's first slot has no estimate to
@@ -142,8 +189,8 @@ struct DirectModel {
                 from[kHashed] = &after_last[last * 256 + size_t(node)];
                 unsure = Prob{};
                 from[kHashed + 1] = matching ? &after_match[size_t(reach * 2 + (likely >> shift & 1))] : &unsure;
-                int x[kInputs];
-                for (int k = 0; k < kInputs; k++) x[k] = stretch(from[k]->p());
+                int16_t x[kInputs];
+                for (int k = 0; k < kInputs; k++) x[k] = int16_t(stretch(from[k]->p()));
 
                 const int trust = matching ? trusted : 0;
                 int32_t* w1 = &by_node[size_t(node + 256 * trust) * kInputs];

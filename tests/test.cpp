@@ -498,6 +498,27 @@ int main() {
     }
     check(silent == 0, "damaged programs are always refused");
 
+    // Four sums at a time have to come out as one at a time does, right up to
+    // the biggest weights and inputs there can be.
+    bool four_ok = true;
+    const int inputs = pith::DirectModel::kInputs, heaviest = pith::DirectModel::kMostWeight;
+    for (int iter = 0; iter < 20000; iter++) {
+        int32_t w[inputs], want[inputs];
+        int16_t x[inputs];
+        const int err = int(dice() % 2 << 16) - (32 + int(dice() % 65472));
+        int64_t sum = 0;
+        for (int k = 0; k < inputs; k++) {
+            w[k] = iter % 4 ? int(dice() % uint32_t(2 * heaviest + 1)) - heaviest : dice() % 2 ? heaviest : -heaviest;
+            x[k] = int16_t(iter % 3 ? int(dice() % 6143) - 3071 : dice() % 2 ? 3071 : -3071);
+            sum += int64_t(w[k] >> 4) * x[k];
+            want[k] = std::max(-heaviest, std::min(heaviest, w[k] + ((x[k] * err) >> 14)));
+        }
+        four_ok = four_ok && pith::DirectModel::blend(w, x) == pith::squash(int(sum >> 12));
+        pith::DirectModel::lean(w, x, err);
+        four_ok = four_ok && std::equal(w, w + inputs, want);
+    }
+    check(four_ok, "the program model adds up the same four at a time");
+
     // The small mode. Lines from a made-up log, so words, columns and long
     // repeats all come up, and a word list, since text is what it is for.
     std::vector<uint8_t> prose;
@@ -770,6 +791,42 @@ int main() {
     std::vector<uint8_t> hollow;
     for (int i = 0; i < 40000; i++) hollow.insert(hollow.end(), {'R', 'I', 'F', 'F', 4, 0, 0, 0, 'W', 'A', 'V', 'E'});
     check(round_trip(hollow, pith::kDefaultBlock), "a pile of empty WAV headers goes back as it was");
+    // The same sheet in the other 3D files, which have no kind of block of their
+    // own yet: OBJ, binary glTF and a point cloud.
+    std::string obj;
+    for (size_t i = 0; i < at.size(); i += 3)
+        obj += "v " + std::to_string(at[i]) + " " + std::to_string(at[i + 1]) + " " + std::to_string(at[i + 2]) + "\n";
+    for (size_t t = 0; t < tri.size(); t += 3)
+        obj += "f " + std::to_string(tri[t] + 1) + " " + std::to_string(tri[t + 1] + 1) + " " + std::to_string(tri[t + 2] + 1) + "\n";
+    std::vector<uint8_t> points(4 * at.size());
+    for (size_t i = 0; i < at.size(); i++) pith::mesh::set32(points.data() + 4 * i, bits(at[i]));
+    std::vector<uint8_t> corners(4 * tri.size());
+    for (size_t i = 0; i < tri.size(); i++) pith::mesh::set32(corners.data() + 4 * i, tri[i]);
+    const std::string ply_head = "ply\nformat binary_little_endian 1.0\nelement vertex " + std::to_string(at.size() / 3) +
+                                 "\nproperty float x\nproperty float y\nproperty float z\nend_header\n";
+    std::vector<uint8_t> cloud(ply_head.begin(), ply_head.end());
+    cloud.insert(cloud.end(), points.begin(), points.end());
+    std::string json = "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":" + std::to_string(points.size() + corners.size()) + "}]}";
+    while (json.size() % 4) json += ' ';
+    std::vector<uint8_t> glb(20, 0);
+    memcpy(glb.data(), "glTF", 4);
+    pith::mesh::set32(glb.data() + 4, 2);
+    pith::mesh::set32(glb.data() + 8, uint32_t(28 + json.size() + points.size() + corners.size()));
+    pith::mesh::set32(glb.data() + 12, uint32_t(json.size()));
+    memcpy(glb.data() + 16, "JSON", 4);
+    glb.insert(glb.end(), json.begin(), json.end());
+    uint8_t chunk[8] = {0, 0, 0, 0, 'B', 'I', 'N', 0};
+    pith::mesh::set32(chunk, uint32_t(points.size() + corners.size()));
+    glb.insert(glb.end(), chunk, chunk + 8);
+    glb.insert(glb.end(), points.begin(), points.end());
+    glb.insert(glb.end(), corners.begin(), corners.end());
+    const std::vector<uint8_t> obj_bytes(obj.begin(), obj.end());
+    for (const std::vector<uint8_t>* in : std::initializer_list<const std::vector<uint8_t>*>{&obj_bytes, &glb, &cloud}) {
+        const std::string name = in == &obj_bytes ? "OBJ" : in == &glb ? "binary glTF" : "point cloud";
+        const std::vector<uint8_t> packed_3d = pith::compress(in->data(), in->size());
+        check(packed_3d.size() < in->size() && pith::decompress(packed_3d.data(), packed_3d.size()) == *in && round_trip(*in, 7001),
+              name + " shrinks and goes back as it was");
+    }
 
     // Pictures: a smooth slope with a little grain, rows padded as each format pads them.
     auto shade = [](size_t x, size_t y, size_t c, uint32_t grain, size_t gentle = 211) {

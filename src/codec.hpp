@@ -1119,6 +1119,14 @@ struct BlockHead {
     }
 };
 
+// A block of a file of this version, which says what kinds it may be. What is
+// packed already is never inside another.
+inline std::vector<uint8_t> unpack_block_of(uint8_t version, bool nested, const uint8_t* p, size_t len, size_t n, Spare& spare,
+                                            Progress* progress) {
+    return unpack_block(p, len, n, spare, progress, version >= kSmallVersion, version >= kMeshVersion, version >= kSoundVersion,
+                        version >= kPictureVersion, version >= kFilmVersion, version >= kPackedVersion && !nested);
+}
+
 // The way back. Every byte handed to write has been checked. If this throws,
 // what was written is right but the rest is missing.
 template <class Read, class Write>
@@ -1131,10 +1139,7 @@ void unpack_stream(Read read, Write write, int threads = 0, Progress* progress =
     while (next.type != 0) {
         std::vector<BlockHead> heads;
         std::vector<std::vector<uint8_t>> body, out;
-        const bool small = head[4] >= kSmallVersion, meshes = head[4] >= kMeshVersion, sounds = head[4] >= kSoundVersion;
-        const bool pictures = head[4] >= kPictureVersion, films = head[4] >= kFilmVersion;
-        const bool packs = head[4] >= kPackedVersion && !nested;  // never one inside another
-        const size_t least = small ? kDeepWeight : 0;
+        const size_t least = head[4] >= kSmallVersion ? kDeepWeight : 0;
         size_t held = 0;
         // At least one block, and no more than 32 MiB of output at a time.
         while (next.type != 0 && heads.size() < thread_count(threads) && (heads.empty() || held + std::max(next.raw, least) <= kInHand)) {
@@ -1149,7 +1154,7 @@ void unpack_stream(Read read, Write write, int threads = 0, Progress* progress =
         Spare spare(thread_count(threads) - heads.size());
         run_jobs(heads.size(), heads.size(), spare, [&](size_t i) {
             if (heads[i].type == 1) {
-                out[i] = unpack_block(body[i].data(), body[i].size(), heads[i].raw, spare, progress, small, meshes, sounds, pictures, films, packs);
+                out[i] = unpack_block_of(head[4], nested, body[i].data(), body[i].size(), heads[i].raw, spare, progress);
             } else {
                 out[i].swap(body[i]);
                 if (progress) progress->add(4 * heads[i].raw);

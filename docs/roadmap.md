@@ -54,7 +54,7 @@ Where 20 stands, from the results already in [the whitepaper](whitepaper.md). Th
 
 - [ ] 200. The rest of 3D: glTF, OBJ, point clouds and the pictures wrapped round them `[fable]`
 - [ ] 300. A proof, machine checked, that unpack(pack(x)) = x for every input. Begun: `make test` checks one step of the arithmetic coder for every chance a model can give, that steps and program calls are undone, and that every number sound and pictures can write is read back. Left: the bytes the coder writes, the models, the sort, columns and sorted lines, the meshes, the rest of sound and pictures and the file around them `[fable]`
-- [ ] 400. SIMD and GPU model, 100 MB a second `[fable]`
+- [ ] 400. SIMD and GPU model, 100 MB a second. The models for programs and for `-s` blend their guesses four or more at a time, with the same bytes out; the program one is not timed yet. Each guess waits for the last answer, so the rest needs a new kind of block, cut into many short walks `[fable]`
 - [ ] 500. Learned contexts: the model picks its own tables per file, and still needs nothing shipped `[fable]`
 - [ ] 600. Level with PAQ-class compressors on text, at a hundred times their speed. `sh examples/paq.sh` measures how far there is to go, packing and unpacking `[fable]`
 - [ ] 700. An RFC-style format spec and a second, independent implementation that agrees byte for byte `[opus]`

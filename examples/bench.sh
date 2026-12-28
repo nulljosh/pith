@@ -1,6 +1,7 @@
 #!/bin/sh
 # Compare pith with gzip, bzip2, xz, bzip3 and bsc.
 # Usage: examples/bench.sh                fetch the Canterbury corpus, 2.8 MB
+#        examples/bench.sh calgary        fetch the Calgary corpus, 14 files, 3.1 MB
 #        examples/bench.sh silesia        fetch the Silesia corpus, 212 MB (takes minutes)
 #        examples/bench.sh enwik8         fetch the first 100 MB of the Large Text Compression Benchmark's text
 #        examples/bench.sh enwik9         the same, 1 GB, the file that benchmark ranks by (takes a long time)
@@ -26,6 +27,16 @@ if [ -z "$dir" ]; then
              lcet10.txt plrabn12.txt ptt5 sum xargs.1; do
         [ -s "$dir/$f" ] || curl -fsS -o "$dir/$f" "$base/$f"
     done
+elif [ "$dir" = calgary ]; then
+    dir=${TMPDIR:-/tmp}/pith-calgary
+    if [ ! -s "$dir/trans" ]; then
+        mkdir -p "$dir"
+        curl -fsSL -o "$dir.tar.gz" https://corpus.canterbury.ac.nz/resources/calgary.tar.gz
+        tar xzf "$dir.tar.gz" -C "$dir"
+        rm -f "$dir.tar.gz"
+    fi
+    # the usual set is 14 files, without these four
+    rm -f "$dir/paper3" "$dir/paper4" "$dir/paper5" "$dir/paper6"
 elif [ "$dir" = silesia ]; then
     dir=${TMPDIR:-/tmp}/pith-silesia
     if [ ! -s "$dir/xml" ]; then

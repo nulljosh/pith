@@ -32,6 +32,7 @@ test: pith build/test $(LIB)
 	python3 tests/folder.py
 	python3 tests/tui.py
 	python3 tests/bindings.py
+	python3 tests/spec.py
 	python3 tools/gen-book.py --check
 
 # The self-checks again with the compiler watching every read and write.
@@ -56,6 +57,10 @@ fuzz: build/fuzz
 	mkdir -p build/corpus
 	./build/fuzz -max_total_time=$(FUZZ_TIME) -max_len=65536 -timeout=300 -artifact_prefix=build/ build/corpus tests/frozen
 
+# Measures the results in docs/whitepaper.md again. Fetches about 70 MB and takes a while.
+paper: test
+	python3 tools/check-paper.py
+
 install: pith
 	mkdir -p $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(PREFIX)/share/man/man1
 	install -m 755 pith $(DESTDIR)$(PREFIX)/bin/pith
@@ -64,4 +69,4 @@ install: pith
 clean:
 	rm -rf pith build
 
-.PHONY: all lib test sanitize fuzz install clean
+.PHONY: all lib test sanitize fuzz paper install clean
