@@ -1,6 +1,6 @@
 # Roadmap
 
-Pith is at 14. Each number below is one idea finished, not a date. The direction: half the size or better for every kind of raw file, always lossless, at a speed people will wait for.
+Pith is at 20. Each number below is one idea finished, not a date. The direction: half the size or better for every kind of raw file, always lossless, at a speed people will wait for.
 
 Every line ends with the Claude model that should do it. Filter with `grep -F '[opus]' docs/roadmap.md`.
 

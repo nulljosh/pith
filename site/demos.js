@@ -23,7 +23,7 @@
     if (kept[d.file]) return kept[d.file];
     kept[d.file] = fetch('demos/' + d.file + '.pith?v=' + d.pith).then(function (r) { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(function (packed) {
       if (!worker) {
-        worker = new Worker('try-worker.js?v=10');
+        worker = new Worker('try-worker.js?v=11');
         worker.onmessage = function (e) { var w = waiting[e.data.id]; delete waiting[e.data.id]; if (w) e.data.failed || solid[e.data.id] && !e.data.mesh ? w[1](Error('unpack')) : w[0](e.data); };
         worker.onerror = function () { for (var k in waiting) waiting[k][1](Error('worker')); waiting = {}; worker = null; };
       }

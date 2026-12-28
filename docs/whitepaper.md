@@ -210,7 +210,7 @@ Every total is past half, and so is every one of the 95 models and the 37 songs.
 - `sao`, a star catalogue of packed numbers, comes out only 36% smaller, and xz does better on it, 39%. xz is also a little ahead on `sum`, 75% to 74%.
 - The mesh model reads binary STL and little-endian PLY, so it reached none of the Stanford scans. Three of them are written as text, and on those xz is ahead. The armadillo is big-endian, and there Pith is ahead with its ordinary coder, 61% to 58%.
 - Of the 95 NASA models xz is ahead on five, by one to four points.
-- All 37 songs are classical recordings. Loud or noisy music can stay under half, as the march above does.
+- Pith is smaller than FLAC on all 37 songs, but mostly by one or two points, and they are all classical recordings. Loud or noisy music can stay under half, as the march above does.
 
 Six small programs from macOS and Linux, 640 KB to 2.3 MB each, were also tried, and `sets.sh` does not make those figures: Pith comes out 14 to 17 percent smaller than xz, and 9 to 11 percent smaller than xz with its own trick for programs switched on.
 
