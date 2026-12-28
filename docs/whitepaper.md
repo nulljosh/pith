@@ -63,6 +63,8 @@ One long walk from the front is smaller than two walks from the middle, but only
 
 ## 3. Different files, different tricks
 
+**Files packed already.** A PNG, a ZIP, a Word file or a gzip file has been through deflate, and there is little left to find in it as it stands. So Pith takes the deflate apart, packs the plain data with its own coders (a PNG's picture goes to the picture coder), and keeps a short note of how it was written. Pith carries its own copy of the choices zlib makes, so for most files the note only says where one differs. Unpacking writes the first file again, byte for byte. Pith only packs a file this way if it has already rebuilt it once and found it the same, and only if that comes out smaller. Five PNGs from the landing page go from 374,360 bytes to 150,941. A screenshot from a Mac went from 1,709,627 to 753,765, and a Word file from 13,093 to 10,252.
+
 **Tables and rows.** If a file is rows of the same length, Pith either reads it column by column or writes each byte as the change from the row above. A spreadsheet in the test set went from 49 KB to 17 KB this way.
 
 **Sorted lists.** For each line, Pith writes how many letters to rub off the end of the line above, and then only the new letters. After `apple`, the word `apply` is "rub off 1, add y".
@@ -203,6 +205,7 @@ file    "PITH"  version (1 byte)
                 14  holds sound blocks (Pith 13)
                 15  holds picture blocks (Pith 14)
                 16  holds film blocks (Pith 15)
+                17  may hold opened files (Pith 17)
         block*
         0x00    check of the whole file
 
@@ -262,6 +265,18 @@ the bytes that are not pixels, with the lines between frames, as one stream like
 for each run, one coded part, or two (light, then colour) if it is in colour and has 2097152 bytes or more:
   length (varint), then arithmetic coded, frame by frame and plane by plane: where each
   square came from, then each byte as how far it was from the guess
+
+or, in version 17:
+54 for files that were packed already (varint)
+length of the recipe (varint), the recipe as a pith file, then the plain data as a pith file
+  neither may hold another block like this one
+the recipe: 2, number of parts (varint, at most 32768), then for each part:
+  the bytes before it, kind (0 a deflate stream, 1 a PNG), length of its plain data
+  a stream: the zlib level it is closest to, its blocks and their code tables,
+    then each place where its matches differ from zlib's
+  a PNG: its other chunks, the sizes of its data chunks, whether the row filters
+    were undone, and its stream as above
+then the bytes after the last part
 ```
 
 The seven streams of an STL block are the bytes that are not triangles, one code for each corner (new, one of the likely corners, or far back), how far back, the places of new corners as the difference from the guess, which arrow was guessed, the arrows as the difference from the guess, and the two spare bytes of each triangle. A PLY block has the first three and the numbers of new corners.

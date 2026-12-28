@@ -98,6 +98,8 @@ gzip leaves 26 parts in every hundred. xz leaves 18. Pith leaves 13.
 
 Four 3D models come out 88 parts in a hundred smaller.
 
+A PNG is packed already, so Pith opens it, packs the picture inside, and closes it again. Five of ours came out 60 parts in a hundred smaller.
+
 ## Slow, and worth it.
 art: 03
 
@@ -140,7 +142,7 @@ art: 12
 
 An app for iPhone and iPad.
 
-PNG pictures, ZIPs and Word files, which are packed already.
+JPEG photos, MP3 songs and MP4 films: take what little is left.
 
 Faster packing, so you wait less.
 

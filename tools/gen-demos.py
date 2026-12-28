@@ -16,6 +16,7 @@ SHOWN = [
     ("3d", "3D", "", "model", "", "", "3D models"),
     ("song", "Song", "march.wav", "song", "Sousa's Jack Tar, US Marine Band, as WAV. FLAC keeps every sample too.", "", "a song, as WAV"),
     ("picture", "Picture", "orange.bmp", "picture", "An orange cut in half, as BMP. WebP and JPEG XL keep every pixel here.", "A ridged orange beside the same fruit cut in half", "a picture, as BMP"),
+    ("png", "PNG", "orange.png", "picture", "The same orange as a PNG, which is packed already. Pith opens it first.", "A ridged orange beside the same fruit cut in half", "a PNG"),
     ("game", "Game", "hohohorde.wasm", "game", "Ho Ho Horde, our Christmas game, with our other games inside.", "Ho Ho Horde, the game. Arrow keys to move, Enter to choose.", "a game"),
     ("film", "Film", "gertie.y4m", "film", "Gertie the Dinosaur, 1914. FFV1 and H.265 keep every pixel here.", "Gertie, a dinosaur drawn in ink, moving", "a cartoon, as frames"),
     ("sheet", "Spreadsheet", "kennedy.xls", "sheet", "An old Excel sheet that compressors are tested on.", "", "a spreadsheet"),
@@ -40,7 +41,7 @@ MODELS = [
     dict(name="Teeth", file="teeth.stl", what="False teeth. Nobody has asked for them.", alt="A set of false teeth, pink gums and white teeth, a little open.", look=[.35, .2], stuff="drop", gloss=.8, gag=True, drawer=True),
     dict(name="Roll", file="roll.stl", what="Toilet paper, one sheet loose. Over, not under.", alt="A roll of toilet paper with a loose sheet hanging off the front.", look=[.7, .3], stuff="scrap", gloss=.08, gag=True, drawer=True),
 ]
-PACKED = [("orange.jpg", "a JPEG photo"), ("march.mp3", "an MP3"), ("gertie.mp4", "an MP4")]     # chart only: these are packed already
+PACKED = [("paper.docx", "a Word file"), ("orange.jpg", "a JPEG photo"), ("march.mp3", "an MP3"), ("gertie.mp4", "an MP4")]     # chart only: packed before Pith sees them
 
 
 def out(*cmd):

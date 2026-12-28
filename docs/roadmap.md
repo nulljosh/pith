@@ -26,7 +26,7 @@ Tried in 12.1 and dropped: fetching the model's tables early (no gain) and a sec
 - [x] 14. Pictures: each pixel guessed from its neighbours. On the 24 Kodak photos pith takes 64.4 percent off and JPEG XL 63.9. The BMP on the landing page, a drawing, is at 64 and JPEG XL gets 66, so that one is still open `[fable]`
 - [x] 15. Film: each frame guessed from the two before, moved to line up. On four standard test clips pith makes a smaller file than FFV1, H.264 or H.265 set to lose nothing. The film on the landing page went from 60 percent off to 70 `[fable]`
 - [ ] 16. An iPhone and iPad app, and the Mac app in the App Store `[opus]`
-- [ ] 17. Files that are packed already: open a PNG, a ZIP or a Word file, pack what is inside, and put the first file back byte for byte `[fable]`
+- [x] 17. Files that are packed already: open a PNG, a ZIP or a Word file, pack what is inside, and put the first file back byte for byte. A PNG from a Mac, screenshots included, comes out more than half smaller; ZIP and Word files about a fifth `[fable]`
 - [ ] 18. JPEG, MP3 and MP4. They have thrown away what is easy to pack, so half is out of reach. Take what is left `[fable]`
 - [ ] 19. A 30 GB scan, packed and unpacked from start to finish, with the time and memory written down `[sonnet]`
 - [ ] 20. Half or better on a public test set for each kind of raw file: 3D, songs, pictures, film, programs, tables and text `[fable]`
