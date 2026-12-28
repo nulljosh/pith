@@ -683,6 +683,40 @@ window.PITH_DEMOS = [
   ]
  },
  {
+  "id": "jpg",
+  "name": "JPEG",
+  "file": "orange.jpg",
+  "show": "picture",
+  "what": "The same orange as a JPEG, the way a camera saves a photo. Pith writes its numbers again, tighter.",
+  "alt": "A ridged orange beside the same fruit cut in half",
+  "raw": 267081,
+  "gzip": 266784,
+  "xz": 267164,
+  "pith": 226555,
+  "rivals": [
+   [
+    "gzip",
+    266784
+   ],
+   [
+    "zstd",
+    267103
+   ],
+   [
+    "Brotli",
+    267086
+   ],
+   [
+    "xz",
+    267164
+   ],
+   [
+    "JPEG XL",
+    234072
+   ]
+  ]
+ },
+ {
   "id": "png",
   "name": "PNG",
   "file": "orange.png",

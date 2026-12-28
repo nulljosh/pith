@@ -62,9 +62,11 @@ os.symlink("..", os.path.join(work, "loop", "up"))
 os.symlink("loop", os.path.join(work, "loop", "self"))
 save("loop/inside.txt", b"hello\n")
 good = pack(open(__file__, "rb").read() * 20)
+# A JPEG has its own reader, so it is damaged too.
+photo = pack(open(os.path.join(os.path.dirname(__file__), "..", "tests", "jpeg", "progressive.jpg"), "rb").read())
 rng = random.Random(7)
 for i in range(150):
-    b = bytearray(good)
+    b = bytearray(photo if i % 3 == 0 else good)
     for _ in range(rng.randint(1, 4)):
         b[rng.randrange(len(b))] ^= 1 << rng.randrange(8)
     if i % 5 == 0:
