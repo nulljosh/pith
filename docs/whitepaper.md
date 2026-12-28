@@ -203,6 +203,16 @@ Six programs from macOS and Linux, 640 KB to 2.3 MB each. Pith comes out 14 to 1
 
 **It wants memory.** About 280 MB to pack and 240 MB to unpack, on four cores. Before release 12.1 packing text took 690 MB; most of that was the sort. `-b 4` uses smaller blocks and less, for files about 7 percent bigger. Songs need about 60 MB, and a big picture about 270 MB to pack and 120 to unpack.
 
+**A big file takes hours, but no more memory.** We packed one 30 GB file and unpacked it again, on the four cores of a 2017 iMac with 8 GB of memory.
+
+| | Bytes | Time | Memory at most |
+|---|---:|---:|---:|
+| The file | 30,009,696,108 | | |
+| Packed | 9,990,858,495 | 2 h 0 min | 327 MB |
+| Unpacked, the same to the byte | 30,009,696,108 | 2 h 2 min | 320 MB |
+
+It came out 67% smaller. The file is two medical scans from the Silesia corpus, `mr` and `x-ray`, joined and repeated 1,627 times. One copy is bigger than a block, so Pith never sees the repeat, and the size is about what 30 GB of different scans like these would come to. A compressor that looks further back would find the repeats and look much better than it should. The computer was doing other work at the same time, so treat the times as the slow end. `sh examples/scan.sh` does the same with any file.
+
 **It is not the smallest there is.** Programs like PAQ and cmix use hundreds of guessers and make text a good deal smaller. They are also hundreds of times slower.
 
 **It can do very little for what is already packed,** such as MP3 and MP4, and only about a fifth for a JPEG. Film here means raw frames, not the video a phone records. See the table above.

@@ -130,13 +130,14 @@
       <div><dt>PNG, ZIP, Word</dt><dd>Opened, packed and put back byte for byte. The 24 Kodak photos as PNG come out 34 percent smaller.</dd></div>
       <div><dt>Spreadsheet</dt><dd><code>kennedy.xls</code>: 16,773 bytes. bzip2 needs 130,280.</dd></div>
       <div><dt>Speed</dt><dd>Packs 3 to 4 MB a second on one core. Small files use two cores, and files over 16 MiB use four. gzip is far quicker.</dd></div>
+      <div><dt>Big files</dt><dd>A 30 GB file packs and unpacks in under 350 MB of memory. It takes hours.</dd></div>
       <div><dt>Smallest</dt><dd><code>-s</code> takes about ten times as long. Text comes out 9 percent smaller again, and it beats xz on all 12 files of the Silesia corpus.</dd></div>
     </dl></details>
     <details class="spec"><summary>How it is built</summary><dl>
       <div><dt>Sort</dt><dd>Burrows-Wheeler transform, built with SA-IS in linear time.</dd></div>
       <div><dt>Model</dt><dd>Context mixing from the last 64 bytes, all integer, so files unpack the same on any machine.</dd></div>
       <div><dt>Coder</dt><dd>Binary arithmetic coding with 16-bit probabilities.</dd></div>
-      <div><dt>Size</dt><dd>About 2,000 lines of C++17, header only.</dd></div>
+      <div><dt>Size</dt><dd>About 8,500 lines of C++17, header only.</dd></div>
     </dl></details>
     <details class="spec"><summary>Safety</summary><dl>
       <div><dt>Checksum</dt><dd>Every file ends in a CRC-32 of the original.</dd></div>
@@ -162,7 +163,7 @@
     <div><h3>Source</h3><ul><li><a href="https://github.com/nulljosh/pith">GitHub</a></li><li><a href="https://github.com/nulljosh/pith/tree/main/examples">Examples</a></li></ul></div>
     <div><h3>Project</h3><ul><li><a href="brand/">Brand kit</a></li><li><a href="mailto:info@jaybulb.com?subject=Pith">Feedback</a></li></ul></div>
   </nav>
-  <p class="fine">Pith 18 &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC &middot; <a href="/privacy">Privacy</a></p>
+  <p class="fine">Pith 19 &middot; Apache License 2.0 &middot; &copy; 2026 Joshua Trommel &middot; Made with <span class="heart">&hearts;</span> in Vancouver, BC &middot; <a href="/privacy">Privacy</a></p>
   <div class="word-band" aria-hidden="true"><canvas class="word-canvas"></canvas></div>
 </footer>
 <script src="demos/list.js?v=14" defer></script>
