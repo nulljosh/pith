@@ -14,13 +14,19 @@ Middle-out compression. Pith starts at the middle of a file and works outward bo
 | bzip2 -9 | 542,710 | 5.18 |
 | gzip -6 | 731,193 | 3.84 |
 
-| 3D models (STL) | Bytes | Smaller by |
-|---|---:|---:|
-| **pith** | 431,207 | 88% |
-| xz | 984,304 | 72% |
-| gzip | 1,440,311 | 58% |
+Half or better on a public test set for each kind of raw file:
 
-That is four models, 3,465,986 bytes: an orange, an asteroid, a wrench and a spacecraft.
+| Kind | Test set | Smaller by | Next to it |
+|---|---|---:|---:|
+| 3D models | 95 NASA models, one from each folder | **92%** | xz, 74% |
+| Tables | `kennedy.xls`, `nci`, `osdb`, `sao` | **84%** | xz, 83% |
+| Programs | `mozilla`, `ooffice`, `sum` | **75%** | xz, 72% |
+| Raw film | Four standard test clips | **74%** | H.265 lossless, 72% |
+| Text | The four books and plays in Canterbury | **74%** | xz, 68% |
+| Songs | A minute each of 37 classical works | **70%** | FLAC, 68% |
+| Photos | The 24 Kodak photos | **64%** | JPEG XL, 64% |
+
+Those are totals. Single files can do worse: a star catalogue gives up 36%, and loud or noisy music can stay under half. `sh examples/sets.sh` measures the 3D, tables, programs and songs again, and [the whitepaper](docs/whitepaper.md) says where Pith loses.
 
 | Photos (BMP) | Bytes | Smaller by |
 |---|---:|---:|
