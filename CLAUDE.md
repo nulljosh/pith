@@ -29,6 +29,7 @@ Middle-out block compressor in C++17. Public repo `nulljosh/pith`, Apache 2.0.
 - `src/job.hpp`: one file packed or unpacked on its own thread, shared by the terminal screen and the apps.
 - `src/folder.hpp`: a folder as a marked tar stream and back, cut into blocks where the kind of file changes. Unpacking trusts nothing in it: keep `tests/folder.py` passing.
 - `src/look.hpp`: `ls` and `cat`, reading a packed folder where it is, opening only the blocks needed.
+- `src/mounted.hpp`: a packed folder read in any order. `src/mount.cpp`: `pithfs`, which shows it as a read-only folder through FUSE (Linux, `make pithfs`; CI does not build it).
 - `src/tui.hpp`: the terminal screen, plain ANSI. `src/files.hpp`: reads a piece at a time, and writes that only land when they are complete.
 - `src/repair.hpp`: `pith r`, every block of a damaged file that can be proven whole. It must never give out a wrong byte.
 - `src/main.cpp`: the `pith` command (`c`, `d`, `r`, `ls`, `cat`, `bench`, `tui`). Only `bench` uses zlib.

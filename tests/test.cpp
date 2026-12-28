@@ -11,6 +11,7 @@
 #include "../src/folder.hpp"
 #include "../joshuatree/archive.hpp"
 #include "../src/repair.hpp"
+#include "../src/mounted.hpp"
 
 static int failures = 0;
 static void check(bool ok, const std::string& what) {
@@ -1546,6 +1547,55 @@ int main() {
             }
         pith::jpeg::Picture pic;
         check(huge != plain && !pith::jpeg::read_headers(huge.data(), huge.size(), pic, pith::jpeg::kMostBlocks), "a JPEG claiming to be enormous is left alone");
+    }
+
+    // A packed folder read in any order, as the mounted one is.
+    {
+        const std::filesystem::path at = std::filesystem::temp_directory_path() / ("pith-test-" + std::to_string(std::random_device{}()));
+        const std::string file = at.string() + ".pith";
+        bool names = false, bytes = false, refused = false;
+        try {
+            std::filesystem::create_directories(at / "in");
+            std::vector<uint8_t> big(300000);
+            for (uint8_t& b : big) b = uint8_t(rng());
+            const std::string small = "start in the middle\n";
+            std::ofstream(at / "in" / "small.txt", std::ios::binary) << small;
+            std::ofstream(at / "big.bin", std::ios::binary).write(reinterpret_cast<const char*>(big.data()), std::streamsize(big.size()));
+            {
+                FolderInput in(at.string(), file, nullptr);
+                Output out(file, "-");
+                pith::pack_stream([&](uint8_t* to, size_t n) { return in.read(to, n); },
+                                  [&](const uint8_t* p, size_t n) { out.write(p, n); }, 65536);
+                out.finish();
+            }
+            Mounted folder(file, 1);
+            names = folder.entries.size() == 4 && folder.entries.at("/").type == '5' && folder.entries.at("/in").type == '5' &&
+                    folder.entries.at("/in/small.txt").size == small.size() && folder.entries.at("/big.bin").size == big.size();
+            // Backwards, across blocks, so that more are needed than are kept open.
+            bytes = true;
+            std::vector<uint8_t> got(100000);
+            for (size_t from : {250000, 130000, 0, 299999, 65000}) {
+                const size_t n = folder.read(folder.entries.at("/big.bin"), from, got.data(), got.size());
+                bytes = bytes && n == std::min(got.size(), big.size() - from) && std::equal(got.begin(), got.begin() + ptrdiff_t(n), big.begin() + ptrdiff_t(from));
+            }
+            const size_t n = folder.read(folder.entries.at("/in/small.txt"), 0, got.data(), got.size());
+            bytes = bytes && std::string(got.begin(), got.begin() + ptrdiff_t(n)) == small &&
+                    folder.read(folder.entries.at("/big.bin"), big.size(), got.data(), got.size()) == 0;
+            std::filesystem::resize_file(file, std::filesystem::file_size(file) / 2);
+            try {
+                Mounted cut(file, 1);
+            } catch (const std::runtime_error&) {
+                refused = true;
+            }
+        } catch (const std::exception& e) {
+            printf("%s\n", e.what());
+        }
+        std::error_code ec;
+        std::filesystem::remove_all(at, ec);
+        std::filesystem::remove(file, ec);
+        check(names, "a packed folder lists its names where it is");
+        check(bytes, "and any part of any file in it can be read, in any order");
+        check(refused, "one cut short is refused");
     }
 
     printf("%s\n", failures ? "FAILED" : "all checks passed");

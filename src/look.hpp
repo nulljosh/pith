@@ -93,6 +93,41 @@ public:
     }
 };
 
+// The next file, folder or link in the stream: its header and what the records
+// before it say. take(n) gives the next n bytes and pass(n) goes over them.
+// False at the end.
+struct Member {
+    std::string header, name, link;
+    char type = '0';
+    uint64_t size = 0;
+};
+template <class Take, class Pass>
+bool next_member(Take take, Pass pass, Member& m) {
+    tar::Long longer;
+    for (;;) {
+        const std::string h = take(tar::kUnit);
+        if (h.find_first_not_of('\0') == std::string::npos) return false;
+        tar::check_header(h);
+        const char type = h[156];
+        uint64_t size = tar::octal(h, 124, 12);
+        if (type == 'x' || type == 'g') {
+            if (size > (1 << 20)) tar::damaged();
+            const std::string records = take(size_t(size));
+            if (type == 'x') longer.read(records);
+            pass(tar::padding(size));
+            continue;
+        }
+        std::string name = tar::words(h, 0, 100), link = tar::words(h, 157, 100);
+        const std::string before = tar::words(h, 345, 155);
+        if (!before.empty()) name = before + "/" + name;
+        if (!longer.name.empty()) name = longer.name;
+        if (!longer.link.empty()) link = longer.link;
+        if (longer.has_size) size = longer.size;
+        m = Member{h, name, link, type, size};
+        return true;
+    }
+}
+
 // Goes through what a packed folder holds. see(name, type, size) returns true
 // for the one file whose bytes go to `write`, and nothing after it is read.
 // False if it never did.
@@ -101,31 +136,14 @@ bool look(const std::string& path, int threads, See see, Write write) {
     Packed in(path, threads);
     if (!in.folder()) throw std::runtime_error(path + " is not a packed folder");
     in.pass(tar::with_records('g', tar::kMark).size());
-    tar::Long longer;
-    for (;;) {
-        const std::string h = in.take(tar::kUnit);
-        if (h.find_first_not_of('\0') == std::string::npos) return false;
-        tar::check_header(h);
-        const char type = h[156];
-        uint64_t size = tar::octal(h, 124, 12);
-        if (type == 'x' || type == 'g') {
-            if (size > (1 << 20)) tar::damaged();
-            const std::string records = in.take(size_t(size));
-            if (type == 'x') longer.read(records);
-            in.pass(tar::padding(size));
-            continue;
-        }
-        std::string name = tar::words(h, 0, 100);
-        const std::string before = tar::words(h, 345, 155);
-        if (!before.empty()) name = before + "/" + name;
-        if (!longer.name.empty()) name = longer.name;
-        if (longer.has_size) size = longer.size;
-        longer = tar::Long();
-        if (see(name, type, size)) {
-            in.read(size, write);
+    Member m;
+    while (next_member([&](size_t n) { return in.take(n); }, [&](uint64_t n) { in.pass(n); }, m)) {
+        if (see(m.name, m.type, m.size)) {
+            in.read(m.size, write);
             return true;
         }
-        in.pass(size);
-        in.pass(tar::padding(size));
+        in.pass(m.size);
+        in.pass(tar::padding(m.size));
     }
+    return false;
 }

@@ -61,5 +61,5 @@ That is every total, not every file. A star catalogue, `sao`, gives up 36%, and 
 - [ ] 600. Level with PAQ-class compressors on text, at a hundred times their speed. `sh examples/paq.sh` measures how far there is to go, packing and unpacking `[fable]`
 - [ ] 700. An RFC-style format spec and a second, independent implementation that agrees byte for byte `[opus]`
 - [ ] 800. In the package managers people already have, installed with one word. The files for Arch's shared list, the AUR, are in `linux/`. Left: publishing them there, then Homebrew's own list and Debian `[sonnet]`
-- [ ] 900. A filesystem layer: a folder that is always packed and reads like any other `[opus]`
+- [ ] 900. A filesystem layer: a folder that is always packed and reads like any other. On Linux, `make pithfs` shows a packed folder as a read-only one. Left: trying it on a real mount, writing to it, and Mac `[opus]`
 - [ ] 1000. On the Large Text Compression Benchmark's first page, with the order still starting in the middle. `examples/bench.sh enwik9` gives the size, times and memory an entry needs. Left: a full run, a small enough total, and sending it in `[fable]`

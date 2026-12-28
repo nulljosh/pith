@@ -7,6 +7,10 @@ all: pith
 pith: src/main.cpp src/*.hpp
 	$(CXX) $(CXXFLAGS) -o $@ src/main.cpp -lz
 
+# A packed folder shown as a folder. Linux, with libfuse3, so not part of all.
+pithfs: src/mount.cpp src/*.hpp
+	$(CXX) $(CXXFLAGS) $$(pkg-config --cflags fuse3) -o $@ src/mount.cpp $$(pkg-config --libs fuse3)
+
 build/test: tests/test.cpp src/*.hpp joshuatree/archive.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -o $@ tests/test.cpp
@@ -67,6 +71,6 @@ install: pith
 	install -m 644 docs/pith.1 $(DESTDIR)$(PREFIX)/share/man/man1/pith.1
 
 clean:
-	rm -rf pith build
+	rm -rf pith pithfs build
 
 .PHONY: all lib test sanitize fuzz paper install clean
