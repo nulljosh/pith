@@ -236,11 +236,7 @@ struct Model {
     int hash_bits;
     // The last kWindow bytes, taken apart: bit i of plane[b] is bit b of the
     // byte i + 1 back. Questions about all of them take a few operations.
-    // A byte the same as the last is only counted in `again`, and put in when
-    // the planes are next needed.
     uint64_t plane[8] = {};
-    int again = 0;
-    uint64_t same = ~uint64_t(0);  // the bytes in the window that equal the last
     // the guess: is this byte the same as the last one?
     Table<Prob> g_mask, g_value, g_pair, g_count;
     // spelling it out, one bit at a time
@@ -273,37 +269,15 @@ struct Model {
     }
 
     // Of the bytes marked in `alike`, the nearest three: which way each went
-    // at this bit, and how far back the first is. Always three steps, since how
-    // many there are is hard to foresee. A step with none left adds nothing.
+    // at this bit, and how far back the first is.
     static size_t recent(uint64_t alike, uint64_t went) {
         int found = 0, ways = 0, back = 0;
-        for (int i = 0; i < 3; i++, alike &= alike - 1) {
-            const int any = alike != 0, at = lowest(alike | uint64_t(1) << 63);
-            if (i == 0) back = kBacks.t[at] * any;
-            ways |= (int(went >> at & 1) & any) << i;
-            found += any;
+        for (; alike && found < 3; found++, alike &= alike - 1) {
+            const int at = lowest(alike);
+            if (found == 0) back = kBacks.t[at];
+            ways |= int(went >> at & 1) << found;
         }
         return size_t((found * 8 + ways) * 8 + back);
-    }
-
-    // Put in the bytes that were only counted, all of them `last`.
-    void catch_up(int last) {
-        if (again == 0) return;
-        for (int k = 0; k < 8; k++) {
-            const uint64_t fill = last >> k & 1 ? ~uint64_t(0) : 0;
-            plane[k] = again < kWindow ? plane[k] << again | (fill & ((uint64_t(1) << again) - 1)) : fill;
-        }
-        again = 0;
-    }
-
-    // Put in a byte that is not the same as the one before it.
-    void take(int now) {
-        same = ~uint64_t(0);
-        for (int k = 0; k < 8; k++) {
-            const uint64_t bit = uint64_t(now >> k & 1);
-            plane[k] = plane[k] << 1 | bit;
-            same &= plane[k] ^ (bit - 1);
-        }
     }
 
     // Write or read a byte, knowing the ones before it. When reading, sym is
@@ -311,6 +285,8 @@ struct Model {
     template <class Coder>
     int symbol(Coder& c, int sym, int last, int second, int third) {
         // Step 1: is it the same as the last byte?
+        uint64_t same = ~uint64_t(0);  // the bytes in the window that equal the last
+        for (int b = 0; b < 8; b++) same &= last >> b & 1 ? plane[b] : ~plane[b];
         const size_t mask = size_t(same & 0xFF);  // kClose of them
         const size_t near = size_t(ones_in(mask)), far = size_t(ones_in(same >> kClose & ((1 << kFar) - 1)));
         const size_t shape = second == last ? (third == last ? 0 : 2) : third == last ? 3 : third == second ? 4 : 5;
@@ -323,14 +299,9 @@ struct Model {
         int hit = c.code(sym == last, guess_fix.refine(guess_mix.mix(run), count));
         guess_mix.learn(hit);
         guess_fix.learn(hit);
-        if (hit) {
-            same = same << 1 | 1;
-            again++;
-            return last;
-        }
+        if (hit) return last;
 
         // Step 2: spell it out, top bit first.
-        catch_up(last);
         uint32_t h_skip = (uint32_t(last) << 8 | uint32_t(third)) * 2246822519u + 12345;
         int node = 1;  // a 1, then the bits so far
         uint64_t alike = ~uint64_t(0);  // the bytes in the window that begin with those bits
@@ -367,7 +338,6 @@ struct Model {
                 node = node * 2 + bit;
             }
         }
-        take(node - 256);
         return node - 256;
     }
 
@@ -381,6 +351,7 @@ struct Model {
             const int now = symbol(c, byte, last, second, third);
             byte = uint8_t(now);
             third = second, second = last, last = now;
+            for (int k = 0; k < 8; k++) plane[k] = plane[k] << 1 | (now >> k & 1);
             if (progress && (i % 8192 == 8191 || i + 1 == count)) progress->add(3 * (i % 8192 + 1));
         }
     }
