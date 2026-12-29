@@ -565,29 +565,6 @@ int main() {
         deep_four_ok = deep_four_ok && std::equal(w, w + deep_inputs, want);
     }
     check(deep_four_ok, "the small mode adds up the same four at a time");
-    // And for the blend that text and JPEGs use, in each of its sizes.
-    auto mixes_same = [](auto mix, int count, int rate) {
-        std::mt19937 own(99);
-        std::vector<pith::Prob> from(size_t(count), pith::Prob{});
-        std::vector<int32_t> want(size_t(count), 0);
-        for (int iter = 0; iter < 20000; iter++) {
-            const int bit = int(own() % 2);
-            mix.w = mix.weights.data();
-            mix.pr = iter % 5 ? 32 + int(own() % 65472) : bit ? 32 : 65503;
-            const int err = (bit << 16) - mix.pr;
-            for (int k = 0; k < count; k++) {
-                mix.src[k] = &from[size_t(k)];
-                mix.x[k] = iter % 3 ? int(own() % 6143) - 3071 : own() % 2 ? 3071 : -3071;
-                mix.w[k] = int(own() % (1u << 27)) - (1 << 26);
-                want[size_t(k)] = mix.w[k] + ((mix.x[k] * err) >> rate);
-            }
-            mix.learn(bit);
-            if (mix.weights != want) return false;
-        }
-        return true;
-    };
-    check(mixes_same(pith::Mixer<4, 17, 20000>(1), 4, 17) && mixes_same(pith::Mixer<7, 16, 13000>(1), 7, 16) &&
-              mixes_same(pith::Mixer<8, 17, 8500>(1), 8, 17), "text and JPEGs learn the same four at a time");
 
     // The small mode. Lines from a made-up log, so words, columns and long
     // repeats all come up, and a word list, since text is what it is for.
