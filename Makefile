@@ -34,6 +34,7 @@ test: pith build/test $(LIB)
 	./build/test
 	sh tests/cli.sh
 	python3 tests/folder.py
+	python3 tests/mount.py
 	python3 tests/tui.py
 	python3 tests/bindings.py
 	python3 tests/spec.py
