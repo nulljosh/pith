@@ -18,12 +18,11 @@ struct Encoder {
 
     int code(int bit, uint32_t p1) {
         uint32_t bound = uint32_t((uint64_t(range) * p1) >> 16);
-        if (bit) {
-            range = bound;
-        } else {
-            low += bound;
-            range -= bound;
-        }
+        // A 1 keeps the part below bound, a 0 the part above. Not a branch,
+        // since the answer is often hard to foresee.
+        const uint32_t zero = uint32_t(bit != 0) - 1;  // all ones for a 0
+        low += bound & zero;
+        range = bound + ((range - 2 * bound) & zero);
         while (range < (uint32_t(1) << 24)) {
             range <<= 8;
             shift();
