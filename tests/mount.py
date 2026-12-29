@@ -79,6 +79,9 @@ def main():
             return
         try:
             check(tree("shown") == want,"names, modes, times, links and bytes read the same")
+            room = os.statvfs("shown")
+            used = sum((len(v[2]) + 511) // 512 * 512 for v in want.values() if isinstance(v, tuple) and v[2] is not None)
+            check((room.f_blocks * room.f_frsize, room.f_bfree, room.f_files) == (used, 0, len(want)), "it says how big it is, with no room free")
             fd = os.open("shown/huge.bin", os.O_RDONLY)
             spots = [(len(much) - 5, 100), (0, 10), ((1 << 20) - 3, 7), (2 << 20, 70_000), (len(much), 1)]
             check(all(os.pread(fd, n, at) == much[at:at + n] for at, n in spots), "reads from the middle, in any order")
