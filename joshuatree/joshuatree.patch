@@ -74,7 +74,7 @@ new file mode 100644
 index 0000000..a75c7d1
 --- /dev/null
 +++ b/tools/checks/arm64-pith-check.py
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,133 @@
 +#!/usr/bin/env python3
 +"""pith runs on the Pi: at the Terminal, `pith c` packs a 3D mesh (binary STL and text OBJ) and `pith d` gives back the same
 +bytes. Builds the virt kernel, puts the files on the check card (sdcard.py, mtools), boots headless, then reads the card.
@@ -105,7 +105,7 @@ index 0000000..a75c7d1
 +tris = sphere(60)
 +stl = bytes(80) + struct.pack("<I", len(tris)) + b"".join(struct.pack("<12fH", 0, 0, 0, *[c for v in t for c in v], 0) for t in tris)
 +obj = "".join("v %.6f %.6f %.6f\n" % v for t in tris[:2000] for v in t).encode()
-+files = {"M.STL": stl, "M.OBJ": obj, "BAD.PTH": b"PITH\x0b\x01junk that is not a block"}
++files = {"M.STL": stl, "M.OBJ": obj, "BAD.PTH": b"PITH\x0b\x01junk that is not a block", "SUB/A.TXT": b"a file in a folder\n" * 50}
 +
 +r = subprocess.run(["make", "-C", str(arch), "kernel8.elf"], capture_output=True, text=True, timeout=900)
 +if r.returncode: print(r.stdout[-2000:], r.stderr[-2000:]); print("FAIL: arch/arm64 does not build"); sys.exit(1)
@@ -115,7 +115,9 @@ index 0000000..a75c7d1
 +MT = dict(os.environ, MTOOLS_SKIP_CHECK="1")
 +def mt(*a): return subprocess.run([a[0], "-i", f"{card}@@{PART * 512}", *a[1:]], capture_output=True, env=MT)
 +mt("mmd", "::JT")
++mt("mmd", "::JT/SUB")
 +for name, data in files.items():
++    (tmp / name).parent.mkdir(exist_ok=True)
 +    (tmp / name).write_bytes(data)
 +    if mt("mcopy", "-o", str(tmp / name), "::JT/" + name).returncode: print("FAIL: mtools could not fill the card"); sys.exit(1)
 +
@@ -150,7 +152,7 @@ index 0000000..a75c7d1
 +        n = len(uart())
 +        for c in line:
 +            if c.isupper(): key("shift", c.lower())
-+            else: key({" ": "spc", ".": "dot"}.get(c, c))
++            else: key({" ": "spc", ".": "dot", "/": "slash"}.get(c, c))
 +        key("ret")
 +        wait_for("userrun pith: exit", secs, n)
 +        time.sleep(0.3)
@@ -178,8 +180,18 @@ index 0000000..a75c7d1
 +    check("putting them back does not write over a file", "already there" in out and "exit 1" in out, out)
 +    out = run("pith d A.PTH A.TAR")
 +    check("pith unpacks the two as a tar file", "userrun pith: exit 0" in out, out)
++    out = run("pith c SUB/A.TXT M.OBJ F.PTH")
++    check("pith packs a file by its folder name", "userrun pith: exit 0" in out, out)
++    out = run("pith d F.PTH 1 SUB/B.TXT")
++    check("pith writes a file into a folder", "SUB/A.TXT: %d bytes" % len(files["SUB/A.TXT"]) in out and "userrun pith: exit 0" in out, out)
++    out = run("pith d F.PTH")
++    check("unpacking folders does not write over a file", "already there" in out and "exit 1" in out, out)
 +finally:
 +    q.kill(); q.wait()
++back = tmp / "SUB/B.TXT"
++back.unlink(missing_ok=True)
++mt("mcopy", "::JT/SUB/B.TXT", str(back))
++check("the file in a folder came back byte for byte", back.exists() and back.read_bytes() == files["SUB/A.TXT"])
 +(tmp / "A.TAR").unlink(missing_ok=True)
 +mt("mcopy", "::JT/A.TAR", str(tmp / "A.TAR"))
 +try:
