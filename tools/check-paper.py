@@ -6,8 +6,9 @@
 Reads the tables out of the paper itself, so the two cannot drift apart. Fetches the Canterbury, Calgary and Silesia
 files (examples/bench.sh) and the pictures, film, songs and sets that the other scripts in examples/ measure, and unpacks
 the demo files in site/demos. Every pith size must match to the byte. The other programs change a little from release to
-release, so theirs may be 1 percent out. Speed and memory depend on the machine: they are printed, not judged. SKIP means
-a program is not installed or a file is not here. Exits with 1 on any FAIL."""
+release, so theirs may be 1 percent out. Speed and memory depend on the machine: they are printed, not judged. The 30 GB
+file comes last, in PITH_WORK or else TMPDIR. SKIP means a program is not installed, a file is not here or the disk has no
+room. Exits with 1 on any FAIL."""
 import filecmp, importlib.util, os, re, shutil, subprocess, sys, tempfile, time
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -292,6 +293,33 @@ def machine():
             print(f"     {what}, every core: {pack:.0f} MB to pack, {unpack:.0f} MB to unpack, webster becomes {os.path.getsize(packed):,} bytes", flush=True)
 
 
+def scan():
+    """The 30 GB file of section 5: made again from two Silesia files, then packed and unpacked by scan.sh."""
+    tmp = os.environ.get("TMPDIR") or "/tmp"
+    raw, packed = (number(row[1]) for row in table("| | Bytes | Time |")[:2])
+    times, less = said(r"joined and repeated ([\d,]+) times")[0], said(r"It came out (\d+)% smaller")[0]
+    work = os.environ.get("PITH_WORK") or tmp    # where scan.sh puts the packed file
+    room = (raw + packed) * 21 // 20
+    if shutil.disk_usage(work).free < room:
+        print(f"\nSKIP the 30 GB file, which needs {room / 1e9:.0f} GB free in {work}: set PITH_WORK to a folder that has it")
+        return
+    both = b""
+    for file in ("mr", "x-ray"):
+        with open(os.path.join(tmp, "pith-silesia", file), "rb") as f:    # where bench.sh puts it
+            both += f.read()
+    with tempfile.TemporaryDirectory(dir=work) as folder:
+        path = os.path.join(folder, "scan")
+        with open(path, "wb") as f:
+            for _ in range(times):
+                f.write(both)
+        lines = script("scan", ["/usr/bin/time"], path)
+    if lines:
+        got = {line.split(":")[0]: int(re.search(r"(\d+) bytes", line)[1]) for line in lines[:2]}
+        size("The 30 GB file, bytes", raw, got["file"], True)
+        size("The 30 GB file, pith", packed, got["packed"], True)
+        check(round(100 - 100 * got["packed"] / got["file"]) == less, f"The 30 GB file: smaller by {less}%")
+
+
 if __name__ == "__main__":
     print("the results in docs/whitepaper.md, measured again")
     kinds()
@@ -299,5 +327,6 @@ if __name__ == "__main__":
     media()
     sets()
     machine()
+    scan()
     print(f"\n{failures} FAILED" if failures else "\nALL PASS")
     sys.exit(1 if failures else 0)

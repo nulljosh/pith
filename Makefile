@@ -66,6 +66,7 @@ fuzz: build/fuzz
 	./build/fuzz -max_total_time=$(FUZZ_TIME) -max_len=65536 -timeout=300 -artifact_prefix=build/ build/corpus tests/frozen tests/jpeg
 
 # Measures the results in docs/whitepaper.md again. Fetches about 1.7 GB the first time and takes hours.
+# The 30 GB file at the end needs 42 GB free in PITH_WORK, or TMPDIR if that is not set, and is skipped without it.
 paper: test
 	python3 tools/check-paper.py
 
