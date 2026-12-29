@@ -2,9 +2,9 @@
 //
 // It is the same tar stream that src/folder.hpp makes, so `pith d` on any other
 // machine opens it as a folder. That code needs more of the C++ library than
-// Joshua Tree has. This does not, and packs only files side by side. A folder
-// with folders in it can be read if the caller asks for that. One with links in
-// it is refused.
+// Joshua Tree has. This does not. It packs the files it is given, with the
+// folders they are in. A folder with folders in it can be read if the caller
+// asks for that. One with links in it is refused.
 #pragma once
 #include <cstdint>
 #include <cstring>
@@ -44,11 +44,12 @@ inline bool nested(const char* name) {
     }
 }
 
-// Many disks see no difference between capitals and small letters.
-inline bool same(const char* a, const char* b) {
+// Many disks see no difference between capitals and small letters. This looks at
+// the first `most` letters.
+inline bool same(const char* a, const char* b, size_t most = size_t(-1)) {
     auto low = [](char c) { return c >= 'A' && c <= 'Z' ? char(c + 32) : c; };
-    while (*a && low(*a) == low(*b)) a++, b++;
-    return low(*a) == low(*b);
+    while (most && *a && low(*a) == low(*b)) a++, b++, most--;
+    return most == 0 || low(*a) == low(*b);
 }
 
 // There is no clock to ask here, so every date is 0.
@@ -78,10 +79,28 @@ inline void body(std::vector<uint8_t>& out, const uint8_t* p, size_t n) {
     out.insert(out.end(), padding(n), uint8_t(0));
 }
 
-// The start, then each file, then the end. Names must be plain().
+// The start, then each file, then the end. Names must be nested(), and no longer
+// than kMostName. A file in folders needs folders() before it.
 inline void begin(std::vector<uint8_t>& out) {
     header(out, "", "pax_header", 'g', sizeof kMark - 1, 0644);
     body(out, reinterpret_cast<const uint8_t*>(kMark), sizeof kMark - 1);
+}
+// The folders that file number `at` is in, the outer one first. Each is listed
+// once, so one that an earlier file is in too is there already.
+inline void folders(std::vector<uint8_t>& out, const char* const* names, int at) {
+    char one[kMostName + 1];
+    const char* name = names[at];
+    for (size_t n = 0; name[n]; n++) {
+        one[n] = name[n];
+        if (name[n] != '/') continue;
+        one[n + 1] = 0;
+        bool there = false;
+        for (int k = 0; k < at; k++) {
+            if (strncmp(names[k], one, n + 1) == 0) there = true;
+            else if (same(names[k], one, n + 1)) throw std::runtime_error("one folder is spelled in two ways: use the same capitals");
+        }
+        if (!there) header(out, "files/", one, '5', 0, 0755);
+    }
 }
 inline void put(std::vector<uint8_t>& out, const char* name, const uint8_t* p, size_t n) {
     header(out, "files/", name, '0', n, 0644);

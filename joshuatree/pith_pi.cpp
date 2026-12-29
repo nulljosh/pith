@@ -1,8 +1,9 @@
 // pith on Joshua Tree (the Pi): pith c IN OUT, pith d IN OUT.
 // Several files as one: pith c IN IN ... OUT, and pith d IN puts each of them
 // back under its own name. pith l IN lists what is in there with a number for
-// each file, and pith d IN NUMBER OUT takes out just that one. That also works
-// for a folder with folders in it, packed on another machine.
+// each file, and pith d IN NUMBER OUT takes out just that one. A file named with
+// its folder, SUB/A.TXT, keeps it: another machine unpacks the folders whole,
+// and here they come out a file at a time.
 //
 // A file is read and written whole, so it can be up to 6 MB, the kernel's
 // limit, and so can several together. There is no -s: the small mode needs
@@ -89,10 +90,11 @@ static void gather(int count, char** names, uint8_t* in, std::vector<uint8_t>& a
     all.reserve(kMostFile);
     archive::begin(all);
     for (int i = 0; i < count; i++) {
-        if (!archive::plain(names[i])) stop("several files as one: each needs a plain name, with no folder in it");
+        if (!archive::nested(names[i]) || strlen(names[i]) > archive::kMostName) stop("several files as one: name each like A.TXT or SUB/A.TXT, in 94 letters or fewer");
         for (int k = 0; k < i; k++)
             if (archive::same(names[i], names[k])) stop("the same file is there twice");
         const size_t n = size_t(load(names[i], in));
+        archive::folders(all, names, i);
         // Its header and padding, and the end, take up to five units.
         if (all.size() + n + 5 * archive::kUnit > kMostFile) stop("the files come to over 6 MB together");
         archive::put(all, names[i], in, n);

@@ -44,7 +44,7 @@ That is every total, not every file. A star catalogue, `sao`, gives up 36%, and 
 
 ## The road to 100
 
-- [ ] 25. Joshua Tree app: pith as a system archiver on the i386 and Pi builds. The Pi packs several files as one, and can list a folder with folders in it and take out one file at a time. Packing folders there, unpacking them whole and the i386 build are left `[opus]`
+- [ ] 25. Joshua Tree app: pith as a system archiver on the i386 and Pi builds. The Pi packs several files as one, each with the folders in its name, and can list a folder with folders in it and take out one file at a time. Packing files by their folder names is not tried on a Pi yet. Packing a folder by its own name there, unpacking one whole and the i386 build are left `[opus]`
 - [ ] 30. Text at 5 MB a second on one core, from 3 to 4. A shortcut for long runs was tried and gained only 5 percent. A repeated byte now skips most of the bookkeeping, and the coder and the look at the nearest bytes no longer branch on answers that are hard to foresee: same bytes out, not timed yet `[fable]`
 - [ ] 40. The small mode at 1 MB a second, on every core. Fetching tables early and AVX2 were tried: 4 and 1.5 percent. Packing now shares each block between cores, same bytes out, not timed yet. Unpacking still uses one core a block: it needs fewer lookups, so a new kind of block `[fable]`
 - [ ] 50. Fuzzed: a week of libFuzzer and sanitizers with nothing found `[sonnet]`
