@@ -61,7 +61,7 @@ fuzz: build/fuzz
 	mkdir -p build/corpus
 	./build/fuzz -max_total_time=$(FUZZ_TIME) -max_len=65536 -timeout=300 -artifact_prefix=build/ build/corpus tests/frozen
 
-# Measures the results in docs/whitepaper.md again. Fetches about 70 MB and takes a while.
+# Measures the results in docs/whitepaper.md again. Fetches about 1.7 GB the first time and takes hours.
 paper: test
 	python3 tools/check-paper.py
 
