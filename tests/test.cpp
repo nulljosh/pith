@@ -1320,6 +1320,39 @@ int main() {
     }
     std::filesystem::remove_all(to, gone);
     check(tree_ok, "a folder with folders in it can be read on Joshua Tree");
+    // Files packed there by names with folders in them. Each folder is listed once.
+    const char* const inside[] = {"SUB/IN/A.TXT", "TOP.TXT", "SUB/B.TXT", "SUBS/C.TXT"};
+    std::vector<uint8_t> kept;
+    archive::begin(kept);
+    for (int i = 0; i < 4; i++) {
+        archive::folders(kept, inside, i);
+        archive::put(kept, inside[i], text.data(), size_t(10 + i));
+    }
+    archive::end(kept);
+    bool kept_ok = true;
+    try {
+        FolderOutput folder(to.string(), "-");
+        folder.write(kept.data(), kept.size());
+        folder.finish();
+        int count = 0;
+        archive::Entry e;
+        for (archive::Reader files(kept.data(), kept.size(), true); files.next(e); count++)
+            kept_ok = kept_ok && count < 4 && std::string(e.name) == inside[count] && read_all((to / e.name).string().c_str()) == std::vector<uint8_t>(e.data, e.data + e.size) && e.size == size_t(10 + count);
+        kept_ok = kept_ok && count == 4;
+    } catch (const std::exception& e) {
+        printf("%s\n", e.what());
+        kept_ok = false;
+    }
+    std::filesystem::remove_all(to, gone);
+    check(kept_ok, "files packed with their folders on Joshua Tree open as a folder");
+    const char* const two_ways[] = {"SUB/A.TXT", "sub/B.TXT"};
+    bool one_spelling = false;
+    try {
+        archive::folders(kept, two_ways, 1);
+    } catch (const std::runtime_error&) {
+        one_spelling = true;
+    }
+    check(one_spelling, "a folder spelled in two ways is refused on Joshua Tree");
     bool ways_out = false;
     for (const char* name : {"/A", "../A", "A/../B", "A/./B", "A//B", "A/", "A/B\\C"}) ways_out = ways_out || archive::nested(name);
     check(!ways_out && archive::nested("A") && archive::nested("A/B/C.TXT"), "a name in folders that leads out of them is refused on Joshua Tree");
