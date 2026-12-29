@@ -457,9 +457,18 @@ inline size_t stream_at(const uint8_t* f, size_t size, size_t at) {
 
 inline bool jpeg_starts(const uint8_t* f, size_t size) { return size > 3 && f[0] == 0xFF && f[1] == 0xD8 && f[2] == 0xFF; }
 
+// A binary glTF (.glb) 3D model with PNG or JPEG pictures wrapped round it. Its
+// JSON comes first and names the kind of each picture it holds.
+inline bool textured(const uint8_t* f, size_t size) {
+    if (size <= 20 || memcmp(f, "glTF\2\0\0\0", 8) != 0 || memcmp(f + 16, "JSON", 4) != 0) return false;
+    const size_t len = size_t(f[12]) | size_t(f[13]) << 8 | size_t(f[14]) << 16 | size_t(f[15]) << 24;
+    const std::string json(reinterpret_cast<const char*>(f) + 20, len < size - 20 ? len : size - 20);
+    return json.find("\"image/png\"") != std::string::npos || json.find("\"image/jpeg\"") != std::string::npos;
+}
+
 // Is this the start of something that can be opened?
 inline bool begins(const uint8_t* f, size_t size) {
-    return jpeg_starts(f, size) || shape_of(f, size).channels || (size >= 30 && !memcmp(f, "PK\3\4", 4)) || (size >= 18 && stream_at(f, size, 0));
+    return textured(f, size) || jpeg_starts(f, size) || shape_of(f, size).channels || (size >= 30 && !memcmp(f, "PK\3\4", 4)) || (size >= 18 && stream_at(f, size, 0));
 }
 
 // How long the PNG at the start of f is, up to the end of its last chunk. 0 if there is none.

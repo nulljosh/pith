@@ -49,7 +49,7 @@ static int bench(int argc, char** argv, size_t block, int threads, bool small) {
     return 0;
 }
 
-static const char kRelease[] = "20.0.0";  // the same as in mac/Info.plist and docs/pith.1
+static const char kRelease[] = "20.1.0";  // the same as in mac/Info.plist and docs/pith.1
 // Never over a file that is there: it may be the damaged one, or a better copy.
 static int repair(const std::string& from, const std::string& to, int threads) {
     if (from == "-") throw std::runtime_error("repair needs a file, not a pipe");

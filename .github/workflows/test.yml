@@ -19,6 +19,9 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: what tests/mount.py needs to mount a packed folder
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libfuse3-dev fuse3
       - run: make test
       - name: the self-checks again with every read and write watched
         if: runner.os == 'Linux' && runner.arch == 'X64'   # on ARM this had not finished after 24 minutes

@@ -1,6 +1,6 @@
 pkgbase = pith
 	pkgdesc = Lossless compressor that works from the middle outward
-	pkgver = 20.0.0
+	pkgver = 20.1.0
 	pkgrel = 1
 	url = https://pith.jaybulb.com
 	arch = x86_64
@@ -10,7 +10,7 @@ pkgbase = pith
 	depends = gcc-libs
 	depends = glibc
 	depends = zlib
-	source = git+https://github.com/nulljosh/pith.git#tag=v20.0.0
+	source = git+https://github.com/nulljosh/pith.git#tag=v20.1.0
 	sha256sums = SKIP
 
 pkgname = pith

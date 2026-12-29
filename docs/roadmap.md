@@ -44,22 +44,22 @@ That is every total, not every file. A star catalogue, `sao`, gives up 36%, and 
 
 ## The road to 100
 
-- [ ] 25. Joshua Tree app: pith as a system archiver on the i386 and Pi builds. The Pi packs several files as one, and can list a folder with folders in it and take out one file at a time. Packing folders there, unpacking them whole and the i386 build are left `[opus]`
-- [ ] 30. Text at 5 MB a second on one core, from 3 to 4. A shortcut for long runs was tried and gained only 5 percent `[fable]`
-- [ ] 40. The small mode at 1 MB a second, on every core. Fetching tables early and AVX2 were tried: 4 and 1.5 percent. Packing now shares each block between cores, same bytes out, not timed yet. Unpacking still uses one core a block: it needs fewer lookups, so a new kind of block `[fable]`
-- [ ] 50. Fuzzed: a week of libFuzzer and sanitizers with nothing found `[sonnet]`
+- [ ] 25. Joshua Tree app: pith as a system archiver on the i386 and Pi builds. The Pi packs several files as one, each with the folders in its name, and can list a folder with folders in it and take out one file at a time. Packing files by their folder names is not tried on a Pi yet. Packing a folder by its own name there, unpacking one whole and the i386 build are left `[opus]`
+- [ ] 30. Text at 5 MB a second on one core, from 3 to 4. A shortcut for long runs was tried and gained only 5 percent. Skipping bookkeeping for a repeated byte, with fewer branches in the coder, gained nothing on text `[fable]`
+- [ ] 40. The small mode at 1 MB a second, on every core. Fetching tables early and AVX2 were tried: 4 and 1.5 percent. Packing now shares each block between cores, same bytes out, not timed yet: `PITH_OPTIONS=-s examples/bench.sh silesia` times both ways against this goal. Unpacking still uses one core a block: it needs fewer lookups, so a new kind of block `[fable]`
+- [ ] 50. Fuzzed: a week of libFuzzer and sanitizers with nothing found. `make fuzz` runs it, and now also damages what is inside opened PNG, gzip and JPEG files. Left: the week itself `[sonnet]`
 - [ ] 70. Levels: a fast mode near bzip2's speed `[fable]`
-- [ ] 90. The paper, second edition: every claim reproduced by one command `[opus]`
+- [ ] 90. The paper, second edition: every claim reproduced by one command. `make paper` now covers every table of results except the MP4 and MP3 rows. Left: a full run of it, those two rows, the six small programs, the single files in section 3, one walk against two, and the 30 GB file `[opus]`
 - [ ] 100. Ahead of every block-sorting compressor on Canterbury, Silesia and enwik8, at 10 MB a second `[fable]`
 
 ## The road to 1000
 
-- [ ] 200. The rest of 3D: glTF, OBJ, point clouds and the pictures wrapped round them `[fable]`
-- [ ] 300. A proof, machine checked, that unpack(pack(x)) = x for every input. Begun: `make test` checks one step of the arithmetic coder for every chance a model can give, that steps and program calls are undone, and that every number sound and pictures can write is read back. Left: the bytes the coder writes, the models, the sort, columns and sorted lines, the meshes, the rest of sound and pictures and the file around them `[fable]`
-- [ ] 400. SIMD and GPU model, 100 MB a second. The models for programs and for `-s` blend their guesses and learn from the answers four or more at a time, on Intel and ARM, with the same bytes out; the program one, and learning for `-s` on ARM, are not timed yet. Each guess waits for the last answer, so the rest needs a new kind of block, cut into many short walks `[fable]`
+- [ ] 200. The rest of 3D: glTF, OBJ, point clouds and the pictures wrapped round them. PNG and JPEG pictures inside a binary glTF are now opened up, not measured yet. Left: the shapes themselves in glTF, OBJ and point clouds `[fable]`
+- [ ] 300. A proof, machine checked, that unpack(pack(x)) = x for every input. Begun: `make test` checks one step of the arithmetic coder for every chance a model can give, that steps and program calls are undone, that columns are undone at every width for blocks of up to three whole records, and that every number sound and pictures can write is read back. Left: the bytes the coder writes, the models, the sort, columns of any length, sorted lines, the meshes, the rest of sound and pictures and the file around them `[fable]`
+- [ ] 400. SIMD and GPU model, 100 MB a second. The models for programs and for `-s` blend their guesses and learn from the answers four or more at a time, on Intel and ARM, with the same bytes out; the program one, and learning for `-s` on ARM, are not timed yet. Learning four at a time for text and JPEGs was tried and gained nothing on Intel. Each guess waits for the last answer, so the rest needs a new kind of block, cut into many short walks `[fable]`
 - [ ] 500. Learned contexts: the model picks its own tables per file, and still needs nothing shipped `[fable]`
 - [ ] 600. Level with PAQ-class compressors on text, at a hundred times their speed. `sh examples/paq.sh` measures how far there is to go, packing and unpacking `[fable]`
-- [ ] 700. An RFC-style format spec and a second, independent implementation that agrees byte for byte `[opus]`
+- [ ] 700. An RFC-style format spec and a second, independent implementation that agrees byte for byte. Begun: `docs/format.md` and `tools/unpith.py` cover the file, stored, sorted and unsorted blocks, and sound. Left: meshes, `-s` blocks, pictures, film, files packed already and JPEG `[opus]`
 - [ ] 800. In the package managers people already have, installed with one word. The files for Arch's shared list, the AUR, are in `linux/`. Left: publishing them there, then Homebrew's own list and Debian `[sonnet]`
-- [ ] 900. A filesystem layer: a folder that is always packed and reads like any other. On Linux, `make pithfs` shows a packed folder as a read-only one. Left: trying it on a real mount, writing to it, and Mac `[opus]`
+- [ ] 900. A filesystem layer: a folder that is always packed and reads like any other. On Linux, `make pithfs` shows a packed folder as a read-only one. `tests/mount.py` mounts one and reads it back where libfuse3 is installed. Left: seeing that test pass on a real mount, writing to it, and Mac `[opus]`
 - [ ] 1000. On the Large Text Compression Benchmark's first page, with the order still starting in the middle. `examples/bench.sh enwik9` gives the size, times and memory an entry needs. Left: a full run, a small enough total, and sending it in `[fable]`

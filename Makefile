@@ -34,6 +34,7 @@ test: pith build/test $(LIB)
 	./build/test
 	sh tests/cli.sh
 	python3 tests/folder.py
+	python3 tests/mount.py
 	python3 tests/tui.py
 	python3 tests/bindings.py
 	python3 tests/spec.py
@@ -56,12 +57,15 @@ build/fuzz: tests/fuzz.cpp src/*.hpp
 	mkdir -p build
 	$(FUZZ_CXX) -O1 -g -std=c++17 -pthread -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all -o $@ tests/fuzz.cpp
 
-# New inputs and any crash stay in build/. The frozen files are the seeds.
+# New inputs and any crash stay in build/. The seeds are the frozen files, the
+# small JPEGs, a PNG and a gzip file.
 fuzz: build/fuzz
 	mkdir -p build/corpus
-	./build/fuzz -max_total_time=$(FUZZ_TIME) -max_len=65536 -timeout=300 -artifact_prefix=build/ build/corpus tests/frozen
+	cp site/icon-64.png build/corpus/seed.png
+	gzip -c tests/fuzz.cpp > build/corpus/seed.gz
+	./build/fuzz -max_total_time=$(FUZZ_TIME) -max_len=65536 -timeout=300 -artifact_prefix=build/ build/corpus tests/frozen tests/jpeg
 
-# Measures the results in docs/whitepaper.md again. Fetches about 70 MB and takes a while.
+# Measures the results in docs/whitepaper.md again. Fetches about 1.7 GB the first time and takes hours.
 paper: test
 	python3 tools/check-paper.py
 

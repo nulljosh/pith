@@ -197,6 +197,30 @@ int main() {
     }
     check(pair_ok, "steps are undone, for every pair of bytes");
 
+    // Columns only move bytes, and where to depends on the length and the width
+    // alone. So fill a block with the low half of each place, then the high half:
+    // if both come back, every byte went home, whatever the block holds. That is
+    // every width, with up to three whole records and some part records, not yet
+    // every length.
+    bool columns_ok = true;
+    pith::Shape columns;
+    columns.kind = pith::Shape::kColumns;
+    for (size_t w = 1; w <= pith::kMaxWidth; w++) {
+        columns.width = w;
+        for (size_t rows = 0; rows <= 3; rows++) {
+            for (size_t part : {size_t(0), size_t(1), w - 1}) {
+                if (part >= w) continue;
+                const size_t n = rows * w + part;
+                std::vector<uint8_t> in(n);
+                for (int shift : {0, 8}) {
+                    for (size_t i = 0; i < n; i++) in[i] = uint8_t(i >> shift);
+                    columns_ok = columns_ok && pith::restore(pith::arrange(in.data(), n, columns), columns, n) == in;
+                }
+            }
+        }
+    }
+    check(columns_ok, "columns are undone, for every width, up to three records");
+
     // Program calls. A change stays inside its own call and leaves what marks it
     // as one, and calls never overlap, so the way back finds the same ones. That
     // leaves one call, with every distance it can hold. Its place is added going
@@ -1198,6 +1222,23 @@ int main() {
     }
     const std::vector<uint8_t> png_packed = pith::compress(png_three.data(), png_three.size()), zip_packed = pith::compress(zip_file.data(), zip_file.size());
 
+    // A binary glTF with that PNG wrapped round it: the picture is opened too.
+    std::string skin = "{\"asset\":{\"version\":\"2.0\"},\"images\":[{\"bufferView\":0,\"mimeType\":\"image/png\"}]}";
+    while (skin.size() % 4) skin += ' ';
+    std::vector<uint8_t> wrapped = {'g', 'l', 'T', 'F', 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'J', 'S', 'O', 'N'};
+    wrapped.insert(wrapped.end(), skin.begin(), skin.end());
+    const size_t png_room = (png_three.size() + 3) / 4 * 4, bin = wrapped.size();
+    wrapped.insert(wrapped.end(), {0, 0, 0, 0, 'B', 'I', 'N', 0});
+    wrapped.insert(wrapped.end(), png_three.begin(), png_three.end());
+    wrapped.resize(bin + 8 + png_room, 0);
+    pith::mesh::set32(wrapped.data() + 8, uint32_t(wrapped.size()));
+    pith::mesh::set32(wrapped.data() + 12, uint32_t(skin.size()));
+    pith::mesh::set32(wrapped.data() + bin, uint32_t(png_room));
+    const std::vector<uint8_t> wrapped_packed = pith::compress(wrapped.data(), wrapped.size());
+    check(wrapped_packed[4] == pith::kJpegVersion && wrapped_packed[18] == pith::kPackedCode && wrapped_packed.size() < wrapped.size() &&
+              pith::decompress(wrapped_packed.data(), wrapped_packed.size()) == wrapped,
+          "the picture in a binary glTF is opened up and goes back byte for byte");
+
     // Every machine must write the same bytes, or a file packed on one would not
     // open on another. These were made on an Intel Mac. They change only when
     // the format does.
@@ -1320,6 +1361,39 @@ int main() {
     }
     std::filesystem::remove_all(to, gone);
     check(tree_ok, "a folder with folders in it can be read on Joshua Tree");
+    // Files packed there by names with folders in them. Each folder is listed once.
+    const char* const inside[] = {"SUB/IN/A.TXT", "TOP.TXT", "SUB/B.TXT", "SUBS/C.TXT"};
+    std::vector<uint8_t> kept;
+    archive::begin(kept);
+    for (int i = 0; i < 4; i++) {
+        archive::folders(kept, inside, i);
+        archive::put(kept, inside[i], text.data(), size_t(10 + i));
+    }
+    archive::end(kept);
+    bool kept_ok = true;
+    try {
+        FolderOutput folder(to.string(), "-");
+        folder.write(kept.data(), kept.size());
+        folder.finish();
+        int count = 0;
+        archive::Entry e;
+        for (archive::Reader files(kept.data(), kept.size(), true); files.next(e); count++)
+            kept_ok = kept_ok && count < 4 && std::string(e.name) == inside[count] && read_all((to / e.name).string().c_str()) == std::vector<uint8_t>(e.data, e.data + e.size) && e.size == size_t(10 + count);
+        kept_ok = kept_ok && count == 4;
+    } catch (const std::exception& e) {
+        printf("%s\n", e.what());
+        kept_ok = false;
+    }
+    std::filesystem::remove_all(to, gone);
+    check(kept_ok, "files packed with their folders on Joshua Tree open as a folder");
+    const char* const two_ways[] = {"SUB/A.TXT", "sub/B.TXT"};
+    bool one_spelling = false;
+    try {
+        archive::folders(kept, two_ways, 1);
+    } catch (const std::runtime_error&) {
+        one_spelling = true;
+    }
+    check(one_spelling, "a folder spelled in two ways is refused on Joshua Tree");
     bool ways_out = false;
     for (const char* name : {"/A", "../A", "A/../B", "A/./B", "A//B", "A/", "A/B\\C"}) ways_out = ways_out || archive::nested(name);
     check(!ways_out && archive::nested("A") && archive::nested("A/B/C.TXT"), "a name in folders that leads out of them is refused on Joshua Tree");
