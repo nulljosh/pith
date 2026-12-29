@@ -197,6 +197,30 @@ int main() {
     }
     check(pair_ok, "steps are undone, for every pair of bytes");
 
+    // Columns only move bytes, and where to depends on the length and the width
+    // alone. So fill a block with the low half of each place, then the high half:
+    // if both come back, every byte went home, whatever the block holds. That is
+    // every width, with up to three whole records and some part records, not yet
+    // every length.
+    bool columns_ok = true;
+    pith::Shape columns;
+    columns.kind = pith::Shape::kColumns;
+    for (size_t w = 1; w <= pith::kMaxWidth; w++) {
+        columns.width = w;
+        for (size_t rows = 0; rows <= 3; rows++) {
+            for (size_t part : {size_t(0), size_t(1), w - 1}) {
+                if (part >= w) continue;
+                const size_t n = rows * w + part;
+                std::vector<uint8_t> in(n);
+                for (int shift : {0, 8}) {
+                    for (size_t i = 0; i < n; i++) in[i] = uint8_t(i >> shift);
+                    columns_ok = columns_ok && pith::restore(pith::arrange(in.data(), n, columns), columns, n) == in;
+                }
+            }
+        }
+    }
+    check(columns_ok, "columns are undone, for every width, up to three records");
+
     // Program calls. A change stays inside its own call and leaves what marks it
     // as one, and calls never overlap, so the way back finds the same ones. That
     // leaves one call, with every distance it can hold. Its place is added going
@@ -541,6 +565,29 @@ int main() {
         deep_four_ok = deep_four_ok && std::equal(w, w + deep_inputs, want);
     }
     check(deep_four_ok, "the small mode adds up the same four at a time");
+    // And for the blend that text and JPEGs use, in each of its sizes.
+    auto mixes_same = [](auto mix, int count, int rate) {
+        std::mt19937 own(99);
+        std::vector<pith::Prob> from(size_t(count), pith::Prob{});
+        std::vector<int32_t> want(size_t(count), 0);
+        for (int iter = 0; iter < 20000; iter++) {
+            const int bit = int(own() % 2);
+            mix.w = mix.weights.data();
+            mix.pr = iter % 5 ? 32 + int(own() % 65472) : bit ? 32 : 65503;
+            const int err = (bit << 16) - mix.pr;
+            for (int k = 0; k < count; k++) {
+                mix.src[k] = &from[size_t(k)];
+                mix.x[k] = iter % 3 ? int(own() % 6143) - 3071 : own() % 2 ? 3071 : -3071;
+                mix.w[k] = int(own() % (1u << 27)) - (1 << 26);
+                want[size_t(k)] = mix.w[k] + ((mix.x[k] * err) >> rate);
+            }
+            mix.learn(bit);
+            if (mix.weights != want) return false;
+        }
+        return true;
+    };
+    check(mixes_same(pith::Mixer<4, 17, 20000>(1), 4, 17) && mixes_same(pith::Mixer<7, 16, 13000>(1), 7, 16) &&
+              mixes_same(pith::Mixer<8, 17, 8500>(1), 8, 17), "text and JPEGs learn the same four at a time");
 
     // The small mode. Lines from a made-up log, so words, columns and long
     // repeats all come up, and a word list, since text is what it is for.
@@ -1197,6 +1244,23 @@ int main() {
         check(wrong == 0, name + ", damaged, never comes out wrong");
     }
     const std::vector<uint8_t> png_packed = pith::compress(png_three.data(), png_three.size()), zip_packed = pith::compress(zip_file.data(), zip_file.size());
+
+    // A binary glTF with that PNG wrapped round it: the picture is opened too.
+    std::string skin = "{\"asset\":{\"version\":\"2.0\"},\"images\":[{\"bufferView\":0,\"mimeType\":\"image/png\"}]}";
+    while (skin.size() % 4) skin += ' ';
+    std::vector<uint8_t> wrapped = {'g', 'l', 'T', 'F', 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'J', 'S', 'O', 'N'};
+    wrapped.insert(wrapped.end(), skin.begin(), skin.end());
+    const size_t png_room = (png_three.size() + 3) / 4 * 4, bin = wrapped.size();
+    wrapped.insert(wrapped.end(), {0, 0, 0, 0, 'B', 'I', 'N', 0});
+    wrapped.insert(wrapped.end(), png_three.begin(), png_three.end());
+    wrapped.resize(bin + 8 + png_room, 0);
+    pith::mesh::set32(wrapped.data() + 8, uint32_t(wrapped.size()));
+    pith::mesh::set32(wrapped.data() + 12, uint32_t(skin.size()));
+    pith::mesh::set32(wrapped.data() + bin, uint32_t(png_room));
+    const std::vector<uint8_t> wrapped_packed = pith::compress(wrapped.data(), wrapped.size());
+    check(wrapped_packed[4] == pith::kJpegVersion && wrapped_packed[18] == pith::kPackedCode && wrapped_packed.size() < wrapped.size() &&
+              pith::decompress(wrapped_packed.data(), wrapped_packed.size()) == wrapped,
+          "the picture in a binary glTF is opened up and goes back byte for byte");
 
     // Every machine must write the same bytes, or a file packed on one would not
     // open on another. These were made on an Intel Mac. They change only when
