@@ -12,7 +12,8 @@
 # Give it one kind of file at a time to see whether that kind gets to half.
 # Every pith file is unpacked again and compared with the original.
 # The last lines say whether pith's total is smaller than bzip2's, bzip3's and bsc's,
-# and how fast pith packed next to 10 MB a second, if the system has /usr/bin/time.
+# and how fast pith packed and unpacked next to 10 MB a second, or 1 with -s, if the
+# system has /usr/bin/time.
 set -eu
 cd "$(dirname "$0")/.."
 make -s pith
@@ -129,11 +130,16 @@ if [ "$name" = enwik9 ]; then
             }' "$log"
     done
 fi
-# item 100 also asks for 10 MB a second. Rounded down, so 10 really is 10 or more
-awk -v raw="$raw" '$1 == "real" { s += $2 }
-    END {
-        if (s > 0) {
-            v = int(raw / s / 100000) / 10
-            printf "pith packed at %.1f MB a second, %s the 10 that item 100 asks for\n", v, (v >= 10 ? "meeting" : "short of")
-        }
-    }' "$work/times"
+# item 100 also asks for 10 MB a second, and item 40 for 1 with -s, on every core.
+# Rounded down, so 10 really is 10 or more
+case " ${PITH_OPTIONS:-} " in *' -s '*) item=40 goal=1 ;; *) item=100 goal=10 ;; esac
+for way in packed unpacked; do
+    case $way in packed) log=$work/times ;; *) log=$work/untimes ;; esac
+    awk -v way="$way" -v raw="$raw" -v item="$item" -v goal="$goal" '$1 == "real" { s += $2 }
+        END {
+            if (s > 0) {
+                v = int(raw / s / 10000) / 100
+                printf "pith %s at %.2f MB a second, %s the %d that item %d asks for\n", way, v, (v >= goal ? "meeting" : "short of"), goal, item
+            }
+        }' "$log"
+done
