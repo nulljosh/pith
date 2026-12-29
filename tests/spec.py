@@ -4,7 +4,8 @@ same bytes as pith, on the frozen files whose kinds of block it covers."""
 import subprocess
 import sys
 
-COVERED = ["empty", "byte", "text", "rows", "wave", "lines", "noise", "columns", "x86", "arm", "binary", "sound"]
+COVERED = ["empty", "byte", "text", "rows", "wave", "lines", "noise", "columns", "x86", "arm", "binary", "sound",
+           "mesh-stl", "mesh-ply"]
 
 
 def output(*command):

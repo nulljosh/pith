@@ -4,8 +4,9 @@
     python3 tools/unpith.py file.pith > file
 
 It reads stored blocks, sorted blocks (plain, columns, steps, lines), unsorted
-ones (x86, ARM, other binary) and sound. Other kinds are refused. It is slow: it is here to check the spec.
+ones (x86, ARM, other binary), sound and meshes. Other kinds are refused. It is slow: it is here to check the spec.
 """
+import math
 import sys
 import zlib
 
@@ -536,7 +537,7 @@ def sound_back(r, n):
     if raw != n - sounds or size > raw or raw // 12000 > size:
         raise Damaged("bad block sizes")
     body = r.take(size)
-    rest = body if size == raw else unpack_block(body, raw, False)
+    rest = body if size == raw else unpack_block(body, raw)
     out, at = bytearray(), 0
     for gap, frames, channels in runs:
         out += rest[at:at + gap]
@@ -549,10 +550,288 @@ def sound_back(r, n):
     return out
 
 
-def unpack_block(payload, raw, sounds):
+def rounded(sign, e, m):
+    """The float32 pattern nearest to m times 2 to the e, ties to even."""
+    if not m:
+        return sign << 31
+    shift = max(m.bit_length() - 24, -149 - e)
+    if shift <= 0:
+        q = m << -shift
+    else:
+        q, rest, half = m >> shift, m & ((1 << shift) - 1), 1 << (shift - 1)
+        if rest > half or (rest == half and q & 1):
+            q += 1
+    e += shift
+    if q >> 24:
+        q, e = q >> 1, e + 1
+    if not q >> 23:
+        return sign << 31 | q
+    if e + 150 >= 255:
+        return sign << 31 | 0x7F800000
+    return sign << 31 | (e + 150) << 23 | q & 0x7FFFFF
+
+
+def parts(a):
+    """A float32 pattern as (sign, m, e). An exponent of 255 is not special."""
+    field, m = a >> 23 & 255, a & 0x7FFFFF
+    return (a >> 31, m | 1 << 23, field - 150) if field else (a >> 31, m, -149)
+
+
+def add(a, b):
+    (s, m, e), (t, n, f) = parts(a), parts(b)
+    low = min(e, f)
+    total = (-m if s else m) * (1 << (e - low)) + (-n if t else n) * (1 << (f - low))
+    sign = int(total < 0) if total else s & t
+    return rounded(sign, low, abs(total))
+
+
+def sub(a, b):
+    return add(a, b ^ 0x80000000)
+
+
+def mul(a, b):
+    (s, m, e), (t, n, f) = parts(a), parts(b)
+    return rounded(s ^ t, e + f, m * n)
+
+
+def div(a, b):
+    """b is not zero."""
+    (s, m, e), (t, n, f) = parts(a), parts(b)
+    if not m:
+        return (s ^ t) << 31
+    up, down = 24 - m.bit_length(), 24 - n.bit_length()
+    m, e, n, f = m << up, e - up, n << down, f - down
+    q, rest = divmod(m << 39, n)
+    return rounded(s ^ t, e - f - 40, q << 1 | (rest != 0))
+
+
+def root(a):
+    """a is not negative."""
+    _, m, e = parts(a)
+    if not m:
+        return a
+    up = 24 - m.bit_length()
+    m, e = m << up, e - up
+    if e & 1:
+        m, e = m << 1, e - 1
+    q = math.isqrt(m << 38)
+    return rounded(0, (e - 38) // 2 - 1, q << 1 | (q * q != m << 38))
+
+
+def face_normal(c):
+    """The normal of a triangle, from its nine floats."""
+    u = [sub(c[3 + i], c[i]) for i in range(3)]
+    w = [sub(c[6 + i], c[i]) for i in range(3)]
+    n = [sub(mul(u[(i + 1) % 3], w[(i + 2) % 3]), mul(u[(i + 2) % 3], w[(i + 1) % 3])) for i in range(3)]
+    length = root(add(add(mul(n[0], n[0]), mul(n[1], n[1])), mul(n[2], n[2])))
+    if length == 0 or length & 0x7F800000 == 0x7F800000:
+        return [0, 0, 0]
+    return [div(v, length) for v in n]
+
+
+def ordered(u):
+    """Float bits as a number that goes up with the float. Its own inverse."""
+    return u ^ 0x7FFFFFFF if u >> 31 else u
+
+
+def unzig(z):
+    return z >> 1 ^ (0xFFFFFFFF if z & 1 else 0)
+
+
+class Corners:
+    """The corners numbered so far, and which followed which."""
+
+    def __init__(self):
+        self.at, self.to, self.fro = [], [], []  # fro holds (corner before, third corner)
+        self.last = None
+
+    def add(self, at):
+        self.at.append(at)
+        self.to.append([])
+        self.fro.append([])
+        return len(self.at) - 1
+
+    def close(self, t):
+        for k in range(3):
+            a, b, across = t[k], t[(k + 1) % 3], t[(k + 2) % 3]
+            self.to[a] = self.to[a][-7:] + [b]
+            self.fro[b] = self.fro[b][-7:] + [(a, across)]
+        self.last = t
+
+    def after(self, i):
+        return self.to[i][::-1]
+
+    def before(self, i):
+        return [a for a, _ in self.fro[i][::-1]]
+
+    def likely(self, got):
+        """What the next corner of a triangle may be, given those it has."""
+        offered = []
+        if not got:
+            if self.last:
+                offered += self.last
+                for c in self.last:
+                    offered += self.before(c) + self.after(c)
+        elif len(got) == 1:
+            offered = self.before(got[0]) + self.after(got[0])
+        else:
+            a, b = got
+            closes = self.after(a)
+            offered = [i for i in self.before(b) if i in closes]
+            offered += self.before(b) + self.after(a) + self.after(b) + self.before(a)
+        return [i for i in dict.fromkeys(offered) if i not in got][:48]
+
+    def guess(self, got):
+        """Where a new corner is likely to be, as ordered numbers."""
+        if len(got) == 2:
+            for a, across in self.fro[got[0]][::-1]:
+                if a == got[1]:
+                    three = zip(self.at[got[0]], self.at[got[1]], self.at[across])
+                    return [(ordered(x) + ordered(y) - ordered(z)) & 0xFFFFFFFF for x, y, z in three]
+        if not self.at:
+            return [0, 0, 0]
+        return [ordered(v) for v in self.at[got[-1] if got else -1]]
+
+
+def seen_corner(corners, got, code, far):
+    """The number of a corner that has been seen before."""
+    if code == 255:
+        back = 0
+        for shift in range(0, 35, 7):
+            b = far.take(1)[0]
+            back |= (b & 0x7F) << shift
+            if b < 0x80:
+                break
+        else:
+            raise Damaged("number too long")
+        back &= 0xFFFFFFFF
+        if back >= len(corners.at):
+            raise Damaged("no such corner")
+        return len(corners.at) - 1 - back
+    offered = corners.likely(got)
+    if code > len(offered):
+        raise Damaged("no such corner")
+    return offered[code - 1]
+
+
+def planed(data, rows, column, i):
+    return int.from_bytes(data[column * 4 * rows + i::rows][:4], "big")
+
+
+def triangles_back(runs, streams, total):
+    """The bytes of an STL block from its seven streams."""
+    plain, codes, far, places, picks, normals, spares = streams
+    rows = len(places) // 12
+    if (len(codes) != 3 * total or len(picks) != total or len(normals) != 12 * total or len(spares) != 2 * total
+            or len(places) % 12 or rows > 2 * total + 1024):
+        raise Damaged("bad mesh streams")
+    corners, far, plain = Corners(), Reader(far), Reader(plain)
+    out, last_normal, t, fresh = bytearray(), [0, 0, 0], 0, 0
+    for gap, tris in runs:
+        out += plain.take(gap)
+        for _ in range(tris):
+            got, words = [], []
+            for k in range(3):
+                code = codes[3 * t + k]
+                if code == 0:
+                    if fresh >= rows:
+                        raise Damaged("too many corners")
+                    guess = corners.guess(got)
+                    corner = [ordered((guess[c] + unzig(planed(places, rows, c, fresh))) & 0xFFFFFFFF)
+                              for c in range(3)]
+                    got.append(corners.add(corner))
+                    fresh += 1
+                else:
+                    got.append(seen_corner(corners, got, code, far))
+                words += corners.at[got[k]]
+            corners.close(got)
+            if picks[t] > 2:
+                raise Damaged("bad normal")
+            want = face_normal(words) if picks[t] == 0 else [0, 0, 0] if picks[t] == 1 else last_normal
+            last_normal = [ordered((ordered(want[c]) + unzig(planed(normals, total, c, t))) & 0xFFFFFFFF)
+                           for c in range(3)]
+            for word in last_normal + words:
+                out += word.to_bytes(4, "little")
+            out.append(spares[t])
+            out.append(spares[total + t])
+            t += 1
+    out += plain.data[plain.at:]
+    if fresh != rows or far.at != len(far.data):
+        raise Damaged("mesh streams left over")
+    return out
+
+
+def faces_back(runs, streams, total):
+    """The bytes of a PLY block from its four streams."""
+    plain, codes, far, new = streams
+    rows = len(new) // 4
+    if len(codes) != 3 * total or len(new) % 4 or rows > total + 1024:
+        raise Damaged("bad mesh streams")
+    corners, far, plain = Corners(), Reader(far), Reader(plain)
+    out, t, fresh, after = bytearray(), 0, 0, 0
+    for gap, tris in runs:
+        out += plain.take(gap)
+        for _ in range(tris):
+            got = []
+            out.append(3)
+            for k in range(3):
+                code = codes[3 * t + k]
+                if code == 0:
+                    if fresh >= rows:
+                        raise Damaged("too many corners")
+                    number = (after + unzig(planed(new, rows, 0, fresh))) & 0xFFFFFFFF
+                    after = max(after, (number + 1) & 0xFFFFFFFF)
+                    got.append(corners.add([number, 0, 0]))
+                    fresh += 1
+                else:
+                    got.append(seen_corner(corners, got, code, far))
+                out += corners.at[got[k]][0].to_bytes(4, "little")
+            corners.close(got)
+            t += 1
+    out += plain.data[plain.at:]
+    if fresh != rows or far.at != len(far.data):
+        raise Damaged("mesh streams left over")
+    return out
+
+
+def mesh_back(r, n, width):
+    """A mesh block, after its shape. Width 1 is STL, 2 is PLY."""
+    each = 50 if width == 1 else 13
+    count = r.varint()
+    if not 1 <= count <= n // each:
+        raise Damaged("bad count of runs")
+    runs, total, used = [], 0, 0
+    for _ in range(count):
+        gap, tris = r.varint(), r.varint()
+        used += gap + tris * each
+        if used > n:
+            raise Damaged("bad run")
+        total += tris
+        runs.append((gap, tris))
+    plain = n - each * total
+    if width == 1:
+        most = (plain, 3 * total, 15 * total, 36 * total, total, 12 * total, 2 * total)
+    else:
+        most = (plain, 3 * total, 15 * total, 12 * total)
+    streams = []
+    for limit in most:
+        raw, size = r.varint(), r.varint()
+        if raw > limit or size > raw or raw // 12000 > size:
+            raise Damaged("bad stream sizes")
+        body = r.take(size)
+        streams.append(body if size == raw else unpack_block(body, raw))
+    if r.at != len(r.data) or len(streams[0]) != plain:
+        raise Damaged("bad block sizes")
+    return (triangles_back if width == 1 else faces_back)(runs, streams, total)
+
+
+def unpack_block(payload, raw, version=0):
+    """version is the file's, or 0 for a block inside another, which is neither mesh nor sound."""
     r = Reader(payload)
     width, kind = divmod(r.varint(), 8)
-    if sounds and (width, kind) == (3, 6):
+    if version >= 13 and kind == 6 and width in (1, 2):
+        return mesh_back(r, raw, width)
+    if version >= 14 and (width, kind) == (3, 6):
         return sound_back(r, raw)
     if kind in (1, 2):
         if not 1 <= width <= 1024:
@@ -609,7 +888,7 @@ def unpack(packed):
         if not 0 < raw <= 64 << 20 or size > raw or raw // 12000 > size:
             raise Damaged("bad block sizes")
         body = r.take(size)
-        data = unpack_block(body, raw, version >= 14) if kind == 1 else body
+        data = unpack_block(body, raw, version) if kind == 1 else body
         crc = zlib.crc32(data, crc)
         if crc != check:
             raise Damaged("checksum mismatch")

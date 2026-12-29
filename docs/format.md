@@ -1,6 +1,6 @@
 # The Pith File Format
 
-Versions 11 to 14. This is a draft: it describes the container, stored blocks, sorted blocks, the unsorted blocks used for programs and other binary files, and sound blocks. The other block kinds are listed in section 11 and not yet described. Where this text and `src/` disagree, `src/` and the files in `tests/frozen` are right, and this text has a bug.
+Versions 11 to 14. This is a draft: it describes the container, stored blocks, sorted blocks, the unsorted blocks used for programs and other binary files, sound blocks and mesh blocks. The other block kinds are listed in section 12 and not yet described. Where this text and `src/` disagree, `src/` and the files in `tests/frozen` are right, and this text has a bug.
 
 `tools/unpith.py` is a second reader, in Python, written to this text. It shares no code with `src/`.
 
@@ -38,7 +38,7 @@ A writer stores a block, unpacked, unless the payload is more than 4 bytes short
 
     payload = shape:varint rest
 
-`shape` is `width * 8 + kind`. An unsorted block is described in section 9 and a sound block in section 10. A sorted block has one of these kinds:
+`shape` is `width * 8 + kind`. An unsorted block is described in section 9, a sound block in section 10 and a mesh block in section 11. A sorted block has one of these kinds:
 
 | kind | name    | width     | before the sort |
 |------|---------|-----------|-----------------|
@@ -323,11 +323,82 @@ Then for each channel of the frame, in order:
 7. With `r3 = clip(r2 - p2, R)`, *near* learns `clip(r3 - p3, R)`, then is pushed `r3`.
 8. `x` goes in front of `past`.
 
-## 11. Not yet described
+## 11. Mesh blocks
+
+Kind 6, width 1 (binary STL) or 2 (binary PLY), in version 13 and up. `n` is `raw`. A triangle takes `T` bytes: 50 in STL, 13 in PLY.
+
+    rest = count:varint  run*count  stream*S
+    run    = gap:varint tris:varint
+    stream = size:varint len:varint data[len]
+
+`gap` is how many bytes lie between the end of the run before (or the start of the block) and this run of `tris` triangles. `count` MUST be 1 to `n / T`, and the gaps and runs MUST fit in `n`. Let `total` be the sum of all `tris`.
+
+`S` is 7 for STL and 4 for PLY. `size` is how many bytes the stream holds. `len` MUST NOT be more than `size`, nor less than `size / 12000`. If `len` equals `size` the bytes are as they are. Otherwise `data` is a packed payload (section 3) that unpacks to `size` bytes, and it MUST NOT be a sound, mesh or deep block. Nothing may follow the last stream.
+
+| STL stream | size |
+|------------|------|
+| 1. plain: every byte in no run | `n - 50 * total` |
+| 2. codes | `3 * total` |
+| 3. far | at most `15 * total` |
+| 4. places | `12 * rows`, with `rows` at most `2 * total + 1024` |
+| 5. picks | `total` |
+| 6. normals | `12 * total` |
+| 7. spares | `2 * total` |
+
+| PLY stream | size |
+|------------|------|
+| 1. plain | `n - 13 * total` |
+| 2. codes | `3 * total` |
+| 3. far | at most `15 * total` |
+| 4. new | `4 * rows`, with `rows` at most `total + 1024` |
+
+The block is rebuilt in order: for each run, `gap` bytes of plain, then its triangles. The rest of plain comes last. Every row of places or new, and every byte of far, MUST be used.
+
+A *column* of `rows` numbers is `4 * rows` bytes: the highest byte of every number, then the next byte of every number, and so on. places and normals are three columns, one after another, and new is one.
+
+All sums of 32-bit numbers in this section are modulo 2^32. `unzig(z)` is `z >> 1`, with every bit flipped if `z` is odd. `ordered(u)` is `u ^ 0x7FFFFFFF` if the top bit of `u` is set, else `u`.
+
+### 11.1 Corners
+
+Corners are numbered from 0 as they first appear, across all runs. Each keeps the last 8 corners that came *after* it in a triangle, and the last 8 that came *before* it, each of those with the third corner of that triangle. Once a triangle with corners `t0`, `t1`, `t2` is done, for `k` from 0 to 2, with `a = t[k]`, `b = t[(k + 1) mod 3]` and `c = t[(k + 2) mod 3]`: `b` comes after `a`, and `a` comes before `b` with third corner `c`. All lists below are read newest first.
+
+Each corner of a triangle takes one byte of codes. A code of 0 is a new corner (11.2, 11.3). Any other is one seen before:
+
+- 255: read a number from far, written as a `varint`. It is how far back from the newest corner: 0 is the newest.
+- else: place `code - 1` in the list of likely corners, counting from 0. It MUST be there.
+
+The likely corners depend on which corner of the triangle this is. Those already in this triangle are left out, as are repeats, and only the first 48 are kept.
+
+- first: the three corners of the triangle before, in order. Then for each of those three in turn, those before it and then those after it. Empty for the very first triangle.
+- second: those before `t0`, then those after `t0`.
+- third: first each corner that is both before `t1` and after `t0`, in the order of the list before `t1`. Then those before `t1`, after `t0`, after `t1` and before `t0`.
+
+### 11.2 PLY
+
+`next` starts at 0. The number of a new corner is `next + unzig(z)`, where `z` is the next number of new. Then `next` becomes the larger of itself and that number plus 1. A triangle is written as the byte 3 and the three numbers of its corners, each a `u32`.
+
+### 11.3 STL
+
+A corner is three float32 patterns. A new one takes the next row `z` of places, and each part is `ordered(guess + unzig(z))`. The guess, for each part:
+
+- for a third corner, if `t1` comes before `t0`: take the newest such entry, with third corner `c`. The guess is `ordered(t0) + ordered(t1) - ordered(c)`.
+- else, for a second or third corner: `ordered` of the corner before it in this triangle.
+- else: `ordered` of the newest corner, or 0 if there is none.
+
+Each triangle also takes one byte of picks, which MUST be 0, 1 or 2, and names a normal `want`: 0 is worked out from the corners (11.4), 1 is three zeros, 2 is the normal of the triangle before (zeros at first). With `z` the triangle's row of normals, each part of its normal is `ordered(ordered(want) + unzig(z))`.
+
+A triangle is written as its normal and three corners, twelve `u32`, then two bytes: byte `t` and byte `total + t` of spares, for triangle number `t`, counted from 0 across all runs.
+
+### 11.4 The worked-out normal
+
+These are float32 sums on bit patterns, each rounded to nearest, ties to even, with denormals kept. One thing differs from IEEE 754: a pattern with exponent 255 is read as an ordinary number, as if the exponent went that high. A result too large is infinity with the right sign. An exact zero from adding is negative only if both inputs are, and the sign of a product or quotient is always the two signs' `^`.
+
+With corners `p`, `q`, `r`, let `u = q - p` and `w = r - p`. For `i` from 0 to 2, `v[i] = u[i+1] * w[i+2] - u[i+2] * w[i+1]`, indexes modulo 3. Let `length` be the square root of `(v[0]*v[0] + v[1]*v[1]) + v[2]*v[2]`. If `length` is the pattern 0 or has exponent 255, the normal is three zeros. Otherwise it is `v[i] / length`.
+
+## 12. Not yet described
 
 | what | shape | source |
 |------|-------|--------|
-| meshes (version 13) | kind 6, width 1 (STL) or 2 (PLY) | `src/mesh.hpp` |
 | deep blocks (version 12 and up) | kind 7 | `src/deep.hpp` |
 | pictures, film (versions 15 and 16) | kind 6, widths 4 and 5 | `src/picture.hpp`, `src/film.hpp` |
 | files packed already, and JPEG (versions 17 and 18) | kind 6, widths 6 and 7 | `src/packed.hpp`, `src/jpeg.hpp` |
