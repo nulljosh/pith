@@ -68,7 +68,7 @@ Four standard test clips, 48,744,380 bytes of frames, against video coders set t
 
 JPEG, PNG, ZIP, Word and gzip files are opened up, what is inside packed again, and the first file written back byte for byte. Folders of them work the same way. How much comes off depends on the file: PNGs a third to a half, text in a ZIP about a quarter, a JPEG about a fifth. JPEG XL can repack a JPEG exactly too, and got 1,874,675 for the same 24 files; `examples/jpegs.sh` runs both.
 
-It packs 3 to 4 MB a second on one core, 0.8 for programs, about 10 for songs, 3 for pictures (which unpack at 8) and about 1 for film. `-s` makes the smallest file and takes about ten times as long. gzip is still far quicker. A big file takes about 280 MB of memory to pack and 240 MB to unpack.
+It packs 3 to 4 MB a second on one core, 0.8 for programs, about 10 for songs, 3 for pictures (which unpack at 8) and about 1 for film. `-s` makes the smallest file and takes about ten times as long. gzip is still far quicker. On four cores a big file takes about 280 MB of memory to pack and 240 MB to unpack. With eight or more it packs twice as many blocks at once, which is quicker but takes about twice the memory.
 
 Run `brew install nulljosh/tap/pith`, or make it yourself:
 
