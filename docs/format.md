@@ -286,7 +286,7 @@ Two streams hold the first `frames / 2` frames and then the rest. Each stream is
 
 ### 10.1 Numbers
 
-A *reader of numbers* has `mean`, from 2048, and any number of chances, each from 32768. To read a bit with chance `q`, decode it with `p` equal to `q` held to 32..65503. Then `q` gains `(65535 - q) >> 6` for a 1, or loses `q >> 6` for a 0.
+A *reader of numbers* has `mean`, from 4096, and any number of chances, each from 32768. To read a bit with chance `q`, decode it with `p` equal to `q` held to 32..65503. Then `q` gains `(65535 - q) >> 6` for a 1, or loses `q >> 6` for a 0.
 
 To read a number, let `level = (mean >> 4) + 16`, `top` be the place of its highest 1 bit (bit 0 is the lowest), and `c` be `(top - 4) * 4 + ((level >> (top - 2)) & 3)`, at most 79. Every chance below belongs to one `c`.
 
