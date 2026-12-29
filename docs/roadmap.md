@@ -50,7 +50,7 @@ That is every total, not every file. A star catalogue, `sao`, gives up 36%, and 
 - [ ] 50. Fuzzed: a week of libFuzzer and sanitizers with nothing found `[sonnet]`
 - [ ] 70. Levels: a fast mode near bzip2's speed `[fable]`
 - [ ] 90. The paper, second edition: every claim reproduced by one command `[opus]`
-- [ ] 100. Ahead of every block-sorting compressor on Canterbury, Silesia and enwik8, at 10 MB a second `[fable]`
+- [ ] 100. Ahead of every block-sorting compressor on Canterbury, Silesia and enwik8, at 10 MB a second. `examples/bench.sh` says how far there is to go. With eight threads or more, packing now works on four blocks at once where it was two, same bytes out, not timed yet. Left: a full run against bzip3 and bsc on all three, and the rest of the speed `[fable]`
 
 ## The road to 1000
 

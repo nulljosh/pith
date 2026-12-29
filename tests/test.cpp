@@ -373,6 +373,10 @@ int main() {
         same = same && pith::decompress(one.data(), one.size(), threads) == text;
     }
     check(same, "any number of threads gives the same bytes");
+    check(pith::worker_count(1, pith::kDefaultBlock, false) == 1 && pith::worker_count(4, pith::kDefaultBlock, false) == 2 &&
+              pith::worker_count(8, pith::kDefaultBlock, false) == 4 && pith::worker_count(8, pith::kDefaultBlock, true) == 2 &&
+              pith::worker_count(8, pith::kMaxBlock, false) == 1,
+          "eight threads pack four blocks at once, and two in the small mode");
 
     std::vector<uint8_t> flat(size_t(4) << 20, 'x'), tiny = pith::compress(flat.data(), flat.size());
     check(tiny.size() < 600 && pith::decompress(tiny.data(), tiny.size()) == flat, "four megabytes of one letter");
