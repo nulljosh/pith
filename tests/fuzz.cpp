@@ -1,10 +1,11 @@
 // The libFuzzer target, run with `make fuzz`. Each input is unpacked as a pith
 // file, which may be refused but must not crash, is repaired as a damaged one,
-// is opened and put back damaged if it is a file packed already, and is packed
-// and unpacked again, which must give it back.
+// is listed as a folder, is opened and put back damaged if it is a file packed
+// already, and is packed and unpacked again, which must give it back.
 #include <cstdlib>
 
 #include "../src/codec.hpp"
+#include "../src/look.hpp"
 #include "../src/repair.hpp"
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
@@ -28,6 +29,34 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
             return rest(to, n);
         },
         size, [](const uint8_t*, size_t) {}, 2);
+
+    // The names in a packed folder, as `ls` and `cat` read them once a block is
+    // open. Nothing is written to disk.
+    try {
+        pith::FromMemory rest{data, size};
+        auto pass = [&](uint64_t n) {
+            if (n > rest.left) tar::damaged();
+            rest.p += n;
+            rest.left -= size_t(n);
+        };
+        auto take = [&](size_t n) {
+            if (n > rest.left) tar::damaged();
+            const std::string s(reinterpret_cast<const char*>(rest.p), n);
+            pass(n);
+            return s;
+        };
+        Member m;
+        while (next_member(take, pass, m)) {
+            pass(m.size);
+            pass(tar::padding(m.size));
+        }
+    } catch (const std::runtime_error&) {
+    }
+    // The records that hold long names, without a header that has to add up first.
+    try {
+        tar::Long().read(std::string(data, data + size));
+    } catch (const std::runtime_error&) {
+    }
 
     // How an opened PNG, ZIP, gzip or JPEG was written has a checksum of its own,
     // which turns nearly all damage away before it is read. So the input is opened

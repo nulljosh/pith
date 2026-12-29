@@ -58,11 +58,13 @@ build/fuzz: tests/fuzz.cpp src/*.hpp
 	$(FUZZ_CXX) -O1 -g -std=c++17 -pthread -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all -o $@ tests/fuzz.cpp
 
 # New inputs and any crash stay in build/. The seeds are the frozen files, the
-# small JPEGs, a PNG and a gzip file.
+# small JPEGs, a PNG, a gzip file, a ZIP and a small folder as a tar file.
 fuzz: build/fuzz
 	mkdir -p build/corpus
 	cp site/icon-64.png build/corpus/seed.png
 	gzip -c tests/fuzz.cpp > build/corpus/seed.gz
+	python3 -m zipfile -c build/corpus/seed.zip tests/fuzz.cpp
+	tar --format=ustar -cf build/corpus/seed.tar tests/bindings
 	./build/fuzz -max_total_time=$(FUZZ_TIME) -max_len=65536 -timeout=300 -artifact_prefix=build/ build/corpus tests/frozen tests/jpeg
 
 # Measures the results in docs/whitepaper.md again. Fetches about 1.7 GB the first time and takes hours.
