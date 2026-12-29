@@ -221,6 +221,36 @@ int main() {
     }
     check(columns_ok, "columns are undone, for every width, up to three records");
 
+    // Sorted lines. Only a line's end and whether two letters match make any
+    // difference, so three kinds of byte make every short list. Then two long
+    // lines, for every count of letters shared and dropped, past the most a
+    // count can say. Not yet every length.
+    auto lines_undone = [](const std::vector<uint8_t>& in) {
+        const std::vector<uint8_t> out = pith::lines_out(in.data(), in.size());
+        return pith::lines_back(out, in.size()) == in;
+    };
+    bool sorted_ok = true;
+    for (size_t n = 0, count = 1; n <= 10; n++, count *= 3) {
+        std::vector<uint8_t> in(n);
+        for (size_t code = 0; code < count; code++) {
+            size_t rest = code;
+            for (uint8_t& c : in) { c = uint8_t("\nab"[rest % 3]); rest /= 3; }
+            sorted_ok = sorted_ok && lines_undone(in);
+        }
+    }
+    for (size_t above = 0; above <= 260; above++) {
+        for (size_t shared = 0; shared <= above; shared++) {
+            for (const std::string tail : {"", "\n", "b", "b\n"}) {
+                std::vector<uint8_t> in(above, 'a');
+                in.push_back('\n');
+                in.insert(in.end(), shared, 'a');
+                in.insert(in.end(), tail.begin(), tail.end());
+                sorted_ok = sorted_ok && lines_undone(in);
+            }
+        }
+    }
+    check(sorted_ok, "sorted lines are undone, for every short list and every count dropped");
+
     // Program calls. A change stays inside its own call and leaves what marks it
     // as one, and calls never overlap, so the way back finds the same ones. That
     // leaves one call, with every distance it can hold. Its place is added going
