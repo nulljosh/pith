@@ -2,6 +2,21 @@
 # the store wants Xcode's own build, with the newest SDK. ios/build.sh is the simulator build.
 name: Pith
 targets:
+  WatchTour:
+    type: bundle.ui-testing
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources: [../watch-tour]
+    dependencies:
+      - target: PithWatch
+    settings:
+      base:
+        SWIFT_VERSION: "5.9"
+        PRODUCT_BUNDLE_IDENTIFIER: com.jaybulb.watchtour.pith
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: PithWatch
+    scheme:
+      testTargets: [WatchTour]
   # The watch app, inside the iPhone app.
   PithWatch:
     type: application
