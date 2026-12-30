@@ -3,6 +3,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 @main struct PithApp: App {
+    init() { _ = WatchLink.shared }
+
     var body: some Scene {
         WindowGroup {
             PhoneView().environmentObject(Queue.shared)
@@ -35,7 +37,7 @@ struct PhoneView: View {
             take(zip(args, args.dropFirst()).compactMap { $0 == "-add" ? folder.appendingPathComponent($1) : nil })
         }
 #endif
-        .onReceive(queue.$items) { letGo($0) }
+        .onReceive(queue.$items) { letGo($0); tellWatch($0) }
     }
 
     private var top: some View {
@@ -92,6 +94,14 @@ struct PhoneView: View {
             if url.startAccessingSecurityScopedResource() { held.insert(url) }
         }
         queue.add(urls)
+    }
+
+    /// The watch lists the files just packed or unpacked.
+    private func tellWatch(_ items: [Item]) {
+        let done = items.filter { $0.state == .done }
+        guard !done.isEmpty else { return }
+        WatchLink.shared.send(summary: done.count == 1 ? "1 file done" : "\(done.count) files done",
+                              rows: done.reversed().map { ["title": $0.saved?.lastPathComponent ?? $0.url.lastPathComponent, "detail": $0.detail] })
     }
 
     private func letGo(_ items: [Item]) {
