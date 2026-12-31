@@ -60,7 +60,7 @@ struct PhoneView: View {
     }
 
     private var welcome: some View {
-        ScrollView {
+        GeometryReader { room in ScrollView {
             VStack(spacing: 0) {
                 Slice().frame(width: 176, height: 176)
                 Text("Make a file smaller").font(.title2.bold()).padding(.top, 24)
@@ -69,8 +69,8 @@ struct PhoneView: View {
                 choose.padding(.top, 24)
                 smallest.padding(.top, 24)
             }
-            .padding(24).frame(maxWidth: 440).frame(maxWidth: .infinity)
-        }
+            .padding(24).frame(maxWidth: 440).frame(maxWidth: .infinity, minHeight: room.size.height)
+        } }
     }
 
     private var choose: some View {

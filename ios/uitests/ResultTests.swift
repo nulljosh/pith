@@ -37,6 +37,8 @@ final class ResultTests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 60), "the result opens by itself")
         let same = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Every byte is the same'")).firstMatch
         XCTAssertTrue(same.waitForExistence(timeout: 60), app.debugDescription)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH '% smaller'")).firstMatch.exists, app.debugDescription)
+        XCTAssertFalse(card("Before").label.contains("Zero"), card("Before").label)
         picture("1-result")
         for title in ["Before", "After"] {
             card(title).tap()
