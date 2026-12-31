@@ -52,6 +52,7 @@ inline bool known_version(uint8_t v) { return v >= kVersion && v <= kJpegVersion
 const size_t kMaxBlock = size_t(64) << 20;
 const size_t kDefaultBlock = size_t(16) << 20;
 const size_t kInHand = size_t(32) << 20;  // input being worked on at once, unless one block is bigger
+const size_t kManyThreads = 8;            // with this many, packing the usual way has twice as much in hand
 const size_t kDeepWeight = size_t(16) << 20;  // a deep block counts as this much or more: its model takes 340 MB
 
 struct CrcTable {
@@ -117,10 +118,14 @@ inline size_t thread_count(int threads) {
 #endif
 }
 
-// How many blocks to work on at once. Big blocks need a lot of memory each, so
-// at most 32 MiB of input is in hand at a time, or one block if that is more.
-inline size_t worker_count(int threads, size_t block, size_t jobs) {
-    return std::max<size_t>(1, std::min({thread_count(threads), jobs, std::max<size_t>(1, kInHand / block)}));
+// How many blocks to pack at once. Big blocks need a lot of memory each, so at
+// most 32 MiB of input is in hand at a time, or one block if that is more. A
+// block seldom keeps more than two threads busy, so with eight or more it is 64 MiB. Not
+// in the small mode, whose blocks take far more memory and share more threads.
+inline size_t worker_count(int threads, size_t block, bool small) {
+    const size_t count = thread_count(threads), in_hand = count >= kManyThreads && !small ? 2 * kInHand : kInHand;
+    if (small) block = std::max(block, kDeepWeight);
+    return std::min(count, std::max<size_t>(1, in_hand / block));
 }
 
 // Threads that no block is using. A block takes one, if there is one, to run
@@ -1023,7 +1028,7 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
                  bool small = false, bool meshes_inside = false, bool sounds_inside = false, bool pictures_inside = false,
                  bool films_inside = false, bool packs_inside = false, bool opens = true) {
     if (block == 0 || block > kMaxBlock) throw std::runtime_error("bad block size");
-    size_t workers = worker_count(threads, small ? std::max(block, kDeepWeight) : block, size_t(-1));
+    size_t workers = worker_count(threads, block, small);
     // The first block says which version this is, so the head waits for it.
     bool meshes = true, sounds = false, pictures = false, films = false, packs = false, begun = false;
     auto begin = [&](bool mesh, bool sound, bool picture, bool film) {
@@ -1060,7 +1065,7 @@ void pack_stream(Read read, Write write, size_t block = kDefaultBlock, int threa
             const size_t wanted = std::min<uint64_t>(kMaxBlock, uint64_t(probe.size + film::kBetween) * kFramesInBlock);
             if (probe.size && wanted > block && block >= kDefaultBlock) {
                 block = wanted;
-                workers = std::min(workers, worker_count(threads, small ? std::max(block, kDeepWeight) : block, size_t(-1)));
+                workers = std::min(workers, worker_count(threads, block, small));
                 if (full) {
                     b.resize(block);
                     got += read(b.data() + got, block - got);

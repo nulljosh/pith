@@ -50,7 +50,7 @@ That is every total, not every file. A star catalogue, `sao`, gives up 36%, and 
 - [ ] 50. Fuzzed: a week of libFuzzer and sanitizers with nothing found. `make fuzz` runs it, and now also damages what is inside opened PNG, ZIP, gzip and JPEG files, and reads the names in a packed folder. Left: the week itself `[sonnet]`
 - [ ] 70. Levels: a fast mode near bzip2's speed `[fable]`
 - [ ] 90. The paper, second edition: every claim reproduced by one command. `make paper` now covers every table of results except the MP4 and MP3 rows, and the 30 GB file if the disk has room. Left: a full run of it, those two rows, the six small programs, the single files in section 3, and one walk against two `[opus]`
-- [ ] 100. Ahead of every block-sorting compressor on Canterbury, Silesia and enwik8, at 10 MB a second `[fable]`
+- [ ] 100. Ahead of every block-sorting compressor on Canterbury, Silesia and enwik8, at 10 MB a second. `examples/bench.sh` says how far there is to go. With eight threads or more, packing now works on four blocks at once where it was two, same bytes out, not timed yet. Left: a full run against bzip3 and bsc on all three, and the rest of the speed `[fable]`
 
 ## The road to 1000
 

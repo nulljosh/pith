@@ -218,7 +218,7 @@ Six small programs from macOS and Linux, 640 KB to 2.3 MB each, were also tried,
 
 **It is slow.** Pith packs text at 3 to 4 MB a second on one part of the computer, and programs at about 0.8. gzip is many times faster. Unpacking takes about as long as packing, because it has to make all the same guesses. `-s` packs at about 0.6 MB a second on four cores and unpacks at about 0.4. Songs pack and unpack at about 10 MB a second. A 72 MB picture packs in 25 seconds and unpacks in 9 on the four cores of a 2017 iMac. Release 12.1 sorts faster and writes the same bytes: on four cores of a 2017 iMac a 41 MB dictionary packs in 8 seconds where 12.0 took 16, and unpacks in 5 where it took 9. On one core text packs about a quarter faster.
 
-**It wants memory.** About 280 MB to pack and 240 MB to unpack, on four cores. Before release 12.1 packing text took 690 MB; most of that was the sort. `-b 4` uses smaller blocks and less, for files about 7 percent bigger. Songs need about 60 MB, and a big picture about 270 MB to pack and 120 to unpack.
+**It wants memory.** About 280 MB to pack and 240 MB to unpack, on four cores. With eight or more, Pith packs twice as many blocks at once, so expect about twice the memory to pack; that has not been measured yet. Before release 12.1 packing text took 690 MB; most of that was the sort. `-b 4` uses smaller blocks and less, for files about 7 percent bigger. Songs need about 60 MB, and a big picture about 270 MB to pack and 120 to unpack.
 
 **A big file takes hours, but no more memory.** We packed one 30 GB file and unpacked it again, on the four cores of a 2017 iMac with 8 GB of memory.
 
