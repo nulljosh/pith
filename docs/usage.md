@@ -157,6 +157,7 @@ Link C, Rust and Swift programs with `-L build -lpith`; Rust needs only the `-L`
 - [examples/roundtrip.cpp](../examples/roundtrip.cpp): compress and restore a buffer in memory.
 - [examples/logs.sh](../examples/logs.sh): pack a folder of logs and compare it with gzip.
 - [examples/paq.sh](../examples/paq.sh): size and speed on text next to zpaq and paq8px.
+- [examples/shapes.sh](../examples/shapes.sh): size of your own glTF, OBJ and point cloud files next to xz.
 
 ## How it works
 
