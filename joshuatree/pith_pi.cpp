@@ -2,8 +2,8 @@
 // Several files as one: pith c IN IN ... OUT, and pith d IN puts each of them
 // back under its own name. pith l IN lists what is in there with a number for
 // each file, and pith d IN NUMBER OUT takes out just that one. A file named with
-// its folder, SUB/A.TXT, keeps it: another machine unpacks the folders whole,
-// and here they come out a file at a time.
+// its folder, SUB/A.TXT, keeps it, and goes back into that folder. pith does not
+// make folders here, so a file whose folder is missing is named and left out.
 //
 // A file is read and written whole, so it can be up to 6 MB, the kernel's
 // limit, and so can several together. There is no -s: the small mode needs
@@ -136,12 +136,23 @@ static void pick(const std::vector<uint8_t>& all, const char* number, const char
 static void scatter(const std::vector<uint8_t>& all) {
     need_folder(all);
     archive::Entry e;
-    for (archive::Reader look(all.data(), all.size()); look.next(e);) need_free(e.name);
-    for (archive::Reader files(all.data(), all.size()); files.next(e);) {
+    for (archive::Reader look(all.data(), all.size(), true); look.next(e);) need_free(e.name);
+    unsigned long at = 0;
+    bool missed = false;
+    for (archive::Reader files(all.data(), all.size(), true); files.next(e);) {
+        at++;
         need_free(e.name);  // the same name may be in there twice
-        save(e.name, e.data, e.size);
+        if (archive::plain(e.name)) {
+            save(e.name, e.data, e.size);
+        } else if (jt_writefile(e.name, e.data, unsigned(e.size)) != long(e.size)) {
+            // Most likely its folder is not there. The other files can still come out.
+            printf("%lu  %s: not written\n", at, e.name);
+            missed = true;
+            continue;
+        }
         printf("%s: %lu bytes\n", e.name, (unsigned long)e.size);
     }
+    if (missed) stop("some files were not written. Is their folder there? Take each out with pith d IN NUMBER OUT");
 }
 
 static int run(int argc, char** argv) {
