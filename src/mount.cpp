@@ -3,6 +3,7 @@
 #define FUSE_USE_VERSION 31
 #include <fuse.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 
 #include <cerrno>
 #include <cstdio>
@@ -54,7 +55,17 @@ static int read_dir(const char* path, void* buf, fuse_fill_dir_t fill, off_t, fu
     return 0;
 }
 
-static int read_file(const char* path, char* to, size_t n, off_t from, fuse_file_info*) {
+// What `df` asks: how big it all is unpacked, with no room for more.
+static int stat_fs(const char*, struct statvfs* s) {
+    memset(s, 0, sizeof *s);
+    s->f_bsize = s->f_frsize = 512;
+    for (const auto& [path, e] : mounted().entries) s->f_blocks += fsblkcnt_t((e.size + 511) / 512);
+    s->f_files = fsfilcnt_t(mounted().entries.size());
+    s->f_namemax = 255;
+    return 0;
+}
+
+static int read_file(const char* path,char* to, size_t n, off_t from, fuse_file_info*) {
     const auto it = mounted().entries.find(path);
     if (it == mounted().entries.end()) return -ENOENT;
     try {
@@ -76,6 +87,7 @@ int main(int argc, char** argv) {
         ops.readlink = read_link;
         ops.readdir = read_dir;
         ops.read = read_file;
+        ops.statfs = stat_fs;
         // -s: one request at a time, since the blocks in hand are shared. ro: nothing can be changed.
         char one[] = "-s", option[] = "-o", how[] = "ro,default_permissions";
         char* args[] = {argv[0], one, option, how, argv[2], nullptr};
