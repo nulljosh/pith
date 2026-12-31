@@ -95,9 +95,9 @@ Every number here is a real file that was packed, unpacked and checked against t
 make paper
 ```
 
-That one command runs the tests, fetches the public test files, packs and unpacks everything, and compares what it gets with the tables in this section. Every Pith size has to match to the byte. The other programs change a little between releases, so theirs may be 1 percent out. It also times Pith and measures its memory on your computer, to read beside section 5. If a program is not installed, it says so and skips what needs it. It fetches about 1.7 GB the first time and takes hours.
+That one command runs the tests, fetches the public test files, packs and unpacks everything, and compares what it gets with the tables in this section. Every Pith size has to match to the byte. The other programs change a little between releases, so theirs may be 1 percent out. It also times Pith and measures its memory on your computer, to read beside section 5. If a program is not installed, it says so and skips what needs it. It fetches about 1.7 GB the first time and takes hours. The 30 GB file in section 5 comes last. It needs 42 GB of free disk and is skipped if there is less. Set `PITH_WORK` to a folder on a disk with room.
 
-Some claims it cannot check yet, because the files behind them are not in the repository: the MP4 and MP3 rows, the six small programs, and in section 3 the landing page PNGs, the zip of our source code, the Mac screenshot and the Word file. It checks the Kodak photos as JPEG only if your `cjpeg` makes the same JPEGs as ours did. It does not repeat the trial of one walk against two in section 2, or the 30 GB file in section 5, which `sh examples/scan.sh` is for.
+Some claims it cannot check yet, because the files behind them are not in the repository: the MP4 and MP3 rows, the six small programs, and in section 3 the landing page PNGs, the zip of our source code, the Mac screenshot and the Word file. It checks the Kodak photos as JPEG only if your `cjpeg` makes the same JPEGs as ours did. It does not repeat the trial of one walk against two in section 2.
 
 ### Text and mixed files
 
