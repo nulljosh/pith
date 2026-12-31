@@ -29,6 +29,7 @@ targets:
     deploymentTarget: "16.0"
     sources:
       - App.swift
+      - Result.swift
       - WatchLink.swift
       - ../mac/Model.swift
       - ../mac/Views.swift

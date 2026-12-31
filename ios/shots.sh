@@ -40,6 +40,7 @@ print(sorted(ds, key=lambda x: ([int(n) for n in x[0].split("iOS-")[1].split("-"
     picture 1-empty light 8
     picture 2-packed light 45 -add alice.txt -add march.wav -add orange.bmp -add gertie.y4m
     picture 3-dark dark 45 -add alice.txt -add march.wav -add orange.bmp -add gertie.y4m
+    picture 4-result light 30 -add orange.bmp
     xcrun simctl shutdown "$d"
 done
 ls -l "$out"/*
