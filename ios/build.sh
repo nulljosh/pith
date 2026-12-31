@@ -12,6 +12,6 @@ rm -rf build/ios
 mkdir -p "$app"
 xcrun --sdk "$sdk" clang++ -O2 -std=c++17 -target "$target" -isysroot "$root" -c -o build/ios/bridge.o mac/Bridge.cpp
 xcrun --sdk "$sdk" swiftc -O -swift-version 5 -target "$target" -sdk "$root" -import-objc-header mac/Bridge.h \
-    mac/Model.swift mac/Views.swift ios/App.swift build/ios/bridge.o -lc++ -o "$app/Pith"
+    mac/Model.swift mac/Views.swift ios/*.swift build/ios/bridge.o -lc++ -o "$app/Pith"
 cp ios/Info.plist "$app/Info.plist"
 echo "built $app ($target)"

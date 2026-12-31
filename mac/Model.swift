@@ -55,14 +55,16 @@ struct Item: Identifiable {
     var hasFinished: Bool { items.contains { $0.state == .done || $0.state == .failed } }
 
     func add(_ urls: [URL]) {
-        for url in urls {
+        let new = urls.map { url in
             var item = Item(url: url)
             if !FileManager.default.fileExists(atPath: url.path) {
                 item.state = .failed
                 item.message = "This is not there any more."
             }
-            items.insert(item, at: 0)
+            return item
         }
+        // All in one go: the iPhone app lets go of any file it holds that is not in the list.
+        items.insert(contentsOf: new.reversed(), at: 0)
         next()
     }
 
@@ -92,12 +94,14 @@ struct Item: Identifiable {
         }
         timer?.invalidate()
         let error = String(cString: pith_error(job))
-        items[i].state = error.isEmpty ? .done : .failed
-        items[i].part = 1
-        items[i].message = error.isEmpty ? String(cString: pith_note(job)) : Self.plain(error)
-        items[i].from = pith_in_size(job)
-        items[i].to = pith_out_size(job)
-        if error.isEmpty { items[i].saved = URL(fileURLWithPath: String(cString: pith_saved(job))) }
+        var item = items[i]
+        item.state = error.isEmpty ? .done : .failed
+        item.part = 1
+        item.message = error.isEmpty ? String(cString: pith_note(job)) : Self.plain(error)
+        item.from = pith_in_size(job)
+        item.to = pith_out_size(job)
+        if error.isEmpty { item.saved = URL(fileURLWithPath: String(cString: pith_saved(job))) }
+        items[i] = item  // in one go, so nobody sees it done without its sizes
         pith_free(job)
         self.job = nil
         current = nil

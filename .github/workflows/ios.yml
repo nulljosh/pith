@@ -28,7 +28,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sh ios/shots.sh shots
+      - name: Tap through the result screen
+        if: always()
+        run: |
+          brew install xcodegen
+          mkdir -p shots/taps && rm -rf /tmp/pith-ui && mkdir /tmp/pith-ui
+          cd ios && xcodegen
+          xcodebuild test -project Pith.xcodeproj -scheme Pith -destination "platform=iOS Simulator,name=iPhone 17 Pro" COMPILER_INDEX_STORE_ENABLE=NO > ../shots/taps/test.log 2>&1 || bad=1
+          cp /tmp/pith-ui/* ../shots/taps/ || true
+          grep -E "error:|Test Case|Executed" ../shots/taps/test.log | tail -40
+          [ -z "${bad:-}" ]
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: store-shots
           path: shots
