@@ -17,6 +17,11 @@
 #include <stdexcept>
 #include <utility>
 #include <vector>
+#if defined(__SSE2__)
+#include <emmintrin.h>
+#elif defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
 
 #include "coder.hpp"
 
@@ -74,6 +79,8 @@ struct Steps {
 // is what goes to the coder.
 struct Number {
     static const int kNodes = 96, kSets = 9, kMixes = 24, kLong = 9;
+    static const int kInputs = kSets + 1;  // the descriptions, and one that never changes
+    static const int32_t kHeaviest = 1 << 22;  // 65536 is 1
     static size_t size_of(int s) {  // how many cases each description tells apart
         static const size_t kSize[kSets] = {24, 256, 256, 2187, 2187, 128 * 24, 256 * 16, 512, 768};
         return kSize[s];
@@ -86,7 +93,7 @@ struct Number {
     const Curve& shape = curve();
     Steps steps;
 
-    Number() : weight(size_t(kMixes) * kNodes * (kSets + 1), 13107) {
+    Number() : weight(size_t(kMixes) * kNodes * kInputs, 13107) {
         for (int s = 0; s < kSets; s++) table[s].resize(size_of(s) * kNodes);
     }
     void forget() {  // as if new
@@ -96,26 +103,84 @@ struct Number {
         mix = 0;
     }
 
+    // Each weight times its input, added up: eight together where the chip can,
+    // then the rest one by one.
+    static int64_t blend(const int32_t* w, const int16_t* x) {
+        int64_t dot = 0;
+        int s = 0;
+#if defined(__SSE2__)
+        // SSE2 only multiplies 16 bits at a time, so a weight goes in as its low
+        // 15 bits and what is above them.
+        const __m128i in = _mm_loadu_si128(reinterpret_cast<const __m128i*>(x)), bottom = _mm_set1_epi32(0x7FFF);
+        const __m128i a = _mm_loadu_si128(reinterpret_cast<const __m128i*>(w));
+        const __m128i b = _mm_loadu_si128(reinterpret_cast<const __m128i*>(w + 4));
+        auto total = [](__m128i v) {
+            v = _mm_add_epi32(v, _mm_shuffle_epi32(v, 0x4E));
+            return _mm_cvtsi128_si32(_mm_add_epi32(v, _mm_shuffle_epi32(v, 0xB1)));
+        };
+        const int low = total(_mm_madd_epi16(_mm_packs_epi32(_mm_and_si128(a, bottom), _mm_and_si128(b, bottom)), in));
+        const int high = total(_mm_madd_epi16(_mm_packs_epi32(_mm_srai_epi32(a, 15), _mm_srai_epi32(b, 15)), in));
+        dot = int64_t(high) * 32768 + low;
+        s = 8;
+#elif defined(__ARM_NEON)
+        int64x2_t sum = vdupq_n_s64(0);
+        for (; s < 8; s += 4) {
+            const int32x4_t in = vmovl_s16(vld1_s16(x + s)), v = vld1q_s32(w + s);
+            sum = vmlal_s32(sum, vget_low_s32(v), vget_low_s32(in));
+            sum = vmlal_s32(sum, vget_high_s32(v), vget_high_s32(in));
+        }
+        dot = vgetq_lane_s64(sum, 0) + vgetq_lane_s64(sum, 1);
+#endif
+        for (; s < kInputs; s++) dot += int64_t(w[s]) * x[s];
+        return dot;
+    }
+    // Move the weights toward the inputs that were right. An input is within
+    // 2047 of 0 and a miss within 65535, so five times both fits in 32 bits.
+    static void lean(int32_t* w, const int16_t* x, int32_t miss) {
+        int s = 0;
+#if defined(__SSE2__)
+        // The miss has 17 bits, so this is 10x * (miss >> 1) + 5x * (miss & 1).
+        const __m128i in = _mm_loadu_si128(reinterpret_cast<const __m128i*>(x));
+        const __m128i five = _mm_mullo_epi16(in, _mm_set1_epi16(5)), ten = _mm_add_epi16(five, five);
+        const __m128i by = _mm_set1_epi32(((miss >> 1) & 0xFFFF) | (miss & 1) << 16), half = _mm_set1_epi32(1 << 17);
+        const __m128i most = _mm_set1_epi32(kHeaviest), least = _mm_set1_epi32(-kHeaviest);
+        auto step = [&](int32_t* at, __m128i pairs) {
+            __m128i* v = reinterpret_cast<__m128i*>(at);
+            __m128i to = _mm_add_epi32(_mm_loadu_si128(v), _mm_srai_epi32(_mm_add_epi32(_mm_madd_epi16(pairs, by), half), 18));
+            const __m128i over = _mm_cmpgt_epi32(to, most), under = _mm_cmpgt_epi32(least, to);
+            to = _mm_or_si128(_mm_andnot_si128(over, to), _mm_and_si128(over, most));
+            to = _mm_or_si128(_mm_andnot_si128(under, to), _mm_and_si128(under, least));
+            _mm_storeu_si128(v, to);
+        };
+        step(w, _mm_unpacklo_epi16(ten, five));
+        step(w + 4, _mm_unpackhi_epi16(ten, five));
+        s = 8;
+#elif defined(__ARM_NEON)
+        const int32x4_t most = vdupq_n_s32(kHeaviest), least = vdupq_n_s32(-kHeaviest);
+        for (; s < 8; s += 4) {
+            const int32x4_t by = vrshrq_n_s32(vmulq_n_s32(vmovl_s16(vld1_s16(x + s)), miss * 5), 18);  // rounds as the others do
+            vst1q_s32(w + s, vmaxq_s32(least, vminq_s32(most, vaddq_s32(vld1q_s32(w + s), by))));
+        }
+#endif
+        for (; s < kInputs; s++) {
+            const int32_t to = w[s] + ((miss * 5 * x[s] + (1 << 17)) >> 18);
+            w[s] = to < -kHeaviest ? -kHeaviest : to > kHeaviest ? kHeaviest : to;
+        }
+    }
+
     template <class C>
     int bit(C& coder, int b, int node) {
         Odds* k[kSets];
-        int32_t x[kSets + 1];
-        int32_t* w = &weight[(size_t(mix) * kNodes + node) * (kSets + 1)];
-        int64_t dot = 0;
+        int16_t x[kInputs];
+        int32_t* w = &weight[(size_t(mix) * kNodes + node) * kInputs];
         for (int s = 0; s < kSets; s++) {
             k[s] = &table[s][size_t(at[s]) * kNodes + node];
             x[s] = shape.back[k[s]->p >> 4];
-            dot += int64_t(w[s]) * x[s];
         }
         x[kSets] = 77;
-        dot += int64_t(w[kSets]) * x[kSets];
-        const int p = Curve::up(int(std::max<int64_t>(-2048, std::min<int64_t>(2047, dot >> 16))));
+        const int p = Curve::up(int(std::max<int64_t>(-2048, std::min<int64_t>(2047, blend(w, x) >> 16))));
         b = coder.code(b, uint32_t(std::min(65503, std::max(32, p))));
-        const int32_t miss = (b << 16) - p;
-        for (int s = 0; s <= kSets; s++) {
-            const int64_t v = w[s] + ((int64_t(miss) * x[s] * 5 + (1 << 17)) >> 18);
-            w[s] = int32_t(std::max<int64_t>(-(1 << 22), std::min<int64_t>(1 << 22, v)));
-        }
+        lean(w, x, (b << 16) - p);
         for (int s = 0; s < kSets; s++) {
             Odds& o = *k[s];
             const int target = b ? 65535 : 0;

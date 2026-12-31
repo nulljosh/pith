@@ -427,6 +427,10 @@ int main() {
         same = same && pith::decompress(one.data(), one.size(), threads) == text;
     }
     check(same, "any number of threads gives the same bytes");
+    check(pith::worker_count(1, pith::kDefaultBlock, false) == 1 && pith::worker_count(4, pith::kDefaultBlock, false) == 2 &&
+              pith::worker_count(8, pith::kDefaultBlock, false) == 4 && pith::worker_count(8, pith::kDefaultBlock, true) == 2 &&
+              pith::worker_count(8, pith::kMaxBlock, false) == 1,
+          "eight threads pack four blocks at once, and two in the small mode");
 
     std::vector<uint8_t> flat(size_t(4) << 20, 'x'), tiny = pith::compress(flat.data(), flat.size());
     check(tiny.size() < 600 && pith::decompress(tiny.data(), tiny.size()) == flat, "four megabytes of one letter");
@@ -595,6 +599,26 @@ int main() {
         deep_four_ok = deep_four_ok && std::equal(w, w + deep_inputs, want);
     }
     check(deep_four_ok, "the small mode adds up the same four at a time");
+    // And for pictures and film, whose sums need more than 32 bits.
+    bool picture_four_ok = true;
+    const int picture_inputs = pith::picture::Number::kInputs, picture_heaviest = pith::picture::Number::kHeaviest;
+    for (int iter = 0; iter < 20000; iter++) {
+        int32_t w[picture_inputs], want[picture_inputs];
+        int16_t x[picture_inputs];
+        const int miss = iter % 5 ? int(dice() % 131071) - 65535 : dice() % 2 ? 65535 : -65535;
+        int64_t sum = 0;
+        for (int k = 0; k < picture_inputs; k++) {
+            w[k] = iter % 4 ? int(dice() % uint32_t(2 * picture_heaviest + 1)) - picture_heaviest : dice() % 2 ? picture_heaviest : -picture_heaviest;
+            x[k] = int16_t(iter % 3 ? int(dice() % 4095) - 2047 : dice() % 2 ? 2047 : -2047);
+            sum += int64_t(w[k]) * x[k];
+            const int64_t to = w[k] + ((int64_t(miss) * x[k] * 5 + (1 << 17)) >> 18);
+            want[k] = int32_t(std::max<int64_t>(-picture_heaviest, std::min<int64_t>(picture_heaviest, to)));
+        }
+        picture_four_ok = picture_four_ok && pith::picture::Number::blend(w, x) == sum;
+        pith::picture::Number::lean(w, x, miss);
+        picture_four_ok = picture_four_ok && std::equal(w, w + picture_inputs, want);
+    }
+    check(picture_four_ok, "pictures add up the same four at a time");
 
     // The small mode. Lines from a made-up log, so words, columns and long
     // repeats all come up, and a word list, since text is what it is for.
@@ -1238,6 +1262,10 @@ int main() {
         const std::vector<uint8_t> seen = pith::compress(in->data(), in->size());
         check(seen[4] == pith::kJpegVersion && seen[18] == pith::kPackedCode && seen.size() < in->size(), name + " is opened up and comes out smaller");
         check(pith::decompress(seen.data(), seen.size()) == *in && seen == pith::compress(in->data(), in->size(), pith::kDefaultBlock, 8), name + " goes back byte for byte");
+        const std::vector<uint8_t> least = small(*in, pith::kDefaultBlock, 1);
+        bool least_ok = pith::decompress(least.data(), least.size()) == *in;
+        for (int threads : {2, 8}) least_ok = least_ok && small(*in, pith::kDefaultBlock, threads) == least;
+        check(least_ok, name + " in the small mode is the same on any number of threads");
         std::vector<uint8_t> old = seen;
         old[4] = pith::kFilmVersion;
         int refused = 0, wrong = 0;
