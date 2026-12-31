@@ -1262,6 +1262,10 @@ int main() {
         const std::vector<uint8_t> seen = pith::compress(in->data(), in->size());
         check(seen[4] == pith::kJpegVersion && seen[18] == pith::kPackedCode && seen.size() < in->size(), name + " is opened up and comes out smaller");
         check(pith::decompress(seen.data(), seen.size()) == *in && seen == pith::compress(in->data(), in->size(), pith::kDefaultBlock, 8), name + " goes back byte for byte");
+        const std::vector<uint8_t> least = small(*in, pith::kDefaultBlock, 1);
+        bool least_ok = pith::decompress(least.data(), least.size()) == *in;
+        for (int threads : {2, 8}) least_ok = least_ok && small(*in, pith::kDefaultBlock, threads) == least;
+        check(least_ok, name + " in the small mode is the same on any number of threads");
         std::vector<uint8_t> old = seen;
         old[4] = pith::kFilmVersion;
         int refused = 0, wrong = 0;

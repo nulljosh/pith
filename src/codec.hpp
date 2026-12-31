@@ -1256,9 +1256,12 @@ inline std::vector<uint8_t> pack_packed(const uint8_t* s, size_t n, bool small, 
         return out;
     }
     if (recipe.size() > packed::recipe_most(n) || data.size() > packed::kMostData) return out;
+    // Threads to spare help with the small mode, if this is one block: two at once would take twice the memory.
+    const Loan help(spare, small && std::max(recipe.size(), data.size()) <= kDefaultBlock ? kHelpers : 0);
+    const int threads = 1 + int(help.count);
     // Nothing is opened inside what was opened: a reader would refuse it.
-    const std::vector<uint8_t> how = compress(recipe.data(), recipe.size(), kDefaultBlock, 1, nullptr, small, false);
-    const std::vector<uint8_t> what = compress(data.data(), data.size(), kDefaultBlock, 1, nullptr, small, false);
+    const std::vector<uint8_t> how = compress(recipe.data(), recipe.size(), kDefaultBlock, threads, nullptr, small, false);
+    const std::vector<uint8_t> what = compress(data.data(), data.size(), kDefaultBlock, threads, nullptr, small, false);
     put_varint(out, photos.empty() ? kPackedCode : kPhotoCode);
     put_varint(out, uint32_t(how.size()));
     out.insert(out.end(), how.begin(), how.end());
