@@ -1,7 +1,27 @@
 # The App Store build. GitHub makes the Xcode project from this (.github/workflows/ios.yml):
 # the store wants Xcode's own build, with the newest SDK. ios/build.sh is the simulator build.
 name: Pith
+schemes:
+  Pith:
+    build:
+      targets:
+        Pith: all
+    test:
+      targets: [PithUITests]
 targets:
+  # Taps through the result screen in a simulator.
+  PithUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources: [uitests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nulljosh.pith.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+    dependencies:
+      - target: Pith
   # The watch app, inside the iPhone app.
   PithWatch:
     type: application

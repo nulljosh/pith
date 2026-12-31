@@ -42,11 +42,11 @@ struct PhoneView: View {
         .sheet(item: $opened) { ResultView(item: $0) }
         .onOpenURL { if $0.isFileURL { take([$0]) } }
 #if targetEnvironment(simulator)
-        // For the store pictures (ios/shots.sh): -add <name> packs a file already in the app's folder.
+        // For the store pictures (ios/shots.sh) and ios/uitests: -add packs a file in the app's folder, or at a full path.
         .onAppear {
             let args = CommandLine.arguments
             let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            take(zip(args, args.dropFirst()).compactMap { $0 == "-add" ? folder.appendingPathComponent($1) : nil })
+            take(zip(args, args.dropFirst()).compactMap { $0 != "-add" ? nil : $1.hasPrefix("/") ? URL(fileURLWithPath: $1) : folder.appendingPathComponent($1) })
         }
 #endif
         .onReceive(queue.$items) { items in

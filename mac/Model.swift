@@ -55,14 +55,16 @@ struct Item: Identifiable {
     var hasFinished: Bool { items.contains { $0.state == .done || $0.state == .failed } }
 
     func add(_ urls: [URL]) {
-        for url in urls {
+        let new = urls.map { url in
             var item = Item(url: url)
             if !FileManager.default.fileExists(atPath: url.path) {
                 item.state = .failed
                 item.message = "This is not there any more."
             }
-            items.insert(item, at: 0)
+            return item
         }
+        // All in one go: the iPhone app lets go of any file it holds that is not in the list.
+        items.insert(contentsOf: new.reversed(), at: 0)
         next()
     }
 

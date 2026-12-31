@@ -32,7 +32,7 @@ extension Item {
             while Queue.shared.running != nil { try await Task.sleep(nanoseconds: 200_000_000) }
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             guard let job = pith_start(packed.path, 0, folder.path) else { state = .failed; return }
-            defer { pith_free(job) }
+            defer { Task.detached { pith_free(job) } }  // it waits for the thread to stop, so not on the main one
             while pith_finished(job) == 0 { try await Task.sleep(nanoseconds: 50_000_000) }
             guard String(cString: pith_error(job)).isEmpty else { state = .failed; return }
             let out = URL(fileURLWithPath: String(cString: pith_saved(job)))
@@ -46,7 +46,8 @@ extension Item {
         }
     }
 
-    func clean() { try? FileManager.default.removeItem(at: folder) }
+    /// Not when the screen goes away: the full preview covers it while still showing the file.
+    deinit { try? FileManager.default.removeItem(at: folder) }
 }
 
 struct ResultView: View {
@@ -84,7 +85,6 @@ struct ResultView: View {
         .quickLookPreview($looking)
         .sheet(isPresented: $saving) { if let saved = item.saved { SaveCopy(url: saved).ignoresSafeArea() } }
         .task(id: opens) { if opens, let saved = item.saved { await peek.open(saved, original: item.url) } }
-        .onDisappear { peek.clean() }
     }
 
     @ViewBuilder private var cards: some View {
